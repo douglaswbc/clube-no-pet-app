@@ -2,7 +2,7 @@
 
 import { notify } from "@/lib/toast";
 import { useRef, useState, useEffect } from "react";
-import html2canvas from "html2canvas";
+import html2canvas from "html2canvas-pro";
 import {
   Camera,
   Download,
@@ -356,11 +356,14 @@ export default function RgPetTab({
         .replace(/^-|-$/g, "");
       link.download = `rg-oficial-${safeName || "pet"}.png`;
       link.href = dataUrl;
+      link.style.display = "none";
+      document.body.appendChild(link);
       link.click();
+      link.remove();
 
       notify.success("RG em PNG baixado!");
     } catch (err) {
-      console.error("Erro html2canvas:", err);
+      console.error("Erro ao gerar PNG do RG:", err);
       notify.error("Não foi possível gerar a imagem PNG do RG.");
     } finally {
       setDownloading(false);
@@ -452,7 +455,7 @@ export default function RgPetTab({
               )}
             </section>
           )}
-          {/* Official Pet ID Card (captured by html2canvas) */}
+          {/* Official Pet ID Card (captured by html2canvas-pro) */}
           <div
             ref={cardRef}
             className="rounded-2xl overflow-hidden border-2 border-[#C86432] bg-[#FAF7F2] shadow-card"
