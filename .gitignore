@@ -13,3 +13,5 @@ src/generated/
 *.tsbuildinfo
 next-env.d.ts
 /Microsoft/Windows/PowerShell/
+
+*.log

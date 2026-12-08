@@ -225,5 +225,5 @@ Em uma atualização feita no mesmo diretório, faça backup e pare o serviço c
 | `npm run dev` | Inicia o servidor de desenvolvimento. |
 | `npm run db:push` | Sincroniza o banco local com o esquema Prisma e regenera o cliente. |
 | `npm run db:generate` | Regenera o Prisma Client em `src/generated/prisma`. |
-| `npm run build` | Compila e verifica o projeto para produção. O build baixa fontes do Google Fonts. |
+| `npm run build` | Gera o Prisma Client, compila e verifica o projeto para produção. O build baixa fontes do Google Fonts. |
 | `npm run start` | Inicia o servidor de produção após um build bem-sucedido. |
