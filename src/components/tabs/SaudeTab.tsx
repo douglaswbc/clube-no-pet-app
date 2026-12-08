@@ -339,7 +339,7 @@ export default function SaudeTab({
                 value={petId}
                 onChange={(e) => setPetId(e.target.value)}
                 required
-                className="w-full rounded-xl border border-[#533827]/15 bg-[#FAF7F2]/60 px-3 py-2.5 text-sm text-[#533827] focus:border-[#C86432] focus:outline-none"
+                className="w-full rounded-xl border border-[#533827]/15 bg-[#FAF7F2]/60 px-3 py-2.5 text-sm text-[#533827] focus:border-[#C86432] focus:outline-hidden"
               >
                 {pets.map((p) => (
                   <option key={p.id} value={p.id}>
@@ -357,7 +357,7 @@ export default function SaudeTab({
                 id="reminder-category"
                 value={category}
                 onChange={(e) => setCategory(e.target.value)}
-                className="w-full rounded-xl border border-[#533827]/15 bg-[#FAF7F2]/60 px-3 py-2.5 text-sm text-[#533827] focus:border-[#C86432] focus:outline-none"
+                className="w-full rounded-xl border border-[#533827]/15 bg-[#FAF7F2]/60 px-3 py-2.5 text-sm text-[#533827] focus:border-[#C86432] focus:outline-hidden"
               >
                 {CATEGORIES.map((cat) => (
                   <option key={cat} value={cat}>
@@ -385,7 +385,7 @@ export default function SaudeTab({
                 setTitleError("");
               }}
               placeholder="Ex.: Vacina V10, Simparic, Banho & Tosa"
-              className="w-full rounded-xl border border-[#533827]/15 bg-[#FAF7F2]/60 px-3.5 py-2.5 text-sm text-[#533827] focus:border-[#C86432] focus:bg-white focus:outline-none"
+              className="w-full rounded-xl border border-[#533827]/15 bg-[#FAF7F2]/60 px-3.5 py-2.5 text-sm text-[#533827] focus:border-[#C86432] focus:bg-white focus:outline-hidden"
             />
             {titleError && <p id="reminder-title-error" role="alert" className="mt-1 text-sm text-[#934620]">{titleError}</p>}
             <div className="flex flex-wrap gap-1.5 mt-2">
@@ -412,7 +412,7 @@ export default function SaudeTab({
                 id="reminder-done-date"
                 value={doneDate}
                 onChange={(e) => setDoneDate(e.target.value)}
-                className="w-full rounded-xl border border-[#533827]/15 bg-[#FAF7F2]/60 px-3 py-2.5 text-sm text-[#533827] focus:border-[#C86432] focus:outline-none"
+                className="w-full rounded-xl border border-[#533827]/15 bg-[#FAF7F2]/60 px-3 py-2.5 text-sm text-[#533827] focus:border-[#C86432] focus:outline-hidden"
               />
             </div>
 
@@ -426,7 +426,7 @@ export default function SaudeTab({
                 id="reminder-due-date"
                 value={nextDueDate}
                 onChange={(e) => setNextDueDate(e.target.value)}
-                className="w-full rounded-xl border border-[#533827]/15 bg-[#FAF7F2]/60 px-3 py-2.5 text-sm text-[#533827] focus:border-[#C86432] focus:outline-none"
+                className="w-full rounded-xl border border-[#533827]/15 bg-[#FAF7F2]/60 px-3 py-2.5 text-sm text-[#533827] focus:border-[#C86432] focus:outline-hidden"
               />
             </div>
 
@@ -438,7 +438,7 @@ export default function SaudeTab({
                 id="reminder-advance"
                 value={notifyDaysBefore}
                 onChange={(e) => setNotifyDaysBefore(Number(e.target.value))}
-                className="w-full rounded-xl border border-[#533827]/15 bg-[#FAF7F2]/60 px-3 py-2.5 text-sm text-[#533827] focus:border-[#C86432] focus:outline-none"
+                className="w-full rounded-xl border border-[#533827]/15 bg-[#FAF7F2]/60 px-3 py-2.5 text-sm text-[#533827] focus:border-[#C86432] focus:outline-hidden"
               >
                 <option value={0}>No próprio dia</option>
                 <option value={1}>1 dia antes (padrão)</option>
@@ -459,7 +459,7 @@ export default function SaudeTab({
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
               placeholder="Ex.: Clínica Vet Amiga • Lote / Dose"
-              className="w-full rounded-xl border border-[#533827]/15 bg-[#FAF7F2]/60 px-3.5 py-2.5 text-sm text-[#533827] focus:border-[#C86432] focus:outline-none"
+              className="w-full rounded-xl border border-[#533827]/15 bg-[#FAF7F2]/60 px-3.5 py-2.5 text-sm text-[#533827] focus:border-[#C86432] focus:outline-hidden"
             />
           </div>
 
@@ -583,7 +583,7 @@ export default function SaudeTab({
                 return (
                   <div
                     key={rem.id}
-                    className={`rounded-2xl bg-white p-4 shadow-sm border transition-all flex items-start gap-3 ${
+                    className={`rounded-2xl bg-white p-4 shadow-xs border transition-all flex items-start gap-3 ${
                       rem.completed
                         ? "border-[#8C9A76]/30 opacity-75"
                         : "border-[#533827]/10"

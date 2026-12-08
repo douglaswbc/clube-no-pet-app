@@ -103,7 +103,7 @@ export default function PetiscosTab({
             value={search}
             onChange={(e) => updateSearch(e.target.value)}
             placeholder="Buscar por ingrediente (ex.: frango, atum, aveia, banana...)"
-            className="w-full rounded-xl border border-[#533827]/15 bg-[#FAF7F2]/70 pl-10 pr-9 py-2.5 text-sm text-[#533827] placeholder:text-[#533827]/45 focus:border-[#C86432] focus:bg-white focus:outline-none"
+            className="w-full rounded-xl border border-[#533827]/15 bg-[#FAF7F2]/70 pl-10 pr-9 py-2.5 text-sm text-[#533827] placeholder:text-[#533827]/45 focus:border-[#C86432] focus:bg-white focus:outline-hidden"
           />
           {search && (
             <button
@@ -161,7 +161,7 @@ export default function PetiscosTab({
             return (
               <div
                 key={recipe.slug}
-                className="rounded-2xl bg-white p-4 shadow-sm border border-[#533827]/10 flex flex-col justify-between hover:border-[#DF8A58] transition-all"
+                className="rounded-2xl bg-white p-4 shadow-xs border border-[#533827]/10 flex flex-col justify-between hover:border-[#DF8A58] transition-all"
               >
                 <div>
                   <div className="flex items-start justify-between gap-2">
@@ -238,7 +238,7 @@ export default function PetiscosTab({
           >
             <div className="flex items-start justify-between gap-3">
               <div className="flex items-center gap-3">
-                <span className="h-12 w-12 rounded-2xl bg-white border border-[#533827]/10 flex items-center justify-center text-2xl shadow-sm">
+                <span className="h-12 w-12 rounded-2xl bg-white border border-[#533827]/10 flex items-center justify-center text-2xl shadow-xs">
                   {selectedRecipe.emoji}
                 </span>
                 <div>

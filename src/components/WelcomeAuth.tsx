@@ -17,7 +17,7 @@ interface WelcomeAuthProps {
 }
 
 type AuthMode = "login" | "register" | "invite" | "recovery";
-const field = "w-full rounded-xl border border-[#533827]/15 bg-[#FAF7F2]/60 px-4 py-3 text-sm text-[#533827] placeholder:text-[#533827]/40 focus:border-[#C86432] focus:bg-white focus:outline-none";
+const field = "w-full rounded-xl border border-[#533827]/15 bg-[#FAF7F2]/60 px-4 py-3 text-sm text-[#533827] placeholder:text-[#533827]/40 focus:border-[#C86432] focus:bg-white focus:outline-hidden";
 const label = "mb-1.5 block text-xs font-semibold text-[#533827]";
 const textButton = "inline-flex min-h-11 items-center text-sm font-semibold text-[#934620] underline disabled:opacity-50";
 
@@ -171,12 +171,12 @@ export default function WelcomeAuth({ onAuthenticated }: WelcomeAuthProps) {
             <div className="mb-5 grid grid-cols-2 gap-1.5 rounded-xl border border-[#533827]/10 bg-[#FAF7F2] p-1">
               <button type="button" disabled={Boolean(pending)} aria-pressed={!firstAccess}
                 onClick={() => changeMode("login")}
-                className={`min-h-11 rounded-lg px-2 text-xs font-semibold ${!firstAccess ? "bg-[#C86432] text-white shadow-sm" : "text-[#533827]/75"}`}>
+                className={`min-h-11 rounded-lg px-2 text-xs font-semibold ${!firstAccess ? "bg-[#C86432] text-white shadow-xs" : "text-[#533827]/75"}`}>
                 Já tenho acesso
               </button>
               <button type="button" disabled={Boolean(pending)} aria-pressed={firstAccess}
                 onClick={() => { if (!firstAccess) changeMode("register"); }}
-                className={`min-h-11 rounded-lg px-2 text-xs font-semibold ${firstAccess ? "bg-[#C86432] text-white shadow-sm" : "text-[#533827]/75"}`}>
+                className={`min-h-11 rounded-lg px-2 text-xs font-semibold ${firstAccess ? "bg-[#C86432] text-white shadow-xs" : "text-[#533827]/75"}`}>
                 Primeiro acesso
               </button>
             </div>

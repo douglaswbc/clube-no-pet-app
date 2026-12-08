@@ -83,7 +83,7 @@ export default function PasseioTab({
           return (
             <div
               key={step.key}
-              className={`rounded-2xl bg-white border transition-all overflow-hidden shadow-sm ${
+              className={`rounded-2xl bg-white border transition-all overflow-hidden shadow-xs ${
                 isDone
                   ? "border-[#8C9A76]/45"
                   : isOpen

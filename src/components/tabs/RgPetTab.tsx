@@ -386,7 +386,7 @@ export default function RgPetTab({
                 }}
                 className={`flex min-h-11 items-center gap-2 rounded-full px-3.5 text-xs font-semibold transition-colors border shrink-0 ${
                   selected
-                    ? "bg-[#9D4825] text-white border-[#9D4825] shadow-sm"
+                    ? "bg-[#9D4825] text-white border-[#9D4825] shadow-xs"
                     : "bg-white text-[#533827] border-[#533827]/15 hover:border-[#DF8A58]"
                 }`}
               >
@@ -737,7 +737,7 @@ export default function RgPetTab({
                 clearFieldError("name");
               }}
               placeholder="Ex.: Thor, Mia..."
-              className="w-full rounded-xl border border-[#533827]/15 bg-[#FAF7F2]/60 px-3.5 py-2.5 text-sm text-[#533827] focus:border-[#C86432] focus:bg-white focus:outline-none"
+              className="w-full rounded-xl border border-[#533827]/15 bg-[#FAF7F2]/60 px-3.5 py-2.5 text-sm text-[#533827] focus:border-[#C86432] focus:bg-white focus:outline-hidden"
             />
             {fieldError("name")}
           </div>
@@ -833,7 +833,7 @@ export default function RgPetTab({
                       clearFieldError("breed");
                     }}
                     placeholder="Ex.: SRD, Golden, Siamês"
-                    className="w-full rounded-xl border border-[#533827]/15 bg-[#FAF7F2]/60 px-3.5 py-2.5 text-sm text-[#533827] focus:border-[#C86432] focus:bg-white focus:outline-none"
+                    className="w-full rounded-xl border border-[#533827]/15 bg-[#FAF7F2]/60 px-3.5 py-2.5 text-sm text-[#533827] focus:border-[#C86432] focus:bg-white focus:outline-hidden"
                   />
                   {fieldError("breed")}
                 </div>
@@ -852,7 +852,7 @@ export default function RgPetTab({
                       setBirthDate(e.target.value);
                       clearFieldError("birthDate");
                     }}
-                    className="w-full rounded-xl border border-[#533827]/15 bg-[#FAF7F2]/60 px-3.5 py-2.5 text-sm text-[#533827] focus:border-[#C86432] focus:bg-white focus:outline-none"
+                    className="w-full rounded-xl border border-[#533827]/15 bg-[#FAF7F2]/60 px-3.5 py-2.5 text-sm text-[#533827] focus:border-[#C86432] focus:bg-white focus:outline-hidden"
                   />
                   {fieldError("birthDate")}
                 </div>
@@ -872,7 +872,7 @@ export default function RgPetTab({
                       clearFieldError("weight");
                     }}
                     placeholder="Ex.: 8,5 kg"
-                    className="w-full rounded-xl border border-[#533827]/15 bg-[#FAF7F2]/60 px-3.5 py-2.5 text-sm text-[#533827] focus:border-[#C86432] focus:bg-white focus:outline-none"
+                    className="w-full rounded-xl border border-[#533827]/15 bg-[#FAF7F2]/60 px-3.5 py-2.5 text-sm text-[#533827] focus:border-[#C86432] focus:bg-white focus:outline-hidden"
                   />
                   {fieldError("weight")}
                 </div>
@@ -898,7 +898,7 @@ export default function RgPetTab({
                     updatePhone(value.slice(0, selectionStart ?? value.length) + pasted + value.slice(selectionEnd ?? value.length));
                   }}
                   placeholder="11999999999"
-                  className="w-full rounded-xl border border-[#533827]/15 bg-[#FAF7F2]/60 px-3.5 py-2.5 text-sm text-[#533827] focus:border-[#C86432] focus:bg-white focus:outline-none"
+                  className="w-full rounded-xl border border-[#533827]/15 bg-[#FAF7F2]/60 px-3.5 py-2.5 text-sm text-[#533827] focus:border-[#C86432] focus:bg-white focus:outline-hidden"
                 />
                 <p id="pet-phone-hint" className="mt-1 text-xs text-[#533827]/75">
                   Até 13 dígitos, incluindo o DDD e, se quiser, o DDI 55.
@@ -921,7 +921,7 @@ export default function RgPetTab({
                     clearFieldError("notes");
                   }}
                   placeholder="Ex.: Alérgico a frango; dócil com crianças."
-                  className="w-full rounded-xl border border-[#533827]/15 bg-[#FAF7F2]/60 px-3.5 py-2.5 text-sm text-[#533827] focus:border-[#C86432] focus:bg-white focus:outline-none resize-none"
+                  className="w-full rounded-xl border border-[#533827]/15 bg-[#FAF7F2]/60 px-3.5 py-2.5 text-sm text-[#533827] focus:border-[#C86432] focus:bg-white focus:outline-hidden resize-none"
                 />
                 {fieldError("notes")}
               </div>

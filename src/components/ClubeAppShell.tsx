@@ -171,7 +171,7 @@ export default function ClubeAppShell({
       {/* Main Content Area (padded for fixed header + fixed store banner + fixed bottom nav) */}
       <main className="flex-1 mx-auto w-full max-w-2xl px-4 pt-20 pb-36">
         {loadingData && pets.length === 0 ? (
-          <div className="rounded-2xl bg-white p-8 text-center shadow-sm border border-[#533827]/10 text-sm text-[#533827]/70">
+          <div className="rounded-2xl bg-white p-8 text-center shadow-xs border border-[#533827]/10 text-sm text-[#533827]/70">
             Carregando seu Clube Nó Pet...
           </div>
         ) : (
@@ -227,7 +227,7 @@ export default function ClubeAppShell({
             href={storeUrl}
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-flex items-center gap-1 rounded-xl bg-[#8C9A76] hover:bg-[#7b8966] text-white px-3 py-1.5 text-[11px] font-heading font-bold shrink-0 shadow-sm transition-colors"
+            className="inline-flex items-center gap-1 rounded-xl bg-[#8C9A76] hover:bg-[#7b8966] text-white px-3 py-1.5 text-[11px] font-heading font-bold shrink-0 shadow-xs transition-colors"
           >
             <span>Visitar</span>
             <ExternalLink className="h-3 w-3" />

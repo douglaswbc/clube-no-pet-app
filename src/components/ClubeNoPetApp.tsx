@@ -217,7 +217,7 @@ export default function ClubeNoPetApp({
         {activeTab === "conta" || user.membership?.allowed === false ? (
           <ContaTab email={user.email} onAccountDeleted={clearUserState} />
         ) : loadingData ? (
-          <div className="rounded-2xl bg-white p-8 text-center shadow-sm border border-[#533827]/10">
+          <div className="rounded-2xl bg-white p-8 text-center shadow-xs border border-[#533827]/10">
             <div className="mx-auto h-10 w-10 rounded-full border-2 border-[#C86432] border-t-transparent animate-spin mb-3" />
             <p className="font-heading text-sm font-bold text-[#533827]">
               Preparando seu Clube Nó Pet...
@@ -306,7 +306,7 @@ export default function ClubeNoPetApp({
               href={storeUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-1 rounded-full bg-[#8C9A76] hover:bg-[#7b8966] text-white px-3 py-1 text-[11px] font-heading font-bold shrink-0 shadow-sm transition-colors"
+              className="inline-flex items-center gap-1 rounded-full bg-[#8C9A76] hover:bg-[#7b8966] text-white px-3 py-1 text-[11px] font-heading font-bold shrink-0 shadow-xs transition-colors"
             >
               Ateliê Nó Pet
               <ExternalLink className="h-3 w-3" />
