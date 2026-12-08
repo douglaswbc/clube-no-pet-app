@@ -1,6 +1,8 @@
+import { randomUUID } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getSessionUser } from "@/lib/auth";
+import { isRecurrenceUnit } from "@/lib/reminders";
 
 const VALID_CATEGORIES = ["Vacinas", "Vermífugo", "Antipulgas", "Banho & Tosa"];
 
@@ -62,6 +64,11 @@ export async function POST(request: NextRequest) {
         ? Math.floor(body.notifyDaysBefore)
         : 1;
     const notes = typeof body.notes === "string" ? body.notes.trim() : "";
+    const recurrence = isRecurrenceUnit(body.recurrence) ? body.recurrence : "none";
+    const recurrenceDays =
+      typeof body.recurrenceDays === "number" && body.recurrenceDays >= 1
+        ? Math.min(365, Math.floor(body.recurrenceDays))
+        : 0;
 
     if (!petId || !title || !nextDueDate) {
       return NextResponse.json(
@@ -90,6 +97,9 @@ export async function POST(request: NextRequest) {
         nextDueDate,
         notifyDaysBefore,
         notes,
+        recurrence,
+        recurrenceDays,
+        seriesId: recurrence !== "none" ? randomUUID() : null,
       },
       include: {
         pet: {

@@ -235,6 +235,7 @@ export default function ClubeNoPetApp({
             {activeTab === "rg" && (
               <RgPetTab
                 tutorName={user.nome}
+                tutorEmail={user.email}
                 pets={pets}
                 selectedPetId={selectedPetId}
                 onSelectPet={setSelectedPetId}

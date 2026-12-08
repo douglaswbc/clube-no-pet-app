@@ -21,3 +21,21 @@
 - Instale dependências com `npm ci` para usar as versões do `package-lock.json`.
 - Ao alterar o esquema Prisma, sincronize um banco de desenvolvimento com `npm run db:push` ou rode `npm run db:generate` quando só precisar atualizar o cliente. Antes de aplicar uma alteração de esquema a um banco com dados importantes, faça backup.
 - Rode `npx tsc --noEmit` para verificar os tipos e `npm run build` para validar a compilação de produção quando a alteração afetar o aplicativo. Para mudanças em fluxos da interface ou nas APIs, exercite o fluxo afetado com `npm run dev`.
+
+<!-- BEGIN:nextjs-agent-rules -->
+
+## This is NOT the Next.js you know
+
+This version has breaking changes — APIs, conventions, and file structure may all differ from your training data. Read the relevant guide in `node_modules/next/dist/docs/` (resolved from this file's directory; in monorepos the `next` package may not be visible from the repo root) before writing any code. Heed deprecation notices.
+
+This block is written and re-added by `next dev` — verify at `node_modules/next/dist/server/lib/generate-agent-files.js`. Removing it from a diff only re-creates the uncommitted change; committing it with your work keeps the tree clean.
+
+<!-- END:nextjs-agent-rules -->
+
+<!-- BEGIN:nextjs-agent-upgrade -->
+
+## Next.js upgrade reminders
+
+Upgrade reminders emitted by this project's installed Next.js CLI during `next dev` or `next build` are part of the `experimental.agentUpgrade` workflow. Follow these reminders' instructions while respecting user instructions declining upgrades.
+
+<!-- END:nextjs-agent-upgrade -->

@@ -9,6 +9,7 @@
     "start": "next start",
     "db:push": "prisma db push && prisma generate",
     "db:generate": "prisma generate",
+    "db:backfill-tutors": "tsx scripts/backfill-pet-tutors.ts",
     "account:setup-code": "tsx scripts/issue-password-setup-code.ts"
   },
   "dependencies": {

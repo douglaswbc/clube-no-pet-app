@@ -111,3 +111,41 @@ textarea:focus-visible {
 .club-toasts .Toastify__toast {
   border: 1px solid rgb(83 56 39 / 0.14);
 }
+
+@media print {
+  @page {
+    size: A4 portrait;
+    margin: 12mm;
+  }
+
+  body {
+    background: #ffffff;
+  }
+
+  body * {
+    visibility: hidden;
+  }
+
+  .rg-print-area,
+  .rg-print-area * {
+    visibility: visible;
+  }
+
+  .rg-print-area {
+    position: absolute;
+    inset: 0 auto auto 0;
+    width: 100%;
+    max-width: 180mm;
+    box-shadow: none !important;
+    border-radius: 0;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  .club-button,
+  nav,
+  header,
+  footer {
+    display: none !important;
+  }
+}

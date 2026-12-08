@@ -20,6 +20,8 @@ model User {
   createdAt         DateTime            @default(now())
   pushSubscriptions PushSubscription[]
   pets              Pet[]
+  petTutors         PetTutor[]
+  sessions          UserSession[]
   checklistProgress ChecklistProgress[]
   favoriteRecipes   FavoriteRecipe[]
 }
@@ -97,10 +99,93 @@ model Pet {
   recoveryToken       String?     @unique
   recoveryShareAddress Boolean   @default(false)
   recoveryShareContact Boolean   @default(false)
+  lostMode       Boolean          @default(false)
+  lostSince      String           @default("")
+  lostMessage    String           @default("")
+  lastSeenAt     String           @default("")
+  lastSeenNote   String           @default("")
+  lastSeenMapUrl String           @default("")
   notes          String           @default("")
   createdAt      DateTime         @default(now())
   updatedAt      DateTime         @updatedAt
   reminders      HealthReminder[]
+  tutors         PetTutor[]
+  emergencyInfo  PetEmergencyInfo?
+  vaccinations   Vaccination[]
+  weights        WeightEntry[]
+
+  @@index([userId])
+}
+
+model PetTutor {
+  id           String   @id @default(cuid())
+  petId        String
+  pet          Pet      @relation(fields: [petId], references: [id], onDelete: Cascade)
+  userId       String?
+  user         User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  name         String
+  phone        String   @default("")
+  email        String   @default("")
+  role         String   @default("Tutor")
+  isPrimary    Boolean  @default(false)
+  shareContact Boolean  @default(true)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  @@index([petId])
+  @@index([userId])
+}
+
+model PetEmergencyInfo {
+  id         String   @id @default(cuid())
+  petId      String   @unique
+  pet        Pet      @relation(fields: [petId], references: [id], onDelete: Cascade)
+  vetName    String   @default("")
+  vetClinic  String   @default("")
+  vetPhone   String   @default("")
+  microchip  String   @default("")
+  bloodType  String   @default("")
+  allergies  String   @default("")
+  insurance  String   @default("")
+  updatedAt  DateTime @updatedAt
+}
+
+model Vaccination {
+  id             String   @id @default(cuid())
+  petId          String
+  pet            Pet      @relation(fields: [petId], references: [id], onDelete: Cascade)
+  name           String
+  date           String   @default("")
+  nextDueDate    String   @default("")
+  vetName        String   @default("")
+  notes          String   @default("")
+  attachmentPath String   @default("")
+  createdAt      DateTime @default(now())
+
+  @@index([petId])
+}
+
+model WeightEntry {
+  id        String   @id @default(cuid())
+  petId     String
+  pet       Pet      @relation(fields: [petId], references: [id], onDelete: Cascade)
+  date      String
+  weightKg  Float
+  note      String   @default("")
+  createdAt DateTime @default(now())
+
+  @@index([petId])
+}
+
+model UserSession {
+  id         String    @id @default(cuid())
+  userId     String
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userAgent  String    @default("")
+  createdAt  DateTime  @default(now())
+  lastSeenAt DateTime  @default(now())
+  expiresAt  DateTime
+  revokedAt  DateTime?
 
   @@index([userId])
 }
@@ -116,10 +201,14 @@ model HealthReminder {
   notifyDaysBefore Int      @default(1)
   notified         Boolean  @default(false)
   completed        Boolean  @default(false)
+  recurrence       String   @default("none")
+  recurrenceDays   Int      @default(0)
+  seriesId         String?
   notes            String   @default("")
   createdAt        DateTime @default(now())
 
   @@index([petId])
+  @@index([seriesId])
 }
 
 model ChecklistProgress {

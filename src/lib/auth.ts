@@ -18,6 +18,7 @@ export interface SessionPayload {
   email: string;
   nome: string;
   sessionVersion: number;
+  sessionId?: string;
 }
 
 export async function signSessionToken(
@@ -28,6 +29,7 @@ export async function signSessionToken(
     email: payload.email,
     nome: payload.nome,
     sessionVersion: payload.sessionVersion,
+    sessionId: payload.sessionId,
   })
     .setProtectedHeader({ alg: "HS256" })
     .setIssuedAt()
@@ -50,6 +52,7 @@ export async function verifySessionToken(
         email: payload.email,
         nome: payload.nome,
         sessionVersion: typeof payload.sessionVersion === "number" ? payload.sessionVersion : 0,
+        sessionId: typeof payload.sessionId === "string" ? payload.sessionId : undefined,
       };
     }
     return null;
@@ -95,6 +98,34 @@ export async function getSessionUser({ allowRestricted = false } = {}) {
   });
 
   if (!user) return null;
+
+  if (payload.sessionId) {
+    const session = await prisma.userSession.findUnique({
+      where: { id: payload.sessionId },
+      select: { userId: true, revokedAt: true, expiresAt: true },
+    });
+    if (
+      !session ||
+      session.userId !== user.id ||
+      session.revokedAt ||
+      session.expiresAt.getTime() <= Date.now()
+    ) {
+      return null;
+    }
+  }
+
   const membership = await getMembership(user.email, user.accessOverride);
-  return allowRestricted || membership.allowed ? { ...user, membership } : null;
+  return allowRestricted || membership.allowed
+    ? { ...user, sessionId: payload.sessionId, membership }
+    : null;
+}
+
+export async function startUserSession(userId: string, userAgent: string | null) {
+  return prisma.userSession.create({
+    data: {
+      userId,
+      userAgent: (userAgent ?? "").slice(0, 255),
+      expiresAt: new Date(Date.now() + SESSION_DURATION_SECONDS * 1000),
+    },
+  });
 }

@@ -16,25 +16,38 @@ import {
   PawPrint,
   X,
   CalendarClock,
+  Share2,
+  Printer,
 } from "lucide-react";
-import type { HealthReminderData, PetData } from "@/types/app";
+import type { HealthReminderData, PetData, PetTutorData } from "@/types/app";
 import { z } from "zod";
 import PetAddressFields from "@/components/tabs/PetAddressFields";
 import PetRecoverySettings from "@/components/tabs/PetRecoverySettings";
+import PetTutorsFields from "@/components/tabs/PetTutorsFields";
+import LostPetSettings from "@/components/tabs/LostPetSettings";
+import PetEmergencyCard from "@/components/tabs/PetEmergencyCard";
+import PetVaccinations from "@/components/tabs/PetVaccinations";
+import PetWeights from "@/components/tabs/PetWeights";
 import { emptyPetAddress, formatCep, type PetAddress } from "@/lib/pet-address";
 import { formatPetId, petRecoveryPath } from "@/lib/pet-recovery";
 import {
-  MAX_BRAZILIAN_PHONE_DIGITS,
   petFormSchema,
-  phoneDigits,
   type PetFormErrors,
   type PetFormField,
 } from "@/lib/pet-form";
+import {
+  primaryTutor,
+  toTutorDrafts,
+  tutorSchema,
+  tutorsToPayload,
+  type TutorDraft,
+} from "@/lib/pet-tutor";
 
 export type Pet = PetData;
 
 interface RgPetTabProps {
   tutorName: string;
+  tutorEmail: string;
   pets: Pet[];
   selectedPetId: string;
   onSelectPet: (id: string) => void;
@@ -94,6 +107,7 @@ async function compressImageToBase64(file: File): Promise<string> {
 
 export default function RgPetTab({
   tutorName,
+  tutorEmail,
   pets,
   selectedPetId,
   onSelectPet,
@@ -105,6 +119,22 @@ export default function RgPetTab({
   const activePet = pets.find((p) => p.id === selectedPetId) || pets[0] || null;
   const activePetId = activePet?.id;
   const recoveryToken = activePet?.recoveryToken;
+  const activeTutors: PetTutorData[] = activePet?.tutors?.length
+    ? activePet.tutors
+    : activePet
+      ? [{
+          id: `fallback-${activePet.id}`,
+          petId: activePet.id,
+          userId: null,
+          name: tutorName,
+          phone: activePet.emergencyPhone,
+          email: tutorEmail,
+          role: "Tutor principal",
+          isPrimary: true,
+          shareContact: activePet.recoveryShareContact,
+        }]
+      : [];
+  const activePrimaryTutor = primaryTutor(activeTutors);
 
   const [isEditing, setIsEditing] = useState(false);
   const [editingPetId, setEditingPetId] = useState<string | null>(null);
@@ -114,7 +144,7 @@ export default function RgPetTab({
   const [birthDate, setBirthDate] = useState("");
   const [weight, setWeight] = useState("");
   const [photoUrl, setPhotoUrl] = useState("");
-  const [emergencyPhone, setEmergencyPhone] = useState("");
+  const [tutors, setTutors] = useState<TutorDraft[]>([]);
   const [notes, setNotes] = useState("");
   const [address, setAddress] = useState<PetAddress>(emptyPetAddress);
   const [saving, setSaving] = useState(false);
@@ -204,7 +234,7 @@ export default function RgPetTab({
     setBirthDate("");
     setWeight("");
     setPhotoUrl("");
-    setEmergencyPhone("");
+    setTutors(toTutorDrafts([], { name: tutorName, email: tutorEmail, phone: "", shareContact: true }));
     setNotes("");
     setAddress(emptyPetAddress);
     setFieldErrors({});
@@ -220,8 +250,12 @@ export default function RgPetTab({
     setBirthDate(pet.birthDate);
     setWeight(pet.weight);
     setPhotoUrl(pet.photoUrl);
-    const parsedPhone = petFormSchema.shape.emergencyPhone.safeParse(pet.emergencyPhone);
-    setEmergencyPhone(parsedPhone.success ? parsedPhone.data : pet.emergencyPhone);
+    setTutors(toTutorDrafts(pet.tutors ?? [], {
+      name: tutorName,
+      email: tutorEmail,
+      phone: pet.emergencyPhone,
+      shareContact: pet.recoveryShareContact,
+    }));
     setNotes(pet.notes);
     setAddress({
       cep: pet.cep ?? "",
@@ -253,21 +287,24 @@ export default function RgPetTab({
     }
   };
 
-  const updatePhone = (value: string) => {
-    const digits = phoneDigits(value);
-    if (digits.length > MAX_BRAZILIAN_PHONE_DIGITS) {
-      setFieldErrors((current) => ({
-        ...current,
-        emergencyPhone: ["Informe no máximo 13 dígitos."],
-      }));
-      return;
-    }
-    setEmergencyPhone(digits);
-    clearFieldError("emergencyPhone");
-  };
-
   const handleSavePet = async (e: React.FormEvent) => {
     e.preventDefault();
+    const primaryKey = tutors.find((tutor) => tutor.isPrimary)?.key ?? tutors[0]?.key;
+    const normalizedTutors = tutors.map((tutor) => ({
+      ...tutor,
+      isPrimary: tutor.key === primaryKey,
+    }));
+
+    for (const [index, tutor] of normalizedTutors.entries()) {
+      const parsedTutor = tutorSchema.safeParse(tutor);
+      if (!parsedTutor.success) {
+        notify.error(`Tutor ${index + 1}: ${parsedTutor.error.issues[0].message}`);
+        return;
+      }
+    }
+
+    const primary = normalizedTutors.find((tutor) => tutor.isPrimary) ?? normalizedTutors[0];
+    const emergencyPhone = primary?.phone ?? "";
     const parsed = petFormSchema.safeParse({
       name,
       species,
@@ -293,7 +330,10 @@ export default function RgPetTab({
       const res = await fetch(endpoint, {
         method,
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(parsed.data),
+        body: JSON.stringify({
+          ...parsed.data,
+          tutors: tutorsToPayload(normalizedTutors),
+        }),
       });
 
       const data = await res.json();
@@ -334,6 +374,26 @@ export default function RgPetTab({
       notify.success("Pet removido.");
     } catch {
       notify.error("Não foi possível remover o pet.");
+    }
+  };
+
+  const handlePrint = () => {
+    window.print();
+  };
+
+  const handleShare = async () => {
+    if (!activePet) return;
+    const url = currentQr?.url ?? (recoveryToken ? new URL(petRecoveryPath(recoveryToken), window.location.origin).href : "");
+    const text = `RG Oficial Pet de ${activePet.name} • Clube Nó Pet${url ? ` — ${url}` : ""}`;
+    try {
+      if (navigator.share) {
+        await navigator.share({ title: `RG de ${activePet.name}`, text, url: url || undefined });
+        return;
+      }
+      await navigator.clipboard.writeText(text);
+      notify.success("Link do RG copiado para compartilhar.");
+    } catch {
+      // Compartilhamento cancelado pelo usuário.
     }
   };
 
@@ -458,7 +518,7 @@ export default function RgPetTab({
           {/* Official Pet ID Card (captured by html2canvas-pro) */}
           <div
             ref={cardRef}
-            className="rounded-2xl overflow-hidden border-2 border-[#C86432] bg-[#FAF7F2] shadow-card"
+            className="rg-print-area rounded-2xl overflow-hidden border-2 border-[#C86432] bg-[#FAF7F2] shadow-card"
             style={{ backgroundColor: "#FAF7F2", color: "#533827" }}
           >
             {/* Card Header */}
@@ -500,6 +560,21 @@ export default function RgPetTab({
 
             {/* Card Body */}
             <div className="p-4 space-y-4">
+              {activePet.lostMode && (
+                <div className="rounded-xl border-2 p-3" style={{ backgroundColor: "#F8ECE3", borderColor: "#C86432" }}>
+                  <p className="text-[11px] font-extrabold uppercase tracking-widest" style={{ color: "#934620" }}>
+                    ⚠️ Pet perdido
+                  </p>
+                  {activePet.lostMessage && (
+                    <p className="mt-1 text-xs font-semibold">{activePet.lostMessage}</p>
+                  )}
+                  {activePet.lastSeenAt && (
+                    <p className="mt-1 text-[11px]" style={{ color: "#7A5944" }}>
+                      Último local: {activePet.lastSeenAt}
+                    </p>
+                  )}
+                </div>
+              )}
               <div className="flex gap-4 items-center">
                 <div
                   className="h-24 w-24 rounded-2xl shrink-0 overflow-hidden flex items-center justify-center border-2"
@@ -547,7 +622,10 @@ export default function RgPetTab({
                     Raça: {activePet.breed || "SRD / Sem raça definida"}
                   </p>
                   <p className="text-[11px]" style={{ color: "#7A5944" }}>
-                    Tutor(a): <strong style={{ color: "#533827" }}>{tutorName}</strong>
+                    Tutor(a): <strong style={{ color: "#533827" }}>{activePrimaryTutor?.name || tutorName}</strong>
+                    {activeTutors.length > 1 && (
+                      <span> · +{activeTutors.length - 1} tutor{activeTutors.length > 2 ? "es" : ""}</span>
+                    )}
                   </p>
                 </div>
               </div>
@@ -604,9 +682,29 @@ export default function RgPetTab({
                     Telefone de Emergência
                   </p>
                   <p className="text-xs font-semibold mt-0.5">
-                    {activePet.emergencyPhone || "Não informado"}
+                    {activePrimaryTutor?.phone || "Não informado"}
                   </p>
                 </div>
+
+                {activeTutors.length > 1 && (
+                  <div
+                    className="rounded-xl p-2.5 border col-span-2"
+                    style={{
+                      backgroundColor: "#FFFFFF",
+                      borderColor: "#E8DDD2",
+                    }}
+                  >
+                    <p
+                      className="text-[10px] font-bold uppercase tracking-wider"
+                      style={{ color: "#8C9A76" }}
+                    >
+                      Outros tutores
+                    </p>
+                    <p className="text-xs mt-0.5">
+                      {activeTutors.filter((tutor) => !tutor.isPrimary).map((tutor) => tutor.name).join(" · ")}
+                    </p>
+                  </div>
+                )}
 
                 {activePet.notes && (
                   <div
@@ -663,6 +761,24 @@ export default function RgPetTab({
 
             <button
               type="button"
+              onClick={handlePrint}
+              className="club-button club-button-secondary"
+            >
+              <Printer className="h-4 w-4 text-[#C86432]" />
+              Imprimir / PDF
+            </button>
+
+            <button
+              type="button"
+              onClick={() => void handleShare()}
+              className="club-button club-button-secondary"
+            >
+              <Share2 className="h-4 w-4 text-[#C86432]" />
+              Compartilhar
+            </button>
+
+            <button
+              type="button"
               onClick={() => startEditPet(activePet)}
               className="club-button club-button-secondary"
             >
@@ -676,6 +792,10 @@ export default function RgPetTab({
             </p>
           )}
           <PetRecoverySettings key={activePet.id} pet={activePet} publicUrl={currentQr?.url} onPetSaved={onPetSaved} />
+          <LostPetSettings key={`lost-${activePet.id}`} pet={activePet} onPetSaved={onPetSaved} />
+          <PetEmergencyCard key={`emergency-${activePet.id}`} pet={activePet} onPetSaved={onPetSaved} />
+          <PetVaccinations key={`vaccines-${activePet.id}`} pet={activePet} onPetSaved={onPetSaved} />
+          <PetWeights key={`weights-${activePet.id}`} pet={activePet} onPetSaved={onPetSaved} />
           {[
             activePet.cep, activePet.addressStreet, activePet.addressNumber, activePet.addressComplement,
             activePet.addressNeighborhood, activePet.addressCity, activePet.addressState,
@@ -882,34 +1002,6 @@ export default function RgPetTab({
               </div>
 
               <div>
-                <label htmlFor="pet-phone" className="flex items-center gap-1 text-xs font-semibold text-[#533827] mb-1">
-                  <Phone className="h-3.5 w-3.5 text-[#C86432]" />
-                  Telefone de Emergência
-                </label>
-                <input
-                  type="tel"
-                  id="pet-phone"
-                  inputMode="numeric"
-                  maxLength={MAX_BRAZILIAN_PHONE_DIGITS}
-                  value={emergencyPhone}
-                  {...fieldProps("emergencyPhone", "pet-phone-hint")}
-                  onChange={(e) => updatePhone(e.target.value)}
-                  onPaste={(e) => {
-                    e.preventDefault();
-                    const { value, selectionStart, selectionEnd } = e.currentTarget;
-                    const pasted = e.clipboardData.getData("text");
-                    updatePhone(value.slice(0, selectionStart ?? value.length) + pasted + value.slice(selectionEnd ?? value.length));
-                  }}
-                  placeholder="11999999999"
-                  className="w-full rounded-xl border border-[#533827]/15 bg-[#FAF7F2]/60 px-3.5 py-2.5 text-sm text-[#533827] focus:border-[#C86432] focus:bg-white focus:outline-hidden"
-                />
-                <p id="pet-phone-hint" className="mt-1 text-xs text-[#533827]/75">
-                  Até 13 dígitos, incluindo o DDD e, se quiser, o DDI 55.
-                </p>
-                {fieldError("emergencyPhone")}
-              </div>
-
-              <div>
                 <label htmlFor="pet-notes" className="flex items-center gap-1 text-xs font-semibold text-[#533827] mb-1">
                   <FileText className="h-3.5 w-3.5 text-[#C86432]" />
                   Observações (alergias, temperamento, microchip)
@@ -930,6 +1022,8 @@ export default function RgPetTab({
               </div>
             </div>
           </details>
+
+          <PetTutorsFields tutors={tutors} onChange={setTutors} disabled={saving || photoLoading} />
 
           <PetAddressFields
             key={editingPetId ?? "new"}

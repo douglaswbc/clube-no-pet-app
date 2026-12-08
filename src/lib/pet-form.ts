@@ -10,7 +10,7 @@ export function phoneDigits(value: string) {
   return value.replace(/\D/g, "");
 }
 
-const emergencyPhone = z.string("Informe o telefone como texto.")
+export const emergencyPhoneSchema = z.string("Informe o telefone como texto.")
   .trim()
   .refine((value) => !value || phoneCharacters.test(value), "Use apenas dígitos e separadores de telefone.")
   .transform(phoneDigits)
@@ -29,7 +29,7 @@ const petDetailsSchema = z.object({
   ),
   weight: z.string("Informe o peso como texto.").trim(),
   photoUrl: z.string("Envie uma foto válida.").trim().max(2_500_000, "A foto é muito grande. Tente uma imagem menor."),
-  emergencyPhone,
+  emergencyPhone: emergencyPhoneSchema,
   notes: z.string("Informe as observações como texto.").trim(),
 }, "Dados do pet inválidos.");
 

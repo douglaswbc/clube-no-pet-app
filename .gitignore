@@ -12,6 +12,7 @@ src/generated/
 *.sqlite3-*
 *.tsbuildinfo
 next-env.d.ts
+prisma/uploads/
 /Microsoft/Windows/PowerShell/
 
 *.log

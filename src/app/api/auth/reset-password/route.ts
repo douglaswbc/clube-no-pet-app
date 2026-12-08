@@ -48,6 +48,12 @@ export async function POST(request: NextRequest) {
         },
       });
       if (!updated.count && !usingSetupCode) throw new Error("A conta mudou durante a recuperação.");
+      if (updated.count === 1) {
+        await tx.userSession.updateMany({
+          where: { userId: account.id, revokedAt: null },
+          data: { revokedAt: new Date() },
+        });
+      }
       return updated.count === 1;
     });
     if (!changed) {

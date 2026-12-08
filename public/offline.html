@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#C86432" />
+    <title>Sem conexão | Clube Nó Pet</title>
+    <style>
+      :root {
+        color-scheme: light;
+        --creme: #faf7f2;
+        --cafe: #533827;
+        --terracotta: #c86432;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        min-height: 100vh;
+        display: grid;
+        place-items: center;
+        padding: 1.5rem;
+        background: var(--creme);
+        color: var(--cafe);
+        font-family: "Open Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+      }
+      main {
+        width: 100%;
+        max-width: 26rem;
+        padding: 2rem;
+        text-align: center;
+        background: #fff;
+        border: 1px solid rgb(83 56 39 / 0.12);
+        border-radius: 1.5rem;
+        box-shadow: 0 8px 30px -4px rgb(83 56 39 / 0.1);
+      }
+      .paw {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 4rem;
+        height: 4rem;
+        margin-bottom: 1rem;
+        font-size: 2rem;
+        background: #f8ece3;
+        border-radius: 1.25rem;
+      }
+      h1 {
+        margin: 0 0 0.5rem;
+        font-size: 1.5rem;
+        line-height: 1.25;
+      }
+      p {
+        margin: 0 0 1.5rem;
+        line-height: 1.6;
+        color: rgb(83 56 39 / 0.8);
+      }
+      button {
+        min-height: 2.75rem;
+        width: 100%;
+        padding: 0 1.25rem;
+        border: 0;
+        border-radius: 0.875rem;
+        background: var(--terracotta);
+        color: #fff;
+        font: inherit;
+        font-weight: 700;
+        cursor: pointer;
+      }
+      button:focus-visible {
+        outline: 3px solid var(--cafe);
+        outline-offset: 2px;
+      }
+      small {
+        display: block;
+        margin-top: 1rem;
+        color: rgb(83 56 39 / 0.65);
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <span class="paw" aria-hidden="true">🐾</span>
+      <h1>Você está sem conexão</h1>
+      <p>
+        O Clube Nó Pet precisa de internet para carregar seus dados e manter as
+        informações dos pets atualizadas. Verifique a rede e tente novamente.
+      </p>
+      <button type="button" onclick="window.location.reload()">Tentar novamente</button>
+      <small>As páginas já visitadas podem continuar disponíveis pelo navegador.</small>
+    </main>
+  </body>
+</html>

@@ -12,10 +12,14 @@ import {
   CalendarClock,
   Sparkles,
   Info,
+  Repeat,
+  CalendarPlus,
 } from "lucide-react";
 import PushSettings from "@/components/tabs/PushSettings";
 import PaginationControls from "@/components/PaginationControls";
+import ReminderCalendar from "@/components/tabs/ReminderCalendar";
 import { MONTHLY_HEALTH_CHECKLIST } from "@/data/saude-checklist";
+import { RECURRENCE_LABELS, googleCalendarUrl, recurrenceLabel, type RecurrenceUnit } from "@/lib/reminders";
 import type { PetData, HealthReminderData } from "@/types/app";
 
 interface SaudeTabProps {
@@ -140,6 +144,8 @@ export default function SaudeTab({
   const [doneDate, setDoneDate] = useState("");
   const [nextDueDate, setNextDueDate] = useState("");
   const [notifyDaysBefore, setNotifyDaysBefore] = useState(1);
+  const [recurrence, setRecurrence] = useState<RecurrenceUnit>("none");
+  const [recurrenceDays, setRecurrenceDays] = useState(1);
   const [notes, setNotes] = useState("");
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState("");
@@ -195,6 +201,8 @@ export default function SaudeTab({
           doneDate,
           nextDueDate,
           notifyDaysBefore: Number(notifyDaysBefore),
+          recurrence,
+          recurrenceDays,
           notes,
         }),
       });
@@ -208,6 +216,8 @@ export default function SaudeTab({
       setDoneDate("");
       setNextDueDate("");
       setNotifyDaysBefore(1);
+      setRecurrence("none");
+      setRecurrenceDays(1);
       setNotes("");
       setShowForm(false);
       setFilterPet(pets.length > 1 ? petId : "");
@@ -245,8 +255,17 @@ export default function SaudeTab({
         notify.success("Lembrete excluído.");
       } else {
         const data = await res.json();
-        setReminders((current) => current.map((item) => item.id === reminder.id ? data.reminder : item));
-        notify.success(reminder.completed ? "Lembrete reaberto." : "Cuidado marcado como concluído.");
+        setReminders((current) => {
+          const updated = current.map((item) => item.id === reminder.id ? data.reminder : item);
+          return data.nextReminder ? [...updated, data.nextReminder] : updated;
+        });
+        notify.success(
+          reminder.completed
+            ? "Lembrete reaberto."
+            : data.nextReminder
+              ? `Concluído! Próxima ocorrência em ${formatShortDate(data.nextReminder.nextDueDate)}.`
+              : "Cuidado marcado como concluído."
+        );
       }
     } catch {
       notify.error("Não foi possível atualizar o lembrete. Tente novamente.");
@@ -449,6 +468,43 @@ export default function SaudeTab({
             </div>
           </div>
 
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div>
+              <label htmlFor="reminder-recurrence" className="flex items-center gap-1 text-xs font-semibold text-[#533827] mb-1">
+                <Repeat aria-hidden="true" className="h-3.5 w-3.5 text-[#C86432]" />
+                Repetir
+              </label>
+              <select
+                id="reminder-recurrence"
+                value={recurrence}
+                onChange={(e) => setRecurrence(e.target.value as RecurrenceUnit)}
+                className="w-full rounded-xl border border-[#533827]/15 bg-[#FAF7F2]/60 px-3 py-2.5 text-sm text-[#533827] focus:border-[#C86432] focus:outline-hidden"
+              >
+                <option value="none">Não repetir</option>
+                <option value="days">A cada dia(s)</option>
+                <option value="weeks">A cada semana(s)</option>
+                <option value="months">A cada mês(es)</option>
+                <option value="years">A cada ano(s)</option>
+              </select>
+            </div>
+            {recurrence !== "none" && (
+              <div>
+                <label htmlFor="reminder-recurrence-days" className="block text-xs font-semibold text-[#533827] mb-1">
+                  Intervalo ({RECURRENCE_LABELS[recurrence]})
+                </label>
+                <input
+                  id="reminder-recurrence-days"
+                  type="number"
+                  min={1}
+                  max={365}
+                  value={recurrenceDays}
+                  onChange={(e) => setRecurrenceDays(Math.max(1, Math.min(365, Number(e.target.value) || 1)))}
+                  className="w-full rounded-xl border border-[#533827]/15 bg-[#FAF7F2]/60 px-3 py-2.5 text-sm text-[#533827] focus:border-[#C86432] focus:outline-hidden"
+                />
+              </div>
+            )}
+          </div>
+
           <div>
             <label htmlFor="reminder-notes" className="block text-xs font-semibold text-[#533827] mb-1">
               Observações
@@ -546,6 +602,10 @@ export default function SaudeTab({
         </div>
       )}
 
+      {pets.length > 0 && !loadingReminders && !listError && (
+        <ReminderCalendar reminders={matchingReminders} />
+      )}
+
       {/* Reminders List */}
       <div className="space-y-2.5">
         {listError ? (
@@ -636,6 +696,43 @@ export default function SaudeTab({
                           <span>Última: {formatShortDate(rem.doneDate)}</span>
                         )}
                         <span>Aviso: {rem.notifyDaysBefore}d antes</span>
+                      </div>
+
+                      {rem.recurrence !== "none" && rem.recurrenceDays > 0 && (
+                        <p className="mt-1 flex items-center gap-1 text-[11px] font-semibold text-[#8C9A76]">
+                          <Repeat aria-hidden="true" className="h-3 w-3" />
+                          {recurrenceLabel(rem.recurrence, rem.recurrenceDays)}
+                        </p>
+                      )}
+
+                      <div className="mt-1.5 flex flex-wrap items-center gap-3 text-[11px]">
+                        <a
+                          href={`/api/reminders/${rem.id}/ics`}
+                          className="inline-flex items-center gap-1 font-semibold text-[#934620] underline"
+                        >
+                          <CalendarPlus aria-hidden="true" className="h-3.5 w-3.5" />
+                          Baixar .ics
+                        </a>
+                        {rem.nextDueDate && googleCalendarUrl({
+                          title: rem.title,
+                          category: rem.category,
+                          nextDueDate: rem.nextDueDate,
+                          notes: rem.notes,
+                        }) && (
+                          <a
+                            href={googleCalendarUrl({
+                              title: rem.title,
+                              category: rem.category,
+                              nextDueDate: rem.nextDueDate,
+                              notes: rem.notes,
+                            })}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="font-semibold text-[#934620] underline"
+                          >
+                            Google Agenda
+                          </a>
+                        )}
                       </div>
 
                       {rem.notes && (

@@ -1,6 +1,20 @@
-const CACHE_NAME = "clube-no-pet-v1";
+const STATIC_CACHE = "clube-no-pet-static-v2";
+const PRECACHE_URLS = [
+  "/offline.html",
+  "/manifest.json",
+  "/icons/icon-192x192.png",
+  "/icons/icon-512x512.png",
+  "/icons/apple-touch-icon.png",
+  "/images/logo.png",
+];
 
 self.addEventListener("install", (event) => {
+  event.waitUntil(
+    caches
+      .open(STATIC_CACHE)
+      .then((cache) => cache.addAll(PRECACHE_URLS))
+      .catch(() => undefined)
+  );
   self.skipWaiting();
 });
 
@@ -9,7 +23,7 @@ self.addEventListener("activate", (event) => {
     caches.keys().then((keys) =>
       Promise.all(
         keys
-          .filter((key) => key !== CACHE_NAME)
+          .filter((key) => key !== STATIC_CACHE)
           .map((key) => caches.delete(key))
       )
     )
@@ -17,18 +31,60 @@ self.addEventListener("activate", (event) => {
   self.clients.claim();
 });
 
+function isStaticAsset(url) {
+  return (
+    url.pathname.startsWith("/_next/static/") ||
+    url.pathname.startsWith("/icons/") ||
+    url.pathname.startsWith("/images/") ||
+    /\.(?:css|js|png|jpg|jpeg|svg|webp|avif|woff2?)$/i.test(url.pathname)
+  );
+}
+
 self.addEventListener("fetch", (event) => {
-  // Always bypass cache for API requests and non-GET requests
+  const { request } = event;
+  const url = new URL(request.url);
+
   if (
-    event.request.method !== "GET" ||
-    event.request.url.includes("/api/")
+    request.method !== "GET" ||
+    url.origin !== self.location.origin ||
+    url.pathname.startsWith("/api/") ||
+    url.pathname === "/sw.js"
   ) {
     return;
   }
 
-  event.respondWith(
-    fetch(event.request).catch(() => caches.match(event.request))
-  );
+  // Arquivos estáticos: responde do cache e atualiza em segundo plano.
+  if (isStaticAsset(url)) {
+    event.respondWith(
+      caches.match(request).then((cached) => {
+        const network = fetch(request)
+          .then((response) => {
+            if (response.ok) {
+              const copy = response.clone();
+              caches.open(STATIC_CACHE).then((cache) => cache.put(request, copy));
+            }
+            return response;
+          })
+          .catch(() => cached);
+        return cached || network;
+      })
+    );
+    return;
+  }
+
+  // Navegação: rede primeiro; sem conexão, usa a página offline.
+  if (request.mode === "navigate") {
+    event.respondWith(
+      fetch(request).catch(async () => {
+        const offline = await caches.match("/offline.html");
+        if (offline) return offline;
+        return new Response(
+          "<!doctype html><meta charset=\"utf-8\"><title>Sem conexão</title><p>Sem conexão com a internet.</p>",
+          { status: 503, headers: { "Content-Type": "text/html; charset=utf-8" } }
+        );
+      })
+    );
+  }
 });
 
 self.addEventListener("push", (event) => {

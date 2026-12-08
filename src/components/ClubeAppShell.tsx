@@ -179,6 +179,7 @@ export default function ClubeAppShell({
             {activeTab === "rg" && (
               <RgPetTab
                 tutorName={user.nome}
+                tutorEmail={user.email}
                 pets={pets}
                 selectedPetId={selectedPetId}
                 onSelectPet={setSelectedPetId}

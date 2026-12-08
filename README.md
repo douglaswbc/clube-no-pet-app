@@ -2,11 +2,11 @@
 
 Aplicativo web do Ateliê Nó Pet para cadastrar pets e organizar os cuidados do dia a dia. O primeiro acesso usa uma assinatura vigente da Hotmart, um código individual enviado ao e-mail da compra e uma senha pessoal.
 
-- **RG Pet** — cadastro e cartão de identificação do pet.
-- **Saúde** — checklist de cuidados e lembretes com notificações push opcionais.
+- **RG Pet** — cadastro, cartão de identificação do pet e tutores.
+- **Saúde** — checklist de cuidados e lembretes recorrentes com notificações push opcionais.
 - **Passeio** — guia de preparação e segurança para passeios.
 - **Petiscos** — receitas e lista de favoritos.
-- **Conta** — senha pessoal, renovação da assinatura e exclusão da conta.
+- **Conta** — senha pessoal, exportação de dados, sessões ativas, renovação da assinatura e exclusão da conta.
 
 O projeto usa Next.js com App Router, React, TypeScript, Tailwind CSS e Prisma ORM com SQLite.
 
@@ -39,14 +39,18 @@ Edite o `.env` antes de iniciar. Para gerar um segredo, execute `node -p "requir
 | `NEXT_PUBLIC_VAPID_PUBLIC_KEY` | Chave pública para ativar notificações no navegador. |
 | `VAPID_PRIVATE_KEY` | Chave privada para envio de notificações pelo servidor. |
 | `VAPID_SUBJECT` | Contato do remetente, por exemplo `mailto:contato@atelienopet.com.br`. |
+| `VACCINATION_UPLOAD_DIR` | Pasta dos anexos de vacinas. Vazio usa `prisma/uploads/vaccinations`. |
 | `CRON_SECRET` | Segredo exigido pela rota de verificação dos lembretes. |
 
 Inicialize o banco e inicie o servidor:
 
 ```powershell
 npm run db:push
+npm run db:backfill-tutors
 npm run dev
 ```
+
+O comando `db:backfill-tutors` é idempotente e cria o tutor principal dos pets cadastrados antes da atualização, usando nome, e-mail e telefone de emergência da conta. Execute-o uma vez após `db:push` em bancos que já tenham pets. Faça backup antes de aplicar mudanças de esquema em um banco com dados importantes.
 
 O Prisma ORM 7 lê a conexão do `prisma.config.ts` e não carrega o `.env` automaticamente. Os comandos do Prisma usam o `dotenv` nesse arquivo, e o Next.js carrega as variáveis do `.env` em tempo de execução.
 
@@ -82,6 +86,32 @@ No **RG Pet**, o endereço residencial é opcional. Ao digitar oito dígitos no 
 Em **Identificação por QR Code**, o tutor pode ativar uma página pública do pet e escolher se o endereço cadastrado deve aparecer nela. O código faz parte do RG exportado em PNG. Use o app no endereço público onde ele ficará hospedado antes de gerar o PNG para que a leitura funcione fora da sua rede. Ao desativar o QR Code, o link anterior expira.
 
 Para uma placa de identificação, baixe o QR Code avulso em **PNG** ou **SVG**. Para NFC, copie o link público e grave-o como URL na etiqueta. O tutor pode compartilhar o nome e o telefone de emergência. Na página pública, **Abrir no mapa** envia ao Google Maps os campos necessários para buscar o endereço publicado.
+
+### Tutores e ficha de saúde
+
+No formulário do **RG Pet**, o tutor principal já vem preenchido com os dados da conta. Use **Adicionar tutor** para incluir familiares ou cuidadores, com nome, telefone, e-mail opcional, papel e a opção de exibir o contato na página pública. O tutor principal é sincronizado com o telefone de emergência do RG. A página do QR Code mostra apenas nome e telefone dos tutores marcados para compartilhar; e-mails nunca são publicados.
+
+O RG pode ser baixado em **PNG**, impresso ou salvo em **PDF** pela caixa de impressão do navegador e compartilhado pelo menu do sistema ou pela cópia do link público.
+
+Abaixo do cartão do RG ficam os registros de saúde do pet:
+
+- **Ficha de emergência** — veterinário, clínica, telefone, microchip, tipo sanguíneo, alergias e plano de saúde. Os dados essenciais também aparecem na página pública do QR Code.
+- **Carteira de vacinas** — histórico com data aplicada, próxima dose, veterinário, observações e anexo opcional em PDF ou imagem (até 5 MB).
+- **Evolução de peso** — registros com data, peso em kg, observação, gráfico das últimas medições e variação desde o primeiro registro.
+
+### Lembretes recorrentes e calendário
+
+Na aba **Saúde**, os lembretes podem repetir a cada dia, semana, mês ou ano. Ao marcar um lembrete recorrente como concluído, o app cria automaticamente a próxima ocorrência. Cada lembrete pode ser exportado em `.ics` ou aberto no Google Agenda, e o calendário mensal destaca as datas com cuidados marcados. Os cálculos usam o fuso `America/Sao_Paulo`.
+
+### Modo pet perdido
+
+No **RG Pet**, ative **Modo pet perdido** enquanto estiver procurando o pet. Informe desde quando ele está perdido, uma mensagem para quem encontrá-lo, o último local visto, detalhes e um link opcional do mapa. A página pública passa a exibir um alerta vermelho com essas informações e os contatos dos tutores. Desative o modo assim que o pet voltar.
+
+### Privacidade, sessões e uso offline
+
+Na aba **Conta**, **Baixar meus dados (JSON)** exporta uma cópia dos dados pessoais do titular, incluindo pets, tutores, lembretes, vacinas, pesos, checklist, favoritos e dispositivos de notificação. A exportação não inclui senhas nem códigos de acesso. **Sessões ativas** lista os dispositivos conectados e permite sair de todos os outros, mantendo apenas a sessão atual.
+
+O aplicativo registra um service worker que guarda os arquivos estáticos e a página `offline.html`. Sem conexão, o app mostra a página de aviso; as páginas já visitadas podem continuar disponíveis pelo cache do navegador. Os dados são recarregados quando a conexão volta.
 
 No Windows, se o Prisma retornar `Schema engine error` ao criar o banco com uma URL relativa, tente inicializá-lo com o caminho absoluto a partir da raiz:
 
@@ -121,6 +151,18 @@ test -f .env || install -m 0600 .env.example .env
 ```
 
 Edite o `.env` da VPS e use `DATABASE_URL="file:/var/lib/clube-no-pet/clube.db"`. O arquivo SQLite fica fora do diretório do código para persistir entre atualizações. Para levar os dados locais, faça a [transferência do banco](#transferir-um-banco-existente) antes de executar `npm run db:push` na VPS.
+
+Os anexos de vacinas também devem ficar fora do código. Crie a pasta com permissão do usuário do serviço e aponte `VACCINATION_UPLOAD_DIR` no `.env`:
+
+```bash
+sudo install -d -m 0700 -o clube -g clube /var/lib/clube-no-pet/vaccinations
+```
+
+```bash
+VACCINATION_UPLOAD_DIR="/var/lib/clube-no-pet/vaccinations"
+```
+
+Inclua essa pasta nos backups junto com o banco SQLite.
 
 Preencha os segredos e o login administrativo com valores de produção. Configure Hotmart e Resend conforme as seções anteriores. Valide a primeira compra e o acesso antes de ativar `REQUIRE_PAID_SUBSCRIPTION="true"` para os cadastros existentes.
 
@@ -207,7 +249,7 @@ Para ativar o envio automático de lembretes, configure as chaves VAPID e `CRON_
 15 * * * * /usr/bin/node --env-file=/srv/clube-no-pet/app/.env --input-type=module -e "const r = await fetch('http://127.0.0.1:3000/api/cron/check-reminders', {headers:{Authorization:'Bearer '+process.env.CRON_SECRET}, signal:AbortSignal.timeout(60000)}); if (!r.ok) throw new Error('HTTP '+r.status)"
 ```
 
-Faça backups periódicos do SQLite e mantenha uma cópia fora da VPS. O comando `.backup` gera uma cópia consistente mesmo com o app em execução. [CLI do SQLite](https://www.sqlite.org/cli.html)
+Faça backups periódicos do SQLite e mantenha uma cópia fora da VPS. O comando `.backup` gera uma cópia consistente mesmo com o app em execução. Inclua também a pasta de anexos de vacinas (`VACCINATION_UPLOAD_DIR`) no backup. [CLI do SQLite](https://www.sqlite.org/cli.html)
 
 ```bash
 sudo install -d -m 0700 /var/backups/clube-no-pet
@@ -224,6 +266,7 @@ Em uma atualização feita no mesmo diretório, faça backup e pare o serviço c
 | --- | --- |
 | `npm run dev` | Inicia o servidor de desenvolvimento. |
 | `npm run db:push` | Sincroniza o banco local com o esquema Prisma e regenera o cliente. |
+| `npm run db:backfill-tutors` | Cria o tutor principal dos pets existentes a partir da conta do titular. |
 | `npm run db:generate` | Regenera o Prisma Client em `src/generated/prisma`. |
 | `npm run build` | Gera o Prisma Client, compila e verifica o projeto para produção. O build baixa fontes do Google Fonts. |
 | `npm run start` | Inicia o servidor de produção após um build bem-sucedido. |

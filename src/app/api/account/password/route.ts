@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
-import { getSessionUser, setSessionCookie, signSessionToken } from "@/lib/auth";
+import { getSessionUser, setSessionCookie, signSessionToken, startUserSession } from "@/lib/auth";
 import { changePasswordSchema, setupPasswordSchema } from "@/lib/account-form";
 import { hashPassword, verifyPassword } from "@/lib/password";
 import { prisma } from "@/lib/prisma";
@@ -55,7 +55,18 @@ export async function PATCH(request: NextRequest) {
       return NextResponse.json({ error: "Sua sessão ou código mudou. Entre novamente para continuar." }, { status: 409 });
     }
 
-    const token = await signSessionToken({ userId: user.id, email: user.email, nome: user.nome, sessionVersion: user.sessionVersion + 1 });
+    const session = await startUserSession(user.id, request.headers.get("user-agent"));
+    await prisma.userSession.updateMany({
+      where: { userId: user.id, id: { not: session.id } },
+      data: { revokedAt: new Date() },
+    });
+    const token = await signSessionToken({
+      userId: user.id,
+      email: user.email,
+      nome: user.nome,
+      sessionVersion: user.sessionVersion + 1,
+      sessionId: session.id,
+    });
     await setSessionCookie(token);
     return NextResponse.json({ hasPassword: true });
   } catch {

@@ -27,12 +27,20 @@ export async function PUT(request: NextRequest, context: { params: Promise<{ id:
     const result = await prisma.$transaction(async (tx) => {
       const pet = await tx.pet.findUnique({
         where: { id, userId: user.id },
-        select: { recoveryToken: true, recoveryShareContact: true, emergencyPhone: true },
+        select: {
+          recoveryToken: true,
+          recoveryShareContact: true,
+          emergencyPhone: true,
+          tutors: { select: { phone: true, shareContact: true } },
+        },
       });
       if (!pet) return null;
 
       const { enabled, shareAddress, shareContact } = settings.data;
-      if (enabled && shareContact && !recoveryDialNumber(pet.emergencyPhone)) {
+      const hasShareablePhone = pet.tutors.length
+        ? pet.tutors.some((tutor) => tutor.shareContact && recoveryDialNumber(tutor.phone))
+        : Boolean(recoveryDialNumber(pet.emergencyPhone));
+      if (enabled && shareContact && !hasShareablePhone) {
         return { error: "Cadastre um telefone de emergência válido no RG Pet para compartilhar o contato." };
       }
       const updated = await tx.pet.update({

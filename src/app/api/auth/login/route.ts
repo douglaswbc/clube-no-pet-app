@@ -1,10 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { signSessionToken, setSessionCookie } from "@/lib/auth";
+import { signSessionToken, setSessionCookie, startUserSession } from "@/lib/auth";
 import { accountEmailCodeSchema, accountEmailSchema, newPasswordSchema } from "@/lib/account-form";
 import { consumeAccountCode } from "@/lib/account-email-code";
 import { hashPassword, verifyPassword } from "@/lib/password";
 import { getMembership, hasPaidSubscription } from "@/lib/membership";
+import { rateLimit } from "@/lib/rate-limit";
 
 function invalidLogin() {
   return NextResponse.json({ error: "E-mail ou senha inválidos." }, { status: 401 });
@@ -12,6 +13,17 @@ function invalidLogin() {
 
 export async function POST(request: NextRequest) {
   try {
+    const ip = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim()
+      || request.headers.get("x-real-ip")
+      || "local";
+    const limit = rateLimit(`login:${ip}`, 12, 10 * 60 * 1000);
+    if (!limit.allowed) {
+      return NextResponse.json(
+        { error: "Muitas tentativas. Aguarde alguns minutos e tente novamente." },
+        { status: 429, headers: { "Retry-After": String(limit.retryAfter) } }
+      );
+    }
+
     const body = await request.json().catch(() => null);
     const parsedEmail = accountEmailSchema.safeParse(body?.email);
     if (!parsedEmail.success) {
@@ -58,7 +70,8 @@ export async function POST(request: NextRequest) {
 
     const { id, nome, sessionVersion } = user;
     const membership = await getMembership(email, user.accessOverride);
-    const token = await signSessionToken({ userId: id, email, nome, sessionVersion });
+    const session = await startUserSession(id, request.headers.get("user-agent"));
+    const token = await signSessionToken({ userId: id, email, nome, sessionVersion, sessionId: session.id });
     await setSessionCookie(token);
 
     return NextResponse.json({ user: { id, email, nome, membership }, isNewUser: isRegistration });

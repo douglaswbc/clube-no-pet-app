@@ -2,8 +2,9 @@
 
 import { notify } from "@/lib/toast";
 import { useEffect, useState, type FormEvent } from "react";
-import { CreditCard, ExternalLink, KeyRound, Trash2 } from "lucide-react";
+import { CreditCard, Download, ExternalLink, KeyRound, MonitorSmartphone, Trash2 } from "lucide-react";
 import { changePasswordSchema, deleteAccountSchema, setupPasswordSchema } from "@/lib/account-form";
+import type { ActiveSessionData } from "@/types/app";
 
 interface AccountSettings {
   hasPassword: boolean;
@@ -29,6 +30,9 @@ export default function ContaTab({ email, onAccountDeleted }: { email: string; o
   const [confirmation, setConfirmation] = useState("");
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState("");
+  const [sessions, setSessions] = useState<ActiveSessionData[]>();
+  const [sessionsError, setSessionsError] = useState("");
+  const [endingSessions, setEndingSessions] = useState(false);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -44,6 +48,43 @@ export default function ContaTab({ email, onAccountDeleted }: { email: string; o
       });
     return () => controller.abort();
   }, [loadAttempt]);
+
+  async function loadSessions(signal?: AbortSignal) {
+    setSessionsError("");
+    try {
+      const response = await fetch("/api/account/sessions", { signal, cache: "no-store" });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Não foi possível carregar as sessões.");
+      setSessions(data.sessions ?? []);
+    } catch (error) {
+      if (!signal?.aborted) setSessionsError(error instanceof Error ? error.message : "Não foi possível carregar as sessões.");
+    }
+  }
+
+  useEffect(() => {
+    const controller = new AbortController();
+    void loadSessions(controller.signal);
+    return () => controller.abort();
+  }, []);
+
+  async function endOtherSessions() {
+    if (!window.confirm("Encerrar as outras sessões? Os outros dispositivos precisarão entrar novamente.")) return;
+    setEndingSessions(true);
+    try {
+      const response = await fetch("/api/account/sessions", { method: "DELETE" });
+      const data = await response.json();
+      if (!response.ok) {
+        notify.error(data.error || "Não foi possível encerrar as sessões.");
+        return;
+      }
+      notify.success("Outras sessões encerradas.");
+      await loadSessions();
+    } catch {
+      notify.error("Erro de conexão ao encerrar as sessões.");
+    } finally {
+      setEndingSessions(false);
+    }
+  }
 
   async function savePassword(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -193,6 +234,55 @@ export default function ContaTab({ email, onAccountDeleted }: { email: string; o
                 Atualizar acesso
               </button>
             )}
+          </section>
+
+          <section className={panel} aria-labelledby="account-privacy-heading">
+            <h3 id="account-privacy-heading" className="flex items-center gap-2 font-heading text-lg font-bold">
+              <Download aria-hidden="true" className="h-5 w-5 text-[#934620]" />
+              Privacidade e dados
+            </h3>
+            <p className="text-sm text-[#533827]/80">
+              Baixe uma cópia dos seus dados pessoais: conta, pets, tutores, lembretes, vacinas, pesos, checklist e favoritos.
+            </p>
+            <a href="/api/account/export" className="club-button club-button-secondary" download>
+              <Download aria-hidden="true" className="h-4 w-4" />
+              Baixar meus dados (JSON)
+            </a>
+          </section>
+
+          <section className={panel} aria-labelledby="account-sessions-heading">
+            <h3 id="account-sessions-heading" className="flex items-center gap-2 font-heading text-lg font-bold">
+              <MonitorSmartphone aria-hidden="true" className="h-5 w-5 text-[#934620]" />
+              Sessões ativas
+            </h3>
+            {sessionsError && <p role="alert" className="text-sm text-[#934620]">{sessionsError}</p>}
+            {!sessions ? (
+              <p role="status" className="text-sm">Carregando sessões…</p>
+            ) : sessions.length === 0 ? (
+              <p className="text-sm text-[#533827]/80">Nenhuma sessão ativa encontrada.</p>
+            ) : (
+              <ul className="space-y-2">
+                {sessions.map((session) => (
+                  <li key={session.id} className="rounded-xl border border-[#533827]/10 p-3 text-sm">
+                    <p className="flex flex-wrap items-center gap-2 font-semibold">
+                      <span className="break-words">{session.userAgent || "Dispositivo desconhecido"}</span>
+                      {session.current && (
+                        <span className="rounded-full bg-[#8C9A76]/20 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide">
+                          Esta sessão
+                        </span>
+                      )}
+                    </p>
+                    <p className="mt-1 text-xs text-[#533827]/70">
+                      Iniciada em {new Date(session.createdAt).toLocaleString("pt-BR")}
+                    </p>
+                  </li>
+                ))}
+              </ul>
+            )}
+            <button type="button" className="club-button club-button-secondary" onClick={() => void endOtherSessions()} disabled={endingSessions}>
+              <MonitorSmartphone aria-hidden="true" className="h-4 w-4" />
+              {endingSessions ? "Encerrando…" : "Sair dos outros dispositivos"}
+            </button>
           </section>
 
           <details className={panel}>
