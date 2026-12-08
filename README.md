@@ -8,11 +8,11 @@ Aplicativo web do Ateliê Nó Pet para cadastrar pets e organizar os cuidados do
 - **Petiscos** — receitas e lista de favoritos.
 - **Conta** — senha pessoal, renovação da assinatura e exclusão da conta.
 
-O projeto usa Next.js com App Router, React, TypeScript, Tailwind CSS e Prisma com SQLite.
+O projeto usa Next.js com App Router, React, TypeScript, Tailwind CSS e Prisma ORM com SQLite.
 
 ## Desenvolvimento local
 
-Use Node.js com npm. As versões instaladas de Next.js e Prisma exigem no mínimo Node.js 18.18. Prefira Node.js 22 para desenvolvimento. O SQLite usa um arquivo local e dispensa um servidor de banco de dados.
+Use Node.js com npm. As versões instaladas de Next.js e Prisma ORM exigem no mínimo Node.js 20.19. Prefira Node.js 22 ou superior para desenvolvimento. O SQLite usa um arquivo local e dispensa um servidor de banco de dados.
 
 Na raiz do projeto, execute:
 
@@ -25,7 +25,7 @@ Edite o `.env` antes de iniciar. Para gerar um segredo, execute `node -p "requir
 
 | Variável | Uso |
 | --- | --- |
-| `DATABASE_URL` | Conexão SQLite. `file:./dev.db` aponta para `prisma/dev.db`. |
+| `DATABASE_URL` | Conexão SQLite. `file:./prisma/dev.db` aponta para `prisma/dev.db`. |
 | `JWT_SECRET` | Segredo usado nos tokens de sessão e na geração dos códigos de e-mail. |
 | `ADMIN_EMAIL` e `ADMIN_PASSWORD` | Login exclusivo do painel `/admin`. |
 | `ADMIN_SESSION_SECRET` | Segredo independente para a sessão administrativa. |
@@ -47,6 +47,8 @@ Inicialize o banco e inicie o servidor:
 npm run db:push
 npm run dev
 ```
+
+O Prisma ORM 7 lê a conexão do `prisma.config.ts` e não carrega o `.env` automaticamente. Os comandos do Prisma usam o `dotenv` nesse arquivo, e o Next.js carrega as variáveis do `.env` em tempo de execução.
 
 Abra [http://localhost:3000](http://localhost:3000). Em **Primeiro acesso**, informe o e-mail da compra, o código individual e a nova senha. O cadastro é liberado para assinaturas vigentes.
 
@@ -221,7 +223,7 @@ Em uma atualização feita no mesmo diretório, faça backup e pare o serviço c
 | Comando | Finalidade |
 | --- | --- |
 | `npm run dev` | Inicia o servidor de desenvolvimento. |
-| `npm run db:push` | Sincroniza o banco local com o esquema Prisma. |
-| `npm run db:generate` | Regenera o Prisma Client. |
+| `npm run db:push` | Sincroniza o banco local com o esquema Prisma e regenera o cliente. |
+| `npm run db:generate` | Regenera o Prisma Client em `src/generated/prisma`. |
 | `npm run build` | Compila e verifica o projeto para produção. O build baixa fontes do Google Fonts. |
 | `npm run start` | Inicia o servidor de produção após um build bem-sucedido. |

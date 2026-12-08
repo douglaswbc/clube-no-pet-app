@@ -1,5 +1,5 @@
 import { createHmac, randomUUID, timingSafeEqual } from "node:crypto";
-import type { Prisma } from "@prisma/client";
+import type { Prisma } from "@/generated/prisma/client";
 import { hasPaidSubscription } from "@/lib/membership";
 import { prisma } from "@/lib/prisma";
 

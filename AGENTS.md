@@ -5,7 +5,7 @@
 - `src/app/page.tsx` é a entrada da aplicação e renderiza `src/components/ClubeNoPetApp.tsx`.
 - `src/app/api/` contém as rotas de sessão, pets, lembretes, checklist, favoritos, Web Push e cron.
 - `src/components/tabs/` contém as telas de RG Pet, Saúde, Passeio e Petiscos. Os tipos compartilhados ficam em `src/types/app.ts` e os conteúdos estáticos em `src/data/`.
-- `src/lib/` centraliza o Prisma Client, a sessão e o envio de notificações. O esquema do banco fica em `prisma/schema.prisma`.
+- `src/lib/` centraliza o Prisma Client, a sessão e o envio de notificações. O esquema do banco fica em `prisma/schema.prisma`, a configuração do Prisma em `prisma.config.ts` e o cliente gerado (não versionado) em `src/generated/prisma`.
 - `public/` contém o manifesto, o service worker e as imagens da aplicação.
 
 ## Alterações

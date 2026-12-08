@@ -2,16 +2,19 @@
   "name": "clube-no-pet",
   "version": "1.0.0",
   "private": true,
+  "type": "module",
   "scripts": {
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "db:push": "prisma db push",
+    "db:push": "prisma db push && prisma generate",
     "db:generate": "prisma generate",
-    "account:setup-code": "node scripts/issue-password-setup-code.cjs"
+    "account:setup-code": "tsx scripts/issue-password-setup-code.ts"
   },
   "dependencies": {
-    "@prisma/client": "^6.19.0",
+    "@prisma/adapter-better-sqlite3": "^7.10.1",
+    "@prisma/client": "^7.10.1",
+    "dotenv": "^18.0.10",
     "html2canvas": "^1.4.1",
     "jose": "^6.3.0",
     "lucide-react": "^1.88.0",
@@ -25,23 +28,27 @@
   },
   "devDependencies": {
     "@tailwindcss/postcss": "^4.3.5",
+    "@types/better-sqlite3": "^9.6.0",
     "@types/node": "^26.6.11",
     "@types/qrcode": "^1.5.6",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
     "@types/web-push": "^3.6.4",
     "postcss": "^8.5.34",
-    "prisma": "^6.19.0",
+    "prisma": "^7.10.1",
     "tailwindcss": "^4.3.5",
+    "tsx": "^4.23.15",
     "typescript": "^5.7.3"
   },
   "overrides": {
     "next": {
       "postcss": "$postcss"
-    },
-    "@prisma/config@6": {
-      "deepmerge-ts": "8.0.0",
-      "effect": "3.22.1"
     }
+  },
+  "allowScripts": {
+    "better-sqlite3@12.11.1": true,
+    "prisma@7.10.1": true,
+    "@prisma/engines@7.10.1": true,
+    "esbuild@0.28.2": true
   }
 }

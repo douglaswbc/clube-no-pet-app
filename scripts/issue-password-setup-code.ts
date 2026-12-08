@@ -1,5 +1,7 @@
-const { createHash, randomBytes } = require("node:crypto");
-const { PrismaClient } = require("@prisma/client");
+import "dotenv/config";
+import { createHash, randomBytes } from "node:crypto";
+import { PrismaBetterSqlite3 } from "@prisma/adapter-better-sqlite3";
+import { PrismaClient } from "../src/generated/prisma/client";
 
 async function main() {
   const email = process.argv[2]?.trim().toLowerCase();
@@ -7,7 +9,10 @@ async function main() {
     throw new Error("Uso: npm run account:setup-code -- email@exemplo.com");
   }
 
-  const prisma = new PrismaClient();
+  const adapter = new PrismaBetterSqlite3({
+    url: process.env.DATABASE_URL ?? "file:./prisma/dev.db",
+  });
+  const prisma = new PrismaClient({ adapter });
   try {
     const code = randomBytes(24).toString("base64url");
     const expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000);

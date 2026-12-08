@@ -1,6 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import { hotmartProvider } from "@/lib/hotmart";
-import type { Prisma } from "@prisma/client";
+import type { Prisma } from "@/generated/prisma/client";
 
 export const accessOverrides = ["automatic", "allowed", "blocked"] as const;
 export type AccessOverride = (typeof accessOverrides)[number];
