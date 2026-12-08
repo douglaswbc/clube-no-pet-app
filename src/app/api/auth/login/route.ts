@@ -1,0 +1,72 @@
+import { NextRequest, NextResponse } from "next/server";
+import { prisma } from "@/lib/prisma";
+import { signSessionToken, setSessionCookie } from "@/lib/auth";
+import { accountEmailCodeSchema, accountEmailSchema, newPasswordSchema } from "@/lib/account-form";
+import { consumeAccountCode } from "@/lib/account-email-code";
+import { hashPassword, verifyPassword } from "@/lib/password";
+import { getMembership, hasPaidSubscription } from "@/lib/membership";
+
+function invalidLogin() {
+  return NextResponse.json({ error: "E-mail ou senha inválidos." }, { status: 401 });
+}
+
+export async function POST(request: NextRequest) {
+  try {
+    const body = await request.json().catch(() => null);
+    const parsedEmail = accountEmailSchema.safeParse(body?.email);
+    if (!parsedEmail.success) {
+      return NextResponse.json({ error: "Informe um e-mail válido." }, { status: 400 });
+    }
+
+    const email = parsedEmail.data;
+    const password = typeof body.password === "string" ? body.password : "";
+    const isRegistration = body.mode === "register";
+    let user;
+
+    if (isRegistration) {
+      const code = accountEmailCodeSchema.safeParse(body.accessCode);
+      if (!code.success) {
+        return NextResponse.json({ error: code.error.issues[0].message }, { status: 400 });
+      }
+      const parsedPassword = newPasswordSchema.safeParse(password);
+      if (!parsedPassword.success) {
+        return NextResponse.json({ error: parsedPassword.error.issues[0].message }, { status: 400 });
+      }
+
+      const nome = typeof body.nome === "string" ? body.nome.trim() : "";
+      user = await prisma.$transaction(async (tx) => {
+        if (await tx.user.findUnique({ where: { email }, select: { id: true } })) return null;
+        if (!(await hasPaidSubscription(email, tx)) || !(await consumeAccountCode(tx, email, "activation", code.data))) return null;
+        return tx.user.create({
+          data: {
+            email,
+            nome: nome || email.split("@")[0],
+            accessCode: "",
+            passwordHash: await hashPassword(parsedPassword.data),
+          },
+        });
+      });
+      if (!user) {
+        return NextResponse.json({ error: "Confira o e-mail da compra e o código recebido. Se precisar, solicite outro código." }, { status: 401 });
+      }
+    } else {
+      user = await prisma.user.findUnique({ where: { email } });
+      if (!user?.passwordHash || !password || password.length > 128 || !(await verifyPassword(password, user.passwordHash))) {
+        return invalidLogin();
+      }
+    }
+
+    const { id, nome, sessionVersion } = user;
+    const membership = await getMembership(email, user.accessOverride);
+    const token = await signSessionToken({ userId: id, email, nome, sessionVersion });
+    await setSessionCookie(token);
+
+    return NextResponse.json({ user: { id, email, nome, membership }, isNewUser: isRegistration });
+  } catch (error) {
+    if (typeof error === "object" && error !== null && "code" in error && error.code === "P2002") {
+      return NextResponse.json({ error: "Já existe uma conta para este e-mail. Use a opção Já tenho acesso." }, { status: 409 });
+    }
+    console.error("Falha inesperada na autenticação.");
+    return NextResponse.json({ error: "Não foi possível realizar o acesso. Tente novamente." }, { status: 500 });
+  }
+}

@@ -1,0 +1,144 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id                String              @id @default(cuid())
+  email             String              @unique
+  nome              String
+  accessCode        String
+  passwordHash      String?
+  sessionVersion    Int                 @default(0)
+  accessOverride    String              @default("automatic")
+  passwordSetupHash String?
+  passwordSetupExpiresAt DateTime?
+  createdAt         DateTime            @default(now())
+  pushSubscriptions PushSubscription[]
+  pets              Pet[]
+  checklistProgress ChecklistProgress[]
+  favoriteRecipes   FavoriteRecipe[]
+}
+
+model AccountEmailCode {
+  id              String    @id
+  nonce           String
+  issuedAt        DateTime
+  expiresAt       DateTime
+  sentAt          DateTime?
+  consumedAt      DateTime?
+  attempts        Int       @default(0)
+  windowStartedAt DateTime
+  issuedInWindow  Int
+  accountId       String?
+  sessionVersion  Int?
+}
+
+model BillingSubscription {
+  id          String    @id
+  provider    String
+  email       String?
+  status      String
+  paidUntil   DateTime?
+  providerStatus String
+  providerUpdatedAt DateTime
+  paymentId   String?
+  paymentStatus String?
+  paymentPeriodAt DateTime?
+  paymentUpdatedAt DateTime?
+  eventAt     DateTime
+  updatedAt   DateTime  @updatedAt
+
+  @@index([email])
+}
+
+model BillingEvent {
+  id          String    @id
+  provider    String
+  type        String
+  eventAt     DateTime
+  receivedAt  DateTime  @default(now())
+}
+
+model PushSubscription {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  endpoint  String   @unique
+  p256dh    String
+  auth      String
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+}
+
+model Pet {
+  id             String           @id @default(cuid())
+  userId         String
+  user           User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name           String
+  species        String
+  breed          String           @default("")
+  birthDate      String           @default("")
+  weight         String           @default("")
+  photoUrl       String           @default("")
+  emergencyPhone String           @default("")
+  cep                 String      @default("")
+  addressStreet       String      @default("")
+  addressNumber       String      @default("")
+  addressComplement   String      @default("")
+  addressNeighborhood String      @default("")
+  addressCity         String      @default("")
+  addressState        String      @default("")
+  recoveryToken       String?     @unique
+  recoveryShareAddress Boolean   @default(false)
+  recoveryShareContact Boolean   @default(false)
+  notes          String           @default("")
+  createdAt      DateTime         @default(now())
+  updatedAt      DateTime         @updatedAt
+  reminders      HealthReminder[]
+
+  @@index([userId])
+}
+
+model HealthReminder {
+  id               String   @id @default(cuid())
+  petId            String
+  pet              Pet      @relation(fields: [petId], references: [id], onDelete: Cascade)
+  title            String
+  category         String
+  doneDate         String   @default("")
+  nextDueDate      String
+  notifyDaysBefore Int      @default(1)
+  notified         Boolean  @default(false)
+  completed        Boolean  @default(false)
+  notes            String   @default("")
+  createdAt        DateTime @default(now())
+
+  @@index([petId])
+}
+
+model ChecklistProgress {
+  id        String  @id @default(cuid())
+  userId    String
+  user      User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  itemKey   String
+  completed Boolean @default(false)
+
+  @@unique([userId, itemKey])
+  @@index([userId])
+}
+
+model FavoriteRecipe {
+  id         String @id @default(cuid())
+  userId     String
+  user       User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  recipeSlug String
+
+  @@unique([userId, recipeSlug])
+  @@index([userId])
+}

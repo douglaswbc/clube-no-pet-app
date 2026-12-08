@@ -1,0 +1,61 @@
+import { NextRequest, NextResponse } from "next/server";
+import { clearSessionCookie, getSessionUser } from "@/lib/auth";
+import { deleteAccountSchema } from "@/lib/account-form";
+import { verifyPassword } from "@/lib/password";
+import { prisma } from "@/lib/prisma";
+
+function renewalUrl() {
+  try {
+    const url = new URL(process.env.SUBSCRIPTION_RENEWAL_URL ?? "");
+    return url.protocol === "https:" && !url.username && !url.password ? url.href : null;
+  } catch {
+    return null;
+  }
+}
+
+export async function GET() {
+  const user = await getSessionUser({ allowRestricted: true });
+  if (!user) return NextResponse.json({ error: "Entre para acessar sua conta." }, { status: 401 });
+  const account = await prisma.user.findUnique({
+    where: { id: user.id, sessionVersion: user.sessionVersion },
+    select: { passwordHash: true },
+  });
+  if (!account) return NextResponse.json({ error: "Entre novamente para acessar sua conta." }, { status: 401 });
+
+  return NextResponse.json({ hasPassword: Boolean(account.passwordHash), renewalUrl: renewalUrl(), membership: user.membership });
+}
+
+export async function DELETE(request: NextRequest) {
+  const user = await getSessionUser({ allowRestricted: true });
+  if (!user) return NextResponse.json({ error: "Entre para acessar sua conta." }, { status: 401 });
+
+  const parsed = deleteAccountSchema.safeParse(await request.json().catch(() => null));
+  if (!parsed.success) {
+    return NextResponse.json({ error: parsed.error.issues[0].message }, { status: 400 });
+  }
+
+  try {
+    const account = await prisma.user.findUnique({
+      where: { id: user.id, sessionVersion: user.sessionVersion },
+      select: { passwordHash: true },
+    });
+    if (!account?.passwordHash) {
+      return NextResponse.json({ error: "Defina uma senha pessoal para confirmar a exclusão." }, { status: 409 });
+    }
+    if (!(await verifyPassword(parsed.data.currentPassword, account.passwordHash))) {
+      return NextResponse.json({ error: "A senha atual está incorreta." }, { status: 401 });
+    }
+
+    const deleted = await prisma.user.deleteMany({
+      where: { id: user.id, sessionVersion: user.sessionVersion },
+    });
+    if (!deleted.count) {
+      return NextResponse.json({ error: "Sua sessão mudou. Entre novamente para continuar." }, { status: 409 });
+    }
+    await clearSessionCookie();
+    return NextResponse.json({ ok: true });
+  } catch {
+    console.error("Falha inesperada ao excluir uma conta.");
+    return NextResponse.json({ error: "Não foi possível excluir a conta. Tente novamente." }, { status: 500 });
+  }
+}

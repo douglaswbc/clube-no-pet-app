@@ -1,0 +1,140 @@
+import { createHmac, randomUUID, timingSafeEqual } from "node:crypto";
+import type { Prisma } from "@prisma/client";
+import { hasPaidSubscription } from "@/lib/membership";
+import { prisma } from "@/lib/prisma";
+
+export const accountEmailPurposes = ["activation", "recovery"] as const;
+export type AccountEmailPurpose = (typeof accountEmailPurposes)[number];
+type AccountVersion = { id: string; sessionVersion: number };
+
+const minute = 60_000;
+const hour = 60 * minute;
+const lifetimes = { activation: 24 * hour, recovery: 15 * minute };
+const maxAttempts = 5;
+const messages = {
+  activation: {
+    subject: "Seu código de primeiro acesso ao Clube Nó Pet",
+    instruction: "Abra o Clube Nó Pet, escolha Primeiro acesso e use o e-mail da compra.",
+    validity: "24 horas",
+  },
+  recovery: {
+    subject: "Seu código para redefinir a senha do Clube Nó Pet",
+    instruction: "Volte à tela de recuperação de senha do Clube Nó Pet para preencher o código.",
+    validity: "15 minutos",
+  },
+};
+
+function codeSecret() {
+  return process.env.JWT_SECRET;
+}
+
+function digest(secret: string, parts: string[]) {
+  return createHmac("sha256", secret).update(JSON.stringify(["clube-no-pet/email-code/v1", ...parts])).digest("hex");
+}
+
+function makeCode(secret: string, id: string, nonce: string) {
+  return digest(secret, ["code", id, nonce]).slice(0, 8).toUpperCase();
+}
+
+export function resendConfig() {
+  const apiKey = process.env.RESEND_API_KEY?.trim();
+  const from = process.env.RESEND_FROM_EMAIL?.trim();
+  const secret = codeSecret();
+  return apiKey && from && secret ? { apiKey, from, secret } : null;
+}
+
+export async function deliverAccountCode(email: string, purpose: AccountEmailPurpose, source: "purchase" | "request") {
+  const config = resendConfig();
+  if (!config) return;
+
+  const now = new Date();
+  const id = digest(config.secret, ["recipient", purpose, email]);
+  const account = await prisma.user.findUnique({ where: { email }, select: { id: true, sessionVersion: true } });
+  if (purpose === "activation" ? account || !(await hasPaidSubscription(email)) : !account) return;
+
+  const current = await prisma.accountEmailCode.findUnique({ where: { id } });
+  const accountId = account?.id ?? null;
+  const sessionVersion = account?.sessionVersion ?? null;
+  const sameAccount = current?.accountId === accountId && current?.sessionVersion === sessionVersion;
+  const awaitingDelivery = current && sameAccount && !current.sentAt && !current.consumedAt &&
+    current.expiresAt > now && current.attempts < maxAttempts;
+
+  if (source === "purchase" && current && !awaitingDelivery) return;
+  if (source === "request" && current && now.getTime() - current.issuedAt.getTime() < minute) return;
+
+  let code = current;
+  if (!awaitingDelivery) {
+    const windowStartedAt = current && now.getTime() - current.windowStartedAt.getTime() < hour
+      ? current.windowStartedAt : now;
+    const issuedInWindow = windowStartedAt === now ? 1 : (current?.issuedInWindow ?? 0) + 1;
+    if (issuedInWindow > 5) return;
+
+    const data = {
+      nonce: randomUUID(), issuedAt: now, expiresAt: new Date(now.getTime() + lifetimes[purpose]),
+      sentAt: null, consumedAt: null, attempts: 0, windowStartedAt, issuedInWindow, accountId, sessionVersion,
+    };
+    if (current) {
+      const changed = await prisma.accountEmailCode.updateMany({
+        where: { id, nonce: current.nonce },
+        data,
+      });
+      if (!changed.count) return;
+      code = { id, ...data };
+    } else {
+      try {
+        code = await prisma.accountEmailCode.create({ data: { id, ...data } });
+      } catch (error) {
+        if (typeof error === "object" && error !== null && "code" in error && error.code === "P2002") return;
+        throw error;
+      }
+    }
+  }
+  if (!code) return;
+
+  const { subject, instruction, validity } = messages[purpose];
+  const response = await fetch("https://api.resend.com/emails", {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${config.apiKey}`,
+      "Content-Type": "application/json",
+      "Idempotency-Key": `clube-account/${code.nonce}`,
+    },
+    body: JSON.stringify({
+      from: config.from,
+      to: [email],
+      subject,
+      text: `${instruction}\n\nSeu código é: ${makeCode(config.secret, id, code.nonce)}\n\nO código expira em ${validity} e só pode ser usado uma vez. Se você não reconhece este e-mail, pode ignorá-lo.`,
+    }),
+    redirect: "error",
+    signal: AbortSignal.timeout(6000),
+  });
+  if (!response.ok) throw new Error("Falha no envio pelo Resend.");
+  await prisma.accountEmailCode.updateMany({ where: { id, nonce: code.nonce }, data: { sentAt: new Date() } });
+}
+
+export async function consumeAccountCode(
+  tx: Prisma.TransactionClient,
+  email: string,
+  purpose: AccountEmailPurpose,
+  attempt: string,
+  account?: AccountVersion,
+) {
+  const secret = codeSecret();
+  if (!secret) return false;
+  const id = digest(secret, ["recipient", purpose, email]);
+  const current = await tx.accountEmailCode.findUnique({ where: { id } });
+  const now = new Date();
+  if (!current || current.consumedAt || current.expiresAt <= now || current.attempts >= maxAttempts ||
+      current.accountId !== (account?.id ?? null) || current.sessionVersion !== (account?.sessionVersion ?? null)) {
+    return false;
+  }
+
+  const expected = Buffer.from(makeCode(secret, id, current.nonce), "ascii");
+  const received = Buffer.from(attempt, "ascii");
+  const valid = received.length === expected.length && timingSafeEqual(received, expected);
+  const changed = await tx.accountEmailCode.updateMany({
+    where: { id, nonce: current.nonce, expiresAt: { gt: now }, consumedAt: null, attempts: { lt: maxAttempts } },
+    data: valid ? { consumedAt: now } : { attempts: { increment: 1 } },
+  });
+  return valid && changed.count === 1;
+}

@@ -1,0 +1,87 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --bg-creme: #FAF7F2;
+  --primary-terracotta: #C86432;
+  --accent-trama: #DF8A58;
+  --secondary-salvia: #8C9A76;
+  --text-cafe: #533827;
+}
+
+html,
+body {
+  background-color: #FAF7F2;
+  color: #533827;
+  font-family: var(--font-open-sans), system-ui, -apple-system, sans-serif;
+  -webkit-tap-highlight-color: transparent;
+}
+
+h1,
+h2,
+h3,
+h4,
+.font-heading {
+  font-family: var(--font-quicksand), system-ui, -apple-system, sans-serif;
+}
+
+@layer components {
+  .club-button {
+    @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-xl px-4 py-2 font-heading text-sm font-bold transition-colors disabled:opacity-60;
+  }
+
+  .club-button-primary {
+    @apply bg-[#9D4825] text-white hover:bg-[#823A1C];
+  }
+
+  .club-button-secondary {
+    @apply border border-[#533827]/20 bg-white text-[#533827] hover:bg-[#FAF7F2];
+  }
+
+  .club-icon-button {
+    @apply inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-[#533827]/80 hover:bg-[#FAF7F2];
+  }
+}
+
+button:focus-visible,
+a:focus-visible,
+summary:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  outline: 2px solid #934620;
+  outline-offset: 2px;
+}
+
+/* Custom subtle scrollbar */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: #FAF7F2;
+}
+::-webkit-scrollbar-thumb {
+  background: #DF8A58;
+  border-radius: 9999px;
+}
+
+.craft-stitch {
+  background-image: radial-gradient(circle, rgba(200, 100, 50, 0.14) 1px, transparent 1px);
+  background-size: 14px 14px;
+}
+
+.club-toasts.Toastify__toast-container {
+  --toastify-color-light: #fffaf4;
+  --toastify-text-color-light: #533827;
+  --toastify-color-success: #4d6840;
+  --toastify-color-error: #a14229;
+  --toastify-color-info: #706143;
+  --toastify-toast-bd-radius: 14px;
+  --toastify-font-family: var(--font-open-sans), system-ui, sans-serif;
+}
+
+.club-toasts .Toastify__toast {
+  border: 1px solid rgb(83 56 39 / 0.14);
+}

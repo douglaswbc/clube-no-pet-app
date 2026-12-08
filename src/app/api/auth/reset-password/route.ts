@@ -1,0 +1,61 @@
+import { NextRequest, NextResponse } from "next/server";
+import { z } from "zod";
+import { consumeAccountCode } from "@/lib/account-email-code";
+import { accountEmailCodeSchema, accountEmailSchema, newPasswordSchema, setupCodeSchema } from "@/lib/account-form";
+import { secretsMatch } from "@/lib/admin-auth";
+import { hashPassword, hashSetupCode } from "@/lib/password";
+import { prisma } from "@/lib/prisma";
+
+const resetPassword = z.object({
+  email: accountEmailSchema,
+  code: setupCodeSchema,
+  password: newPasswordSchema,
+});
+
+export async function POST(request: NextRequest) {
+  const parsed = resetPassword.safeParse(await request.json().catch(() => null));
+  if (!parsed.success) {
+    return NextResponse.json({ error: parsed.error.issues[0].message }, { status: 400 });
+  }
+
+  const { email, code, password } = parsed.data;
+  try {
+    const changed = await prisma.$transaction(async (tx) => {
+      const account = await tx.user.findUnique({
+        where: { email },
+        select: { id: true, sessionVersion: true, passwordHash: true, passwordSetupHash: true, passwordSetupExpiresAt: true },
+      });
+      if (!account) return false;
+      const setupHash = hashSetupCode(code);
+      const usingSetupCode = !account.passwordHash && account.passwordSetupHash && account.passwordSetupExpiresAt &&
+        account.passwordSetupExpiresAt > new Date() && secretsMatch(setupHash, account.passwordSetupHash);
+      if (!usingSetupCode) {
+        const emailCode = accountEmailCodeSchema.safeParse(code);
+        if (!emailCode.success || !(await consumeAccountCode(tx, email, "recovery", emailCode.data, account))) return false;
+      }
+
+      const updated = await tx.user.updateMany({
+        where: {
+          id: account.id, sessionVersion: account.sessionVersion,
+          ...(usingSetupCode ? { passwordHash: null, passwordSetupHash: setupHash, passwordSetupExpiresAt: { gt: new Date() } } : {}),
+        },
+        data: {
+          passwordHash: await hashPassword(password),
+          sessionVersion: { increment: 1 },
+          accessCode: "",
+          passwordSetupHash: null,
+          passwordSetupExpiresAt: null,
+        },
+      });
+      if (!updated.count && !usingSetupCode) throw new Error("A conta mudou durante a recuperação.");
+      return updated.count === 1;
+    });
+    if (!changed) {
+      return NextResponse.json({ error: "Código inválido ou expirado. Solicite um novo código." }, { status: 401 });
+    }
+    return NextResponse.json({ ok: true });
+  } catch {
+    console.error("Falha ao recuperar a senha.");
+    return NextResponse.json({ error: "Não foi possível redefinir a senha. Tente novamente." }, { status: 500 });
+  }
+}

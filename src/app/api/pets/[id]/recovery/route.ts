@@ -1,0 +1,56 @@
+import { randomUUID } from "node:crypto";
+import { NextRequest, NextResponse } from "next/server";
+import { z } from "zod";
+import { getSessionUser } from "@/lib/auth";
+import { prisma } from "@/lib/prisma";
+import { recoveryDialNumber } from "@/lib/pet-recovery";
+
+const recoverySettings = z.object({
+  enabled: z.boolean(),
+  shareAddress: z.boolean(),
+  shareContact: z.boolean().optional(),
+});
+
+export async function PUT(request: NextRequest, context: { params: Promise<{ id: string }> }) {
+  const user = await getSessionUser();
+  if (!user) {
+    return NextResponse.json({ error: "Não autorizado." }, { status: 401 });
+  }
+
+  const settings = recoverySettings.safeParse(await request.json().catch(() => null));
+  if (!settings.success) {
+    return NextResponse.json({ error: "Configuração de identificação inválida." }, { status: 400 });
+  }
+
+  const { id } = await context.params;
+  try {
+    const result = await prisma.$transaction(async (tx) => {
+      const pet = await tx.pet.findUnique({
+        where: { id, userId: user.id },
+        select: { recoveryToken: true, recoveryShareContact: true, emergencyPhone: true },
+      });
+      if (!pet) return null;
+
+      const { enabled, shareAddress, shareContact } = settings.data;
+      if (enabled && shareContact && !recoveryDialNumber(pet.emergencyPhone)) {
+        return { error: "Cadastre um telefone de emergência válido no RG Pet para compartilhar o contato." };
+      }
+      const updated = await tx.pet.update({
+        where: { id, userId: user.id },
+        data: {
+          recoveryToken: enabled ? pet.recoveryToken ?? randomUUID() : null,
+          recoveryShareAddress: enabled && shareAddress,
+          recoveryShareContact: enabled && (shareContact ?? pet.recoveryShareContact),
+        },
+      });
+      return { pet: updated };
+    });
+
+    if (!result) return NextResponse.json({ error: "Pet não encontrado." }, { status: 404 });
+    if ("error" in result) return NextResponse.json({ error: result.error }, { status: 400 });
+    return NextResponse.json(result);
+  } catch (error) {
+    console.error("Pet recovery settings error:", error);
+    return NextResponse.json({ error: "Não foi possível atualizar o QR Code. Tente novamente." }, { status: 500 });
+  }
+}

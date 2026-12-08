@@ -1,0 +1,227 @@
+# Clube Nó Pet
+
+Aplicativo web do Ateliê Nó Pet para cadastrar pets e organizar os cuidados do dia a dia. O primeiro acesso usa uma assinatura vigente da Hotmart, um código individual enviado ao e-mail da compra e uma senha pessoal.
+
+- **RG Pet** — cadastro e cartão de identificação do pet.
+- **Saúde** — checklist de cuidados e lembretes com notificações push opcionais.
+- **Passeio** — guia de preparação e segurança para passeios.
+- **Petiscos** — receitas e lista de favoritos.
+- **Conta** — senha pessoal, renovação da assinatura e exclusão da conta.
+
+O projeto usa Next.js com App Router, React, TypeScript, Tailwind CSS e Prisma com SQLite.
+
+## Desenvolvimento local
+
+Use Node.js com npm. As versões instaladas de Next.js e Prisma exigem no mínimo Node.js 18.18. Prefira Node.js 22 para desenvolvimento. O SQLite usa um arquivo local e dispensa um servidor de banco de dados.
+
+Na raiz do projeto, execute:
+
+```powershell
+npm ci
+if (!(Test-Path .env)) { Copy-Item .env.example .env }
+```
+
+Edite o `.env` antes de iniciar. Para gerar um segredo, execute `node -p "require('node:crypto').randomBytes(32).toString('hex')"`. Gere um valor distinto para cada variável de segredo.
+
+| Variável | Uso |
+| --- | --- |
+| `DATABASE_URL` | Conexão SQLite. `file:./dev.db` aponta para `prisma/dev.db`. |
+| `JWT_SECRET` | Segredo usado nos tokens de sessão e na geração dos códigos de e-mail. |
+| `ADMIN_EMAIL` e `ADMIN_PASSWORD` | Login exclusivo do painel `/admin`. |
+| `ADMIN_SESSION_SECRET` | Segredo independente para a sessão administrativa. |
+| `HOTMART_HOTTOK` | Token da aba **Autenticação** do webhook da Hotmart. |
+| `HOTMART_PRODUCT_ID` | ID numérico do produto de assinatura do Clube na Hotmart. |
+| `RESEND_API_KEY` | Chave do servidor com permissão de envio no Resend. |
+| `RESEND_FROM_EMAIL` | Remetente em domínio verificado, por exemplo `Clube Nó Pet <acesso@seudominio.com.br>`. |
+| `REQUIRE_PAID_SUBSCRIPTION` | Use `true` para exigir assinatura vigente também dos cadastros sem vínculo de cobrança. |
+| `NEXT_PUBLIC_STORE_URL` | Endereço da loja exibido no rodapé. |
+| `SUBSCRIPTION_RENEWAL_URL` | URL HTTPS do checkout ou portal de renovação que abre na aba Conta. |
+| `NEXT_PUBLIC_VAPID_PUBLIC_KEY` | Chave pública para ativar notificações no navegador. |
+| `VAPID_PRIVATE_KEY` | Chave privada para envio de notificações pelo servidor. |
+| `VAPID_SUBJECT` | Contato do remetente, por exemplo `mailto:contato@atelienopet.com.br`. |
+| `CRON_SECRET` | Segredo exigido pela rota de verificação dos lembretes. |
+
+Inicialize o banco e inicie o servidor:
+
+```powershell
+npm run db:push
+npm run dev
+```
+
+Abra [http://localhost:3000](http://localhost:3000). Em **Primeiro acesso**, informe o e-mail da compra, o código individual e a nova senha. O cadastro é liberado para assinaturas vigentes.
+
+Para contas antigas sem senha, o titular pode usar **Esqueci minha senha**. Como alternativa, confirme a identidade do titular e emita um código individual com `npm run account:setup-code -- email@exemplo.com`, apontando para o banco usado pela aplicação. O titular pode usar esse código na tela de recuperação. O código de migração é de uso único e vale 24 horas.
+
+## Administração e assinaturas
+
+Abra `/admin` e use o e-mail e a senha administrativos do `.env`. No painel, busque usuários, acompanhe a situação da assinatura e escolha entre acesso automático, liberação manual ou suspensão. Cadastros sem assinatura vinculada mantêm o acesso existente por padrão. Uma suspensão permite que o titular abra a aba **Conta** para renovar a assinatura e gerenciar seus dados.
+
+Para conceder acesso sem cobrança, use **Usuários → Cadastrar sem assinatura** e informe o nome e o e-mail do tutor. Entregue o código de 8 caracteres ao titular. Ele deve abrir **Primeiro acesso → Recebi um código do administrador**, informar o mesmo e-mail e usar o código para criar a senha. O código vale 24 horas. Enquanto a conta estiver sem senha, **Gerar novo código** permite substituir o anterior. Use **Suspender acesso** para encerrar o acesso ou **Automático** para voltar às regras de assinatura configuradas.
+
+### Hotmart
+
+1. Crie o produto de assinatura recorrente do Clube na Hotmart. Preencha `HOTMART_PRODUCT_ID` com o ID numérico do produto, que a Hotmart envia em `data.product.id`. Use o link HTTPS da oferta em `SUBSCRIPTION_RENEWAL_URL` para o botão na aba **Conta**.
+2. Na Hotmart, abra **Ferramentas → Webhook (API e notificações)**. Copie o Hottok da aba **Autenticação** para `HOTMART_HOTTOK` e reinicie o aplicativo para carregar a configuração.
+3. Em **Cadastrar Webhook**, escolha o produto do Clube, a versão **2.0.0** e a URL pública HTTPS que aparece no painel `/admin`, no formato `https://seu-dominio/api/webhooks/hotmart`. Selecione **Compra aprovada**, **Compra reembolsada**, **Chargeback** e **Cancelamento de assinatura**.
+4. Envie uma notificação de teste e confira a resposta na aba **Histórico** da Hotmart. O app responde `ignored` para testes com outro ID de produto ou compras avulsas. Confirme o fluxo com um evento de assinatura do produto configurado e verifique o vínculo no painel do Clube antes de habilitar `REQUIRE_PAID_SUBSCRIPTION`.
+
+A compra aprovada e cada renovação atualizam o período de acesso até a data da próxima cobrança informada pela Hotmart. Um cancelamento mantém o período já pago. Reembolso ou chargeback da cobrança vigente revogam esse período. O e-mail da compra vincula a assinatura à conta no Clube. Se os endereços forem diferentes, ajuste o vínculo em **Assinaturas** no painel.
+
+[Configuração de webhook na Hotmart](https://suportehotmart.zendesk.com/hc/pt-br/articles/360001491352-Como-configurar-a-API-do-meu-produto-usando-o-Webhook-Postback)
+
+### E-mails de acesso e recuperação
+
+Verifique o domínio do remetente no Resend e preencha `RESEND_API_KEY`, `RESEND_FROM_EMAIL` e `JWT_SECRET` no ambiente do aplicativo. Aplique a atualização aditiva do Prisma com `npm run db:push` e reinicie o servidor. [Domínios verificados do Resend](https://resend.com/docs/dashboard/domains/introduction)
+
+Quando a Hotmart aprova a compra de um novo assinante, o app envia um código de primeiro acesso ao e-mail da compra. Ele vale 24 horas. O comprador também pode solicitar um novo código na tela **Primeiro acesso**. A recuperação usa um código de 15 minutos, e a alteração da senha encerra as sessões anteriores. Cada código pode ser usado uma vez.
+
+No **RG Pet**, o endereço residencial é opcional. Ao digitar oito dígitos no CEP, o aplicativo consulta o [ViaCEP](https://viacep.com.br/) e preenche logradouro, bairro, cidade e UF. Os campos podem ser editados manualmente.
+
+Em **Identificação por QR Code**, o tutor pode ativar uma página pública do pet e escolher se o endereço cadastrado deve aparecer nela. O código faz parte do RG exportado em PNG. Use o app no endereço público onde ele ficará hospedado antes de gerar o PNG para que a leitura funcione fora da sua rede. Ao desativar o QR Code, o link anterior expira.
+
+Para uma placa de identificação, baixe o QR Code avulso em **PNG** ou **SVG**. Para NFC, copie o link público e grave-o como URL na etiqueta. O tutor pode compartilhar o nome e o telefone de emergência. Na página pública, **Abrir no mapa** envia ao Google Maps os campos necessários para buscar o endereço publicado.
+
+No Windows, se o Prisma retornar `Schema engine error` ao criar o banco com uma URL relativa, tente inicializá-lo com o caminho absoluto a partir da raiz:
+
+```powershell
+$env:DATABASE_URL = 'file:' + ((Join-Path (Get-Location) 'prisma/dev.db') -replace '\\', '/')
+npm run db:push
+Remove-Item Env:DATABASE_URL
+```
+
+## Notificações push
+
+As chaves VAPID podem ficar vazias se você quiser usar o aplicativo sem notificações. Para configurá-las, gere um par com `npx web-push generate-vapid-keys`, preencha as variáveis VAPID e reinicie o servidor. Na aba **Saúde**, em **Notificações de saúde**, use **Ativar Lembretes** e depois **Enviar teste** em um navegador compatível, no localhost ou em HTTPS. Use **Desativar** para parar de receber notificações neste dispositivo.
+
+Para enviar lembretes automaticamente, configure um agendador externo para chamar `GET /api/cron/check-reminders` com o cabeçalho `Authorization: Bearer <CRON_SECRET>`.
+
+## Publicação em VPS
+
+O exemplo usa uma VPS Linux com systemd e uma instância do app. Instale Node.js 22 com npm, Git, curl, SQLite e Caddy. Aponte um domínio para o IP da VPS e libere as portas TCP 80 e 443 para o Caddy. [Node.js](https://nodejs.org/en/download) · [Instalação do Caddy](https://caddyserver.com/docs/install)
+
+### Aplicação e banco
+
+Em uma sessão administrativa, crie o usuário de serviço e os diretórios.
+
+```bash
+sudo useradd --system --user-group --create-home --shell /bin/bash clube
+sudo install -d -m 0750 -o clube -g clube /srv/clube-no-pet
+sudo install -d -m 0700 -o clube -g clube /var/lib/clube-no-pet
+```
+
+Abra uma sessão com `sudo -iu clube` e clone o repositório, substituindo `URL_DO_REPOSITORIO` pela URL real. Se o projeto ainda estiver apenas no seu computador, copie o código para `/srv/clube-no-pet/app` e comece pelo comando `cd`.
+
+```bash
+git clone 'URL_DO_REPOSITORIO' /srv/clube-no-pet/app
+cd /srv/clube-no-pet/app
+npm ci --include=dev
+test -f .env || install -m 0600 .env.example .env
+```
+
+Edite o `.env` da VPS e use `DATABASE_URL="file:/var/lib/clube-no-pet/clube.db"`. O arquivo SQLite fica fora do diretório do código para persistir entre atualizações. Para levar os dados locais, faça a [transferência do banco](#transferir-um-banco-existente) antes de executar `npm run db:push` na VPS.
+
+Preencha os segredos e o login administrativo com valores de produção. Configure Hotmart e Resend conforme as seções anteriores. Valide a primeira compra e o acesso antes de ativar `REQUIRE_PAID_SUBSCRIPTION="true"` para os cadastros existentes.
+
+```bash
+npm run db:push
+npm run build
+```
+
+### Transferir um banco existente
+
+Para preservar os cadastros locais, use o utilitário `sqlite3` para gerar uma cópia consistente. Execute os comandos abaixo em seu computador, na raiz do projeto. A cópia é criada fora do repositório. Ajuste a origem se o `DATABASE_URL` local apontar para outro arquivo. [Backup pela CLI do SQLite](https://www.sqlite.org/cli.html)
+
+```bash
+sqlite3 -readonly -cmd '.timeout 5000' prisma/dev.db ".backup '../clube-transferencia.db'"
+sqlite3 -readonly ../clube-transferencia.db 'PRAGMA quick_check;'
+```
+
+Quando a checagem retornar `ok`, envie a cópia pela conexão SSH.
+
+```bash
+scp ../clube-transferencia.db USUARIO@IP_DA_VPS:~/clube-transferencia.db
+```
+
+Na sessão administrativa da VPS, instale a cópia no diretório de dados, ainda com o serviço parado. O comando só faz a cópia se o banco de destino estiver ausente.
+
+```bash
+sudo test ! -e /var/lib/clube-no-pet/clube.db &&
+  sudo install -m 0600 -o clube -g clube "$HOME/clube-transferencia.db" /var/lib/clube-no-pet/clube.db
+```
+
+Se já houver um banco na VPS, preserve-o e planeje a migração antes de fazer a troca. Após transferir a cópia, volte aos comandos de inicialização e build.
+
+### Serviço e HTTPS
+
+Volte à sessão administrativa e crie `/etc/systemd/system/clube-no-pet.service`. Use em `ExecStart` o caminho de `npm` retornado por `command -v npm` na sessão do usuário `clube`. Se o Node estiver fora dos diretórios do exemplo, inclua o diretório retornado por `dirname "$(command -v node)"` na variável `PATH` do serviço.
+
+```ini
+[Unit]
+Description=Clube No Pet
+After=network.target
+
+[Service]
+User=clube
+Group=clube
+WorkingDirectory=/srv/clube-no-pet/app
+Environment=NODE_ENV=production
+Environment=PATH=/usr/local/bin:/usr/bin:/bin
+ExecStart=/usr/bin/npm run start -- --hostname 127.0.0.1 --port 3000
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
+```
+
+```bash
+sudo systemctl daemon-reload
+sudo systemctl enable --now clube-no-pet
+sudo journalctl -u clube-no-pet -n 50 --no-pager
+curl -fsS -o /dev/null http://127.0.0.1:3000/
+```
+
+Adicione este bloco ao `/etc/caddy/Caddyfile`, com o domínio real do app. Com o DNS apontado e as portas públicas acessíveis, o Caddy provisiona o certificado e redireciona HTTP para HTTPS. [HTTPS automático do Caddy](https://caddyserver.com/docs/automatic-https)
+
+```caddyfile
+clube.seudominio.com.br {
+    reverse_proxy 127.0.0.1:3000
+}
+```
+
+```bash
+sudo caddy validate --config /etc/caddy/Caddyfile
+sudo systemctl enable --now caddy
+sudo systemctl reload caddy
+```
+
+Abra o domínio por HTTPS e teste o login do painel em `/admin`. Cadastre `https://clube.seudominio.com.br/api/webhooks/hotmart` na Hotmart e teste a compra, o primeiro acesso e a recuperação de senha. Gere os QR Codes de identificação pelo domínio que será usado pelos tutores.
+
+### Lembretes, backups e atualizações
+
+Para ativar o envio automático de lembretes, configure as chaves VAPID e `CRON_SECRET` no `.env`. Abra `sudo crontab -u clube -e` e adicione a linha abaixo para executar a checagem uma vez por hora. Ajuste `/usr/bin/node` se `command -v node` retornar outro caminho.
+
+```cron
+15 * * * * /usr/bin/node --env-file=/srv/clube-no-pet/app/.env --input-type=module -e "const r = await fetch('http://127.0.0.1:3000/api/cron/check-reminders', {headers:{Authorization:'Bearer '+process.env.CRON_SECRET}, signal:AbortSignal.timeout(60000)}); if (!r.ok) throw new Error('HTTP '+r.status)"
+```
+
+Faça backups periódicos do SQLite e mantenha uma cópia fora da VPS. O comando `.backup` gera uma cópia consistente mesmo com o app em execução. [CLI do SQLite](https://www.sqlite.org/cli.html)
+
+```bash
+sudo install -d -m 0700 /var/backups/clube-no-pet
+backup="/var/backups/clube-no-pet/clube-$(date -u +%Y%m%dT%H%M%SZ).db"
+sudo sqlite3 -readonly -cmd '.timeout 5000' /var/lib/clube-no-pet/clube.db ".backup '$backup'"
+sudo sqlite3 -readonly "$backup" 'PRAGMA quick_check;'
+```
+
+Em uma atualização feita no mesmo diretório, faça backup e pare o serviço com `sudo systemctl stop clube-no-pet` antes de substituir o código e o build. Como usuário `clube`, atualize o código e execute `npm ci --include=dev`, depois `npm run db:push` se o esquema tiver mudado e `npm run build`. Após um build bem-sucedido, inicie com `sudo systemctl start clube-no-pet` na sessão administrativa. [Hospedagem do Next.js](https://nextjs.org/docs/app/guides/self-hosting)
+
+## Comandos
+
+| Comando | Finalidade |
+| --- | --- |
+| `npm run dev` | Inicia o servidor de desenvolvimento. |
+| `npm run db:push` | Sincroniza o banco local com o esquema Prisma. |
+| `npm run db:generate` | Regenera o Prisma Client. |
+| `npm run build` | Compila e verifica o projeto para produção. O build baixa fontes do Google Fonts. |
+| `npm run start` | Inicia o servidor de produção após um build bem-sucedido. |
