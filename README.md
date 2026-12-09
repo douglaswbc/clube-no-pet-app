@@ -66,12 +66,13 @@ Para contas antigas sem senha, o titular pode usar **Esqueci minha senha**. Como
 
 ## Administração e assinaturas
 
-Abra `/admin` e use o e-mail e a senha administrativos do `.env`. O painel organiza o trabalho em quatro abas:
+Abra `/admin` e use o e-mail e a senha administrativos do `.env`. O painel organiza o trabalho em cinco abas:
 
 - **Visão geral** — indicadores de usuários, assinaturas, pets, lembretes, dispositivos push e sessões ativas, com alertas de vencimentos, lembretes atrasados e contas sem senha.
 - **Usuários** — busca por nome ou e-mail e filtros de acesso, contas sem senha, sem pets e sem notificações. Cada cadastro mostra último acesso, pets e dispositivos push. **Detalhes** abre a ficha completa e permite alterar o acesso, encerrar sessões, enviar redefinição de senha ou gerar um código de primeiro acesso. A lista pode ser exportada em CSV.
 - **Assinaturas** — filtros por e-mail, status e vencimento em sete dias, além dos vínculos com contas do Clube. É possível vincular, desvincular e exportar as assinaturas em CSV.
-- **Operações** — execução manual da verificação de lembretes, resultado da última execução do cron e a auditoria das ações administrativas.
+- **Documentos legais** — dados cadastrais exibidos nos Termos de Uso, na Política de Privacidade e na Política de Cancelamento e Reembolso, com a lista do que ainda falta preencher e links para conferir as páginas.
+- **Operações** — execução manual da verificação de lembretes, resultado da última execução do cron, teste de entrega de e-mail e a auditoria das ações administrativas.
 
 O login administrativo limita tentativas por IP e por e-mail e registra entrada, saída e ações sensíveis na auditoria. O limite fica em memória e é reiniciado com o processo. Cadastros sem assinatura vinculada mantêm o acesso existente por padrão. Uma suspensão permite que o titular abra a aba **Conta** para renovar a assinatura e gerenciar seus dados. Após atualizar o código, execute `npm run db:push` para criar as tabelas de auditoria e de execuções de lembretes.
 
@@ -143,7 +144,9 @@ Em **Conta**, o cartão **Instalar o aplicativo** mostra o botão de instalaçã
 
 ### Documentos legais e aceite
 
-As páginas `/legal/termos`, `/legal/privacidade` e `/legal/reembolso` reúnem os Termos de Uso, a Política de Privacidade e as regras de cancelamento e reembolso. Os textos são um ponto de partida: substitua os campos entre colchetes (razão social, CNPJ, endereço, e-mails e foro) e faça revisão jurídica antes de divulgar o aplicativo.
+As páginas `/legal/termos`, `/legal/privacidade` e `/legal/reembolso` reúnem os Termos de Uso, a Política de Privacidade e as regras de cancelamento e reembolso. Os dados cadastrais exibidos nelas (razão social, CNPJ, endereço, e-mails de suporte e do encarregado e cidade/UF do foro) são preenchidos em **Admin → Documentos legais**. A aba mostra o que ainda falta e permite abrir as três páginas para conferir o resultado.
+
+Enquanto um campo estiver vazio, a página pública exibe `[PREENCHER: ...]` no lugar do dado e um aviso de documento em revisão; quando todos forem preenchidos, o aviso desaparece. Os textos continuam sendo um ponto de partida: faça revisão jurídica e confirme que valores e prazos refletem a oferta real cadastrada na Hotmart antes de divulgar o aplicativo.
 
 O aceite é obrigatório no primeiro acesso e na redefinição de senha. A versão vigente fica em `src/lib/terms.ts`; ao publicar uma mudança relevante, atualize `termsVersion` para que os titulares existentes vejam o aviso de revisão no topo do aplicativo. A data e a versão aceitas ficam registradas na conta e aparecem em **Conta → Documentos e assinatura**.
 

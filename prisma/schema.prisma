@@ -28,6 +28,18 @@ model User {
   favoriteRecipes   FavoriteRecipe[]
 }
 
+model LegalSettings {
+  id           String   @id @default("default")
+  companyName  String   @default("")
+  cnpj         String   @default("")
+  address      String   @default("")
+  supportEmail String   @default("")
+  dpoEmail     String   @default("")
+  jurisdiction String   @default("")
+  updatedAt    DateTime @updatedAt
+  updatedBy    String   @default("")
+}
+
 model AccountEmailCode {
   id              String    @id
   nonce           String

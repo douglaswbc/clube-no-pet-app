@@ -1,27 +1,33 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import LegalValue from "@/components/LegalValue";
+import { formatCnpj, getLegalSettings, legalValue } from "@/lib/legal";
 import { legalPaths, termsVersion } from "@/lib/terms";
+
+export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
   title: "Política de Privacidade | Clube Nó Pet",
   description: "Como o Clube Nó Pet coleta, usa, armazena e exclui dados pessoais, conforme a LGPD.",
 };
 
-export default function PrivacyPage() {
+export default async function PrivacyPage() {
+  const settings = await getLegalSettings();
   return (
     <>
       <h1>Política de Privacidade</h1>
       <p>
         <strong>Versão {termsVersion}.</strong> Esta política explica como{" "}
-        <strong>[PREENCHER: razão social]</strong>, CNPJ <strong>[PREENCHER: CNPJ]</strong>, trata os dados
+        <LegalValue label="razão social" value={legalValue(settings, "companyName")} />, CNPJ{" "}
+        <LegalValue label="CNPJ" value={formatCnpj(legalValue(settings, "cnpj"))} />, trata os dados
         pessoais informados no Clube Nó Pet, conforme a Lei nº 13.709/2018 (LGPD).
       </p>
 
       <h2>1. Quem é o controlador</h2>
       <p>
-        O controlador dos dados é <strong>[PREENCHER: razão social]</strong>, com sede em{" "}
-        <strong>[PREENCHER: endereço]</strong>. O encarregado pelo tratamento de dados (DPO) pode ser
-        contatado em <strong>[PREENCHER: e-mail do encarregado]</strong>.
+        O controlador dos dados é <LegalValue label="razão social" value={legalValue(settings, "companyName")} />, com sede em{" "}
+        <LegalValue label="endereço" value={legalValue(settings, "address")} />. O encarregado pelo tratamento de dados (DPO) pode ser
+        contatado em <LegalValue label="e-mail do encarregado" value={legalValue(settings, "dpoEmail")} />.
       </p>
 
       <h2>2. Quais dados tratamos</h2>
@@ -108,7 +114,7 @@ export default function PrivacyPage() {
       </ul>
       <p>
         Para exercer um direito que não esteja disponível no aplicativo, escreva para{" "}
-        <strong>[PREENCHER: e-mail do encarregado]</strong>. Responderemos nos prazos da LGPD. Podemos pedir
+        <LegalValue label="e-mail do encarregado" value={legalValue(settings, "dpoEmail")} />. Responderemos nos prazos da LGPD. Podemos pedir
         confirmação de identidade para proteger a conta.
       </p>
 
@@ -136,8 +142,8 @@ export default function PrivacyPage() {
 
       <h2>11. Contato</h2>
       <p>
-        Privacidade e dados pessoais: <strong>[PREENCHER: e-mail do encarregado]</strong>. Suporte geral:{" "}
-        <strong>[PREENCHER: e-mail de suporte]</strong>. Consulte também os{" "}
+        Privacidade e dados pessoais: <LegalValue label="e-mail do encarregado" value={legalValue(settings, "dpoEmail")} />. Suporte geral:{" "}
+        <LegalValue label="e-mail de suporte" value={legalValue(settings, "supportEmail")} />. Consulte também os{" "}
         <Link className="font-semibold text-[#934620] underline" href={legalPaths.terms}>
           Termos de Uso
         </Link>

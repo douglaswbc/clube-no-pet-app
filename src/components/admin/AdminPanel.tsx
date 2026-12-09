@@ -19,6 +19,7 @@ import {
   MonitorSmartphone,
   PawPrint,
   RefreshCw,
+  ScrollText,
   Search,
   ShieldCheck,
   Trash2,
@@ -57,6 +58,7 @@ const auditLabels: Record<string, string> = {
   subscription_unlinked: "Desvinculou assinatura",
   reminders_run: "Executou lembretes",
   email_tested: "Testou o envio de e-mail",
+  legal_updated: "Atualizou documentos legais",
 };
 const formatDate = new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeZone: "America/Sao_Paulo" });
 const formatTime = new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeStyle: "short", timeZone: "America/Sao_Paulo" });
@@ -142,6 +144,33 @@ interface AuditData extends AdminPagination {
   logs: AuditEntry[];
 }
 
+type LegalField = "companyName" | "cnpj" | "address" | "supportEmail" | "dpoEmail" | "jurisdiction";
+
+interface LegalFormValues extends Record<LegalField, string> {
+  updatedAt: string | null;
+  updatedBy: string;
+}
+
+interface LegalDocuments {
+  settings: LegalFormValues;
+  missingFields: LegalField[];
+}
+
+const legalFieldLabels: Record<LegalField, string> = {
+  companyName: "razão social",
+  cnpj: "CNPJ",
+  address: "endereço",
+  supportEmail: "e-mail de suporte",
+  dpoEmail: "e-mail do encarregado",
+  jurisdiction: "cidade/UF do foro",
+};
+
+const legalPreviewLinks = [
+  { href: "/legal/termos", label: "Termos de Uso" },
+  { href: "/legal/privacidade", label: "Política de Privacidade" },
+  { href: "/legal/reembolso", label: "Cancelamento e reembolso" },
+];
+
 interface UserDetail {
   user: AdminUser & { accessOverride: string };
   pets: {
@@ -165,7 +194,7 @@ interface CodeResult {
   sent?: boolean;
 }
 
-type AdminSection = "visao" | "usuarios" | "assinaturas" | "operacoes";
+type AdminSection = "visao" | "usuarios" | "assinaturas" | "documentos" | "operacoes";
 
 async function requestJson<T>(url: string, options?: RequestInit): Promise<T> {
   const response = await fetch(url, options);
@@ -697,12 +726,130 @@ function AdminLogin({ configured }: { configured: boolean }) {
   );
 }
 
+function LegalDocumentsCard({ data, onSaved }: { data: LegalDocuments; onSaved: (data: LegalDocuments) => void }) {
+  const [values, setValues] = useState<LegalFormValues>(data.settings);
+  const [saving, setSaving] = useState(false);
+
+  const fields: { field: LegalField; label: string; type?: string; placeholder: string; wide?: boolean }[] = [
+    { field: "companyName", label: "Razão social", placeholder: "Ex.: Clube Nó Pet Tecnologia Ltda." },
+    { field: "cnpj", label: "CNPJ", placeholder: "00.000.000/0000-00" },
+    { field: "address", label: "Endereço da sede", placeholder: "Rua, número, complemento, bairro, cidade e UF", wide: true },
+    { field: "supportEmail", label: "E-mail de suporte", type: "email", placeholder: "suporte@seudominio.com.br" },
+    { field: "dpoEmail", label: "E-mail do encarregado (DPO)", type: "email", placeholder: "privacidade@seudominio.com.br" },
+    { field: "jurisdiction", label: "Cidade/UF do foro", placeholder: "São Paulo/SP" },
+  ];
+
+  function update(field: LegalField, value: string) {
+    setValues((current) => ({ ...current, [field]: value }));
+  }
+
+  async function save(event: FormEvent) {
+    event.preventDefault();
+    setSaving(true);
+    try {
+      const result = await requestJson<LegalDocuments>("/api/admin/legal", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          companyName: values.companyName,
+          cnpj: values.cnpj,
+          address: values.address,
+          supportEmail: values.supportEmail,
+          dpoEmail: values.dpoEmail,
+          jurisdiction: values.jurisdiction,
+        }),
+      });
+      setValues(result.settings);
+      onSaved(result);
+      notify.success("Documentos legais atualizados.");
+    } catch (failure) {
+      notify.error(failure instanceof Error ? failure.message : "Não foi possível salvar os documentos legais.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <section className={panel} aria-labelledby="admin-legal-heading">
+      <h2 id="admin-legal-heading" className="flex items-center gap-2 font-heading text-xl font-bold">
+        <ScrollText aria-hidden="true" className="h-5 w-5 text-[#934620]" />
+        Documentos legais
+      </h2>
+      <p className="mt-1 text-sm text-[#533827]/80">
+        Estes dados aparecem nos Termos de Uso, na Política de Privacidade e na Política de Cancelamento e
+        Reembolso. Campos vazios ficam como <strong>[PREENCHER: ...]</strong> e a página mostra um aviso de
+        documento em revisão.
+      </p>
+
+      {data.missingFields.length === 0 ? (
+        <p className="mt-3 flex items-start gap-2 rounded-xl border border-[#8C9A76]/30 bg-[#8C9A76]/10 p-3 text-sm">
+          <CheckCircle2 aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0 text-[#4d6840]" />
+          Todos os dados cadastrais estão publicados nos documentos legais.
+        </p>
+      ) : (
+        <p className="mt-3 flex items-start gap-2 rounded-xl border border-[#DF8A58]/40 bg-[#F8ECE3]/70 p-3 text-sm">
+          <AlertTriangle aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0 text-[#934620]" />
+          <span>
+            Ainda falta preencher: {data.missingFields.map((field) => legalFieldLabels[field]).join(", ")}.
+            Enquanto isso, as páginas públicas exibem o marcador no lugar do dado.
+          </span>
+        </p>
+      )}
+
+      <form className="mt-4 space-y-3" onSubmit={save}>
+        <div className="grid gap-3 sm:grid-cols-2">
+          {fields.map(({ field, label, type = "text", placeholder, wide }) => (
+            <div key={field} className={wide ? "sm:col-span-2" : undefined}>
+              <label htmlFor={`legal-${field}`} className="mb-1 block text-xs font-semibold text-[#533827]">{label}</label>
+              <input
+                id={`legal-${field}`}
+                type={type}
+                className={`${input} w-full`}
+                value={values[field]}
+                placeholder={placeholder}
+                maxLength={field === "address" ? 240 : field === "cnpj" ? 20 : field === "companyName" ? 160 : field === "jurisdiction" ? 120 : 254}
+                onChange={(event) => update(field, event.target.value)}
+              />
+            </div>
+          ))}
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <button type="submit" className="club-button club-button-primary" disabled={saving}>
+            {saving ? "Salvando…" : "Salvar documentos"}
+          </button>
+          <button type="button" className="club-button club-button-secondary" disabled={saving}
+            onClick={() => setValues(data.settings)}>
+            Descartar alterações
+          </button>
+          {data.settings.updatedAt && (
+            <p className="text-xs text-[#533827]/70">
+              Última alteração em {formatTime.format(new Date(data.settings.updatedAt))}
+              {data.settings.updatedBy ? ` por ${data.settings.updatedBy}` : ""}.
+            </p>
+          )}
+        </div>
+      </form>
+
+      <nav aria-label="Pré-visualizar documentos legais" className="mt-4 flex flex-wrap gap-3 border-t border-[#533827]/10 pt-3 text-sm">
+        {legalPreviewLinks.map((link) => (
+          <a key={link.href} href={link.href} target="_blank" rel="noopener noreferrer"
+            className="font-semibold text-[#934620] underline">
+            {link.label}
+          </a>
+        ))}
+      </nav>
+    </section>
+  );
+}
+
 function Dashboard({ adminEmail }: { adminEmail: string }) {
   const [section, setSection] = useState<AdminSection>("visao");
   const [overview, setOverview] = useState<OverviewData>();
   const [users, setUsers] = useState<UserPage>();
   const [billing, setBilling] = useState<BillingData>();
   const [audit, setAudit] = useState<AuditData>();
+  const [legal, setLegal] = useState<LegalDocuments>();
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
@@ -742,17 +889,19 @@ function Dashboard({ adminEmail }: { adminEmail: string }) {
       if (billingStatus) billingParams.set("status", billingStatus);
       if (expiringOnly) billingParams.set("expiring", "1");
 
-      const [overviewData, userPageData, billingData, auditData] = await Promise.all([
+      const [overviewData, userPageData, billingData, auditData, legalData] = await Promise.all([
         requestJson<OverviewData>("/api/admin/overview", { cache: "no-store", signal }),
         requestJson<UserPage>(`/api/admin/users?${userParams}`, { cache: "no-store", signal }),
         requestJson<BillingData>(`/api/admin/billing?${billingParams}`, { cache: "no-store", signal }),
         requestJson<AuditData>(`/api/admin/audit?page=${auditPage}`, { cache: "no-store", signal }),
+        requestJson<LegalDocuments>("/api/admin/legal", { cache: "no-store", signal }),
       ]);
       if (signal?.aborted) return;
       setOverview(overviewData);
       setUsers(userPageData);
       setBilling(billingData);
       setAudit(auditData);
+      setLegal(legalData);
     } catch (failure) {
       if (!signal?.aborted) setError(failure instanceof Error ? failure.message : "Falha ao carregar o painel.");
     } finally {
@@ -856,6 +1005,7 @@ function Dashboard({ adminEmail }: { adminEmail: string }) {
     { id: "visao", label: "Visão geral", icon: LayoutDashboard },
     { id: "usuarios", label: "Usuários", icon: Users, badge: overview?.users.withoutPassword },
     { id: "assinaturas", label: "Assinaturas", icon: CreditCard, alert: Boolean(overview?.subscriptions.expiringSoon || overview?.subscriptions.pendingOrExpired) },
+    { id: "documentos", label: "Documentos legais", icon: ScrollText, badge: legal?.missingFields.length },
     { id: "operacoes", label: "Operações", icon: Activity, badge: overview?.reminders.overdue },
   ];
 
@@ -1230,6 +1380,12 @@ function Dashboard({ adminEmail }: { adminEmail: string }) {
             </>
           )}
         </section>
+      </div>
+
+      <div role="tabpanel" id="admin-panel-documentos" aria-labelledby="admin-tab-documentos" hidden={section !== "documentos"} className="space-y-4">
+        {legal
+          ? <LegalDocumentsCard data={legal} onSaved={setLegal} />
+          : <p role="status" className="text-sm">Carregando documentos legais…</p>}
       </div>
 
       {inviteTarget && (

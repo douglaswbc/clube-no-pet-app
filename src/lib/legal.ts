@@ -1,0 +1,105 @@
+import { prisma } from "@/lib/prisma";
+
+/**
+ * Dados cadastrais exibidos nos documentos legais. O painel administrativo
+ * edita estes campos; quando um deles está vazio, a página pública mostra
+ * um marcador `[PREENCHER: ...]` e o aviso de documento em revisão.
+ */
+export const legalFields = [
+  "companyName",
+  "cnpj",
+  "address",
+  "supportEmail",
+  "dpoEmail",
+  "jurisdiction",
+] as const;
+
+export type LegalField = (typeof legalFields)[number];
+
+export const legalFieldLabels: Record<LegalField, string> = {
+  companyName: "razão social",
+  cnpj: "CNPJ",
+  address: "endereço",
+  supportEmail: "e-mail de suporte",
+  dpoEmail: "e-mail do encarregado",
+  jurisdiction: "cidade/UF",
+};
+
+export const legalFieldHelp: Record<LegalField, string> = {
+  companyName: "Nome empresarial completo que consta no CNPJ.",
+  cnpj: "14 dígitos. Pode incluir pontos, barra e hífen.",
+  address: "Endereço completo da sede: rua, número, complemento, bairro, cidade e UF.",
+  supportEmail: "Canal de atendimento para dúvidas, cancelamento e reembolso.",
+  dpoEmail: "Contato do encarregado pelo tratamento de dados (LGPD).",
+  jurisdiction: "Comarca dos Termos de Uso, no formato Cidade/UF.",
+};
+
+export interface LegalSettings {
+  companyName: string;
+  cnpj: string;
+  address: string;
+  supportEmail: string;
+  dpoEmail: string;
+  jurisdiction: string;
+  updatedAt: string | null;
+  updatedBy: string;
+}
+
+export const emptyLegalSettings: LegalSettings = {
+  companyName: "",
+  cnpj: "",
+  address: "",
+  supportEmail: "",
+  dpoEmail: "",
+  jurisdiction: "",
+  updatedAt: null,
+  updatedBy: "",
+};
+
+export function legalSettingsFromRow(row: {
+  companyName: string;
+  cnpj: string;
+  address: string;
+  supportEmail: string;
+  dpoEmail: string;
+  jurisdiction: string;
+  updatedAt: Date;
+  updatedBy: string;
+}): LegalSettings {
+  return {
+    companyName: row.companyName,
+    cnpj: row.cnpj,
+    address: row.address,
+    supportEmail: row.supportEmail,
+    dpoEmail: row.dpoEmail,
+    jurisdiction: row.jurisdiction,
+    updatedAt: row.updatedAt.toISOString(),
+    updatedBy: row.updatedBy,
+  };
+}
+
+export async function getLegalSettings(): Promise<LegalSettings> {
+  try {
+    const row = await prisma.legalSettings.findUnique({ where: { id: "default" } });
+    return row ? legalSettingsFromRow(row) : emptyLegalSettings;
+  } catch (error) {
+    // O documento público nunca deve quebrar por indisponibilidade do banco.
+    console.error("Falha ao carregar os dados dos documentos legais.", error);
+    return emptyLegalSettings;
+  }
+}
+
+export function missingLegalFields(settings: LegalSettings): LegalField[] {
+  return legalFields.filter((field) => !settings[field].trim());
+}
+
+export function legalValue(settings: LegalSettings, field: LegalField): string {
+  return settings[field].trim();
+}
+
+/** Formata o CNPJ apenas para exibição, mantendo o valor gravado como digitado. */
+export function formatCnpj(value: string) {
+  const digits = value.replace(/\D/g, "");
+  if (digits.length !== 14) return value;
+  return digits.replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/, "$1.$2.$3/$4-$5");
+}

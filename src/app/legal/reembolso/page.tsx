@@ -1,19 +1,25 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import LegalValue from "@/components/LegalValue";
+import { formatCnpj, getLegalSettings, legalValue } from "@/lib/legal";
 import { legalPaths } from "@/lib/terms";
+
+export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
   title: "Cancelamento e reembolso | Clube Nó Pet",
   description: "Como cancelar a assinatura do Clube Nó Pet e solicitar reembolso.",
 };
 
-export default function RefundPage() {
+export default async function RefundPage() {
+  const settings = await getLegalSettings();
   return (
     <>
       <h1>Política de Cancelamento e Reembolso</h1>
       <p>
         Esta política vale para as assinaturas do Clube Nó Pet vendidas pela Hotmart por{" "}
-        <strong>[PREENCHER: razão social]</strong>, CNPJ <strong>[PREENCHER: CNPJ]</strong>.
+        <LegalValue label="razão social" value={legalValue(settings, "companyName")} />, CNPJ{" "}
+        <LegalValue label="CNPJ" value={formatCnpj(legalValue(settings, "cnpj"))} />.
       </p>
 
       <h2>1. Direito de arrependimento em 7 dias</h2>
@@ -25,7 +31,7 @@ export default function RefundPage() {
       </p>
       <p>
         Para exercer esse direito, solicite o reembolso pela própria Hotmart ou escreva para{" "}
-        <strong>[PREENCHER: e-mail de suporte]</strong> informando o e-mail usado na compra. Não é necessário
+        <LegalValue label="e-mail de suporte" value={legalValue(settings, "supportEmail")} /> informando o e-mail usado na compra. Não é necessário
         justificar o motivo.
       </p>
 
@@ -64,7 +70,7 @@ export default function RefundPage() {
 
       <h2>6. Suporte</h2>
       <p>
-        Dúvidas sobre cobrança, cancelamento ou reembolso: <strong>[PREENCHER: e-mail de suporte]</strong>.
+        Dúvidas sobre cobrança, cancelamento ou reembolso: <LegalValue label="e-mail de suporte" value={legalValue(settings, "supportEmail")} />.
         Consulte também os{" "}
         <Link className="font-semibold text-[#934620] underline" href={legalPaths.terms}>
           Termos de Uso

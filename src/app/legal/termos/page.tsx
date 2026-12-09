@@ -1,20 +1,26 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import LegalValue from "@/components/LegalValue";
+import { formatCnpj, getLegalSettings, legalValue } from "@/lib/legal";
 import { legalPaths, termsVersion } from "@/lib/terms";
+
+export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
   title: "Termos de Uso | Clube Nó Pet",
   description: "Condições de uso e assinatura do aplicativo Clube Nó Pet.",
 };
 
-export default function TermsPage() {
+export default async function TermsPage() {
+  const settings = await getLegalSettings();
   return (
     <>
       <h1>Termos de Uso do Clube Nó Pet</h1>
       <p>
         <strong>Versão {termsVersion}.</strong> Estes termos regem o uso do aplicativo web Clube Nó Pet
-        disponibilizado por <strong>[PREENCHER: razão social]</strong>, CNPJ{" "}
-        <strong>[PREENCHER: CNPJ]</strong>, com sede em <strong>[PREENCHER: endereço]</strong> (&quot;Clube Nó
+        disponibilizado por <LegalValue label="razão social" value={legalValue(settings, "companyName")} />, CNPJ{" "}
+        <LegalValue label="CNPJ" value={formatCnpj(legalValue(settings, "cnpj"))} />, com sede em{" "}
+        <LegalValue label="endereço" value={legalValue(settings, "address")} /> (&quot;Clube Nó
         Pet&quot;, &quot;nós&quot;). Ao criar a senha de acesso e marcar a aceitação, você concorda com estes
         termos e com a{" "}
         <Link className="font-semibold text-[#934620] underline" href={legalPaths.privacy}>
@@ -87,7 +93,7 @@ export default function TermsPage() {
       <h2>8. Propriedade intelectual</h2>
       <p>
         O nome, a identidade visual, os textos e os materiais do Clube Nó Pet pertencem a{" "}
-        <strong>[PREENCHER: razão social]</strong>. Os dados cadastrados por você continuam seus, e o uso é
+        <LegalValue label="razão social" value={legalValue(settings, "companyName")} />. Os dados cadastrados por você continuam seus, e o uso é
         limitado à prestação do serviço descrito nestes termos.
       </p>
 
@@ -103,14 +109,14 @@ export default function TermsPage() {
       <h2>10. Legislação e foro</h2>
       <p>
         Estes termos são regidos pelas leis brasileiras, incluindo o Código de Defesa do Consumidor. Fica
-        eleito o foro de <strong>[PREENCHER: cidade/UF]</strong>, sem prejuízo do direito do consumidor de
+        eleito o foro de <LegalValue label="cidade/UF" value={legalValue(settings, "jurisdiction")} />, sem prejuízo do direito do consumidor de
         acionar o foro do seu domicílio.
       </p>
 
       <h2>11. Contato</h2>
       <p>
-        Dúvidas sobre estes termos: <strong>[PREENCHER: e-mail de suporte]</strong>. Para assuntos de
-        privacidade e dados pessoais: <strong>[PREENCHER: e-mail do encarregado]</strong>.
+        Dúvidas sobre estes termos: <LegalValue label="e-mail de suporte" value={legalValue(settings, "supportEmail")} />. Para assuntos de
+        privacidade e dados pessoais: <LegalValue label="e-mail do encarregado" value={legalValue(settings, "dpoEmail")} />.
       </p>
     </>
   );

@@ -1,7 +1,10 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowLeft, PawPrint } from "lucide-react";
+import { getLegalSettings, missingLegalFields } from "@/lib/legal";
 import { legalPaths } from "@/lib/terms";
+
+export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
   robots: { index: true, follow: true },
@@ -13,7 +16,10 @@ const links = [
   { href: legalPaths.refund, label: "Cancelamento e reembolso" },
 ];
 
-export default function LegalLayout({ children }: { children: React.ReactNode }) {
+export default async function LegalLayout({ children }: { children: React.ReactNode }) {
+  const settings = await getLegalSettings();
+  const incomplete = missingLegalFields(settings).length > 0;
+
   return (
     <div className="min-h-screen bg-[#FAF7F2]">
       <header className="border-b border-[#533827]/10 bg-white">
@@ -43,11 +49,12 @@ export default function LegalLayout({ children }: { children: React.ReactNode })
         </nav>
 
         <article className="rounded-2xl border border-[#533827]/10 bg-white p-5 shadow-card sm:p-8">
-          <p className="mb-5 rounded-xl border border-[#C86432]/30 bg-[#F8ECE3] p-3 text-xs leading-relaxed text-[#773719]">
-            <strong>Versão inicial.</strong> Substitua os dados entre colchetes, como razão social, CNPJ,
-            endereço e contatos, e faça a revisão jurídica antes de publicar. Os valores e prazos precisam
-            refletir a oferta real cadastrada na Hotmart.
-          </p>
+          {incomplete && (
+            <p className="mb-5 rounded-xl border border-[#C86432]/30 bg-[#F8ECE3] p-3 text-xs leading-relaxed text-[#773719]">
+              <strong>Documento em revisão.</strong> Alguns dados cadastrais da empresa ainda não foram
+              publicados. Se você precisar dessas informações, fale com o suporte antes de contratar.
+            </p>
+          )}
           <div className="space-y-4 text-sm leading-relaxed text-[#533827] [&_h1]:font-heading [&_h1]:text-2xl [&_h1]:font-bold [&_h2]:mt-6 [&_h2]:font-heading [&_h2]:text-lg [&_h2]:font-bold [&_h3]:mt-4 [&_h3]:font-semibold [&_li]:ml-5 [&_li]:list-disc [&_p]:mt-2 [&_ul]:mt-2">
             {children}
           </div>
