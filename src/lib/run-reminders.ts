@@ -165,7 +165,7 @@ export async function runReminders(trigger: "cron" | "admin"): Promise<ReminderR
           reminder.title,
           diffDays
         ),
-        url: "/?tab=saude",
+        url: "/app?tab=saude",
         tag: `reminder-${reminder.id}`,
       });
 

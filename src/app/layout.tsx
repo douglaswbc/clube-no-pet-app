@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Quicksand, Open_Sans } from "next/font/google";
 import "./globals.css";
+import { siteUrl } from "@/lib/site";
 
 const quicksand = Quicksand({
   subsets: ["latin"],
@@ -17,6 +18,7 @@ const openSans = Open_Sans({
 });
 
 export const metadata: Metadata = {
+  metadataBase: new URL(siteUrl),
   title: "Clube Nó Pet App — por Ateliê Nó Pet",
   description:
     "O espaço exclusivo para tutores de cães e gatos: RG Oficial Pet, lembretes de saúde com notificações, guia de passeio positivo e receitas naturais.",

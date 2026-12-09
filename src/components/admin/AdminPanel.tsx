@@ -720,7 +720,7 @@ function AdminLogin({ configured }: { configured: boolean }) {
             <p className="text-xs text-[#533827]/70">Após várias tentativas, aguarde 15 minutos antes de tentar novamente.</p>
           </form>
         ) : <p className="text-sm">Configure as credenciais administrativas no servidor para ativar o painel.</p>}
-        <a href="/" className="text-sm font-semibold text-[#934620] underline">Voltar ao Clube</a>
+        <a href="/app" className="text-sm font-semibold text-[#934620] underline">Voltar ao Clube</a>
       </section>
     </main>
   );

@@ -1,6 +1,6 @@
 # Clube Nó Pet
 
-Aplicativo web do Ateliê Nó Pet para cadastrar pets e organizar os cuidados do dia a dia. O primeiro acesso usa uma assinatura vigente da Hotmart, um código individual enviado ao e-mail da compra e uma senha pessoal.
+Aplicativo web do Ateliê Nó Pet para cadastrar pets e organizar os cuidados do dia a dia. A raiz `/` apresenta a página de vendas da assinatura; a área de membros fica em `/app` e o acesso em `/login`. O primeiro acesso usa uma assinatura vigente da Hotmart, um código individual enviado ao e-mail da compra e uma senha pessoal.
 
 - **RG Pet** — cadastro, cartão de identificação do pet e tutores.
 - **Saúde** — checklist de cuidados e lembretes recorrentes com notificações push opcionais.
@@ -38,7 +38,9 @@ Edite o `.env` antes de iniciar. Para gerar um segredo, execute `node -p "requir
 | `RESEND_FROM_EMAIL` | Remetente em domínio verificado, por exemplo `Clube Nó Pet <acesso@seudominio.com.br>`. |
 | `REQUIRE_PAID_SUBSCRIPTION` | Use `true` para exigir assinatura vigente também dos cadastros sem vínculo de cobrança. |
 | `NEXT_PUBLIC_STORE_URL` | Endereço da loja exibido no rodapé. |
-| `SUBSCRIPTION_RENEWAL_URL` | URL HTTPS do checkout ou portal de renovação que abre na aba Conta. |
+| `NEXT_PUBLIC_SITE_URL` | Endereço público do site, usado em metadados, `robots.txt` e `sitemap.xml`. Defina antes do build, pois as rotas estáticas usam o valor compilado. |
+| `NEXT_PUBLIC_CHECKOUT_URL` | Link da oferta/checkout da Hotmart usado nos botões de compra da página de vendas. Vazio usa `SUBSCRIPTION_RENEWAL_URL` e, por último, `NEXT_PUBLIC_STORE_URL`. |
+| `SUBSCRIPTION_RENEWAL_URL` | URL HTTPS do checkout ou portal de renovação que abre na aba Conta. Vazio usa `NEXT_PUBLIC_CHECKOUT_URL`. |
 | `NEXT_PUBLIC_VAPID_PUBLIC_KEY` | Chave pública para ativar notificações no navegador. |
 | `VAPID_PRIVATE_KEY` | Chave privada para envio de notificações pelo servidor. |
 | `VAPID_SUBJECT` | Contato do remetente, por exemplo `mailto:contato@atelienopet.com.br`. |
@@ -60,7 +62,7 @@ O comando `db:backfill-tutors` é idempotente e cria o tutor principal dos pets 
 
 O Prisma ORM 7 lê a conexão do `prisma.config.ts` e não carrega o `.env` automaticamente. Os comandos do Prisma usam o `dotenv` nesse arquivo, e o Next.js carrega as variáveis do `.env` em tempo de execução.
 
-Abra [http://localhost:3000](http://localhost:3000). Em **Primeiro acesso**, informe o e-mail da compra, o código individual e a nova senha. O cadastro é liberado para assinaturas vigentes.
+Abra [http://localhost:3000](http://localhost:3000) para ver a página de vendas. Em `/login`, escolha **Primeiro acesso** e informe o e-mail da compra, o código individual e a nova senha. O cadastro é liberado para assinaturas vigentes. Depois de entrar, a área de membros fica em `/app`.
 
 Para contas antigas sem senha, o titular pode usar **Esqueci minha senha**. Como alternativa, confirme a identidade do titular e emita um código individual com `npm run account:setup-code -- email@exemplo.com`, apontando para o banco usado pela aplicação. O titular pode usar esse código na tela de recuperação. O código de migração é de uso único e vale 24 horas.
 
@@ -80,7 +82,7 @@ Para conceder acesso sem cobrança, use **Usuários → Cadastrar sem assinatura
 
 ### Hotmart
 
-1. Crie o produto de assinatura recorrente do Clube na Hotmart. Preencha `HOTMART_PRODUCT_ID` com o ID numérico do produto, que a Hotmart envia em `data.product.id`. Use o link HTTPS da oferta em `SUBSCRIPTION_RENEWAL_URL` para o botão na aba **Conta**.
+1. Crie o produto de assinatura recorrente do Clube na Hotmart. Preencha `HOTMART_PRODUCT_ID` com o ID numérico do produto, que a Hotmart envia em `data.product.id`. Use o link HTTPS da oferta em `NEXT_PUBLIC_CHECKOUT_URL` para os botões de compra da página de vendas e em `SUBSCRIPTION_RENEWAL_URL` para o botão na aba **Conta**.
 2. Na Hotmart, abra **Ferramentas → Webhook (API e notificações)**. Copie o Hottok da aba **Autenticação** para `HOTMART_HOTTOK` e reinicie o aplicativo para carregar a configuração.
 3. Em **Cadastrar Webhook**, escolha o produto do Clube, a versão **2.0.0** e a URL pública HTTPS que aparece no painel `/admin`, no formato `https://seu-dominio/api/webhooks/hotmart`. Selecione **Compra aprovada**, **Compra reembolsada**, **Chargeback** e **Cancelamento de assinatura**.
 4. Envie uma notificação de teste e confira a resposta na aba **Histórico** da Hotmart. O app responde `ignored` para testes com outro ID de produto ou compras avulsas. Confirme o fluxo com um evento de assinatura do produto configurado e verifique o vínculo no painel do Clube antes de habilitar `REQUIRE_PAID_SUBSCRIPTION`.

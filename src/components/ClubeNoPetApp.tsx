@@ -13,7 +13,6 @@ import {
   AlertTriangle,
   ArrowRight,
 } from "lucide-react";
-import WelcomeAuth from "@/components/WelcomeAuth";
 import RgPetTab, { type Pet } from "@/components/tabs/RgPetTab";
 import SaudeTab from "@/components/tabs/SaudeTab";
 import PasseioTab from "@/components/tabs/PasseioTab";
@@ -230,7 +229,12 @@ export default function ClubeNoPetApp({
   const handleLogout = async () => {
     if (!confirmLeaveEditor()) return;
     await fetch("/api/auth/logout", { method: "POST" });
+    window.location.href = "/";
+  };
+
+  const handleAccountDeleted = () => {
     clearUserState();
+    window.location.href = "/";
   };
 
   const openTab = (tab: TabId) => {
@@ -239,13 +243,7 @@ export default function ClubeNoPetApp({
     window.scrollTo({ top: 0 });
   };
 
-  if (!user) {
-    return <WelcomeAuth onAuthenticated={(u) => {
-      setLoadingData(u.membership?.allowed !== false);
-      if (u.membership?.allowed === false) setActiveTab("conta");
-      setUser(u);
-    }} />;
-  }
+  if (!user) return null;
 
   const lostPets = pets.filter((pet) => pet.lostMode);
   const overdueReminders = summary?.reminders.overdue ?? 0;
@@ -340,7 +338,7 @@ export default function ClubeNoPetApp({
           </div>
         )}
         {activeTab === "conta" || user.membership?.allowed === false ? (
-          <ContaTab email={user.email} onAccountDeleted={clearUserState} />
+          <ContaTab email={user.email} onAccountDeleted={handleAccountDeleted} />
         ) : loadingData ? (
           <div className="rounded-2xl bg-white p-8 text-center shadow-xs border border-[#533827]/10">
             <div className="mx-auto h-10 w-10 rounded-full border-2 border-[#C86432] border-t-transparent animate-spin mb-3" />

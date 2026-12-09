@@ -38,7 +38,7 @@ export async function POST(request: NextRequest) {
   const payload = JSON.stringify({
     title: "🐾 Clube Nó Pet",
     body: `Olá, ${user.nome}! Suas notificações de saúde do pet estão funcionando perfeitamente.`,
-    url: "/?tab=saude",
+    url: "/app?tab=saude",
     tag: "clube-no-pet-test",
   });
 

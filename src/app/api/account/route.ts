@@ -7,7 +7,9 @@ import { deleteVaccinationFiles, listUserAttachmentFiles } from "@/lib/vaccinati
 
 function renewalUrl() {
   try {
-    const url = new URL(process.env.SUBSCRIPTION_RENEWAL_URL ?? "");
+    const url = new URL(
+      process.env.SUBSCRIPTION_RENEWAL_URL || process.env.NEXT_PUBLIC_CHECKOUT_URL || ""
+    );
     return url.protocol === "https:" && !url.username && !url.password ? url.href : null;
   } catch {
     return null;

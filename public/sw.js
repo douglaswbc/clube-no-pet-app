@@ -91,7 +91,7 @@ self.addEventListener("push", (event) => {
   let payload = {
     title: "🐾 Clube Nó Pet",
     body: "Você tem um novo lembrete para o seu pet!",
-    url: "/?tab=saude",
+    url: "/app?tab=saude",
     tag: "clube-no-pet-reminder",
   };
 
@@ -115,7 +115,7 @@ self.addEventListener("push", (event) => {
     renotify: true,
     vibrate: [150, 75, 150],
     data: {
-      url: payload.url || "/?tab=saude",
+      url: payload.url || "/app?tab=saude",
     },
   };
 
@@ -125,7 +125,7 @@ self.addEventListener("push", (event) => {
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();
   const targetUrl =
-    (event.notification.data && event.notification.data.url) || "/?tab=saude";
+    (event.notification.data && event.notification.data.url) || "/app?tab=saude";
 
   event.waitUntil(
     self.clients

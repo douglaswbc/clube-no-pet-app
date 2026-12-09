@@ -30,7 +30,7 @@ export default async function LegalLayout({ children }: { children: React.ReactN
           </Link>
           <Link href="/" className="inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-[#934620] underline">
             <ArrowLeft aria-hidden="true" className="h-4 w-4" />
-            Voltar ao aplicativo
+            Voltar ao site
           </Link>
         </div>
       </header>

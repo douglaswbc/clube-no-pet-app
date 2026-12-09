@@ -14,6 +14,8 @@ interface UserData {
 
 interface WelcomeAuthProps {
   onAuthenticated: (user: UserData) => void;
+  /** "page" ocupa a tela inteira; "embedded" entrega só o formulário para compor outra página. */
+  variant?: "page" | "embedded";
 }
 
 type AuthMode = "login" | "register" | "invite" | "recovery";
@@ -21,7 +23,8 @@ const field = "w-full rounded-xl border border-[#533827]/15 bg-[#FAF7F2]/60 px-4
 const label = "mb-1.5 block text-xs font-semibold text-[#533827]";
 const textButton = "inline-flex min-h-11 items-center text-sm font-semibold text-[#934620] underline disabled:opacity-50";
 
-export default function WelcomeAuth({ onAuthenticated }: WelcomeAuthProps) {
+export default function WelcomeAuth({ onAuthenticated, variant = "page" }: WelcomeAuthProps) {
+  const embedded = variant === "embedded";
   const [mode, setMode] = useState<AuthMode>("login");
   const [nome, setNome] = useState("");
   const [email, setEmail] = useState("");
@@ -140,28 +143,29 @@ export default function WelcomeAuth({ onAuthenticated }: WelcomeAuthProps) {
     }
   }
   return (
-    <div className="min-h-screen bg-[#FAF7F2] craft-stitch flex flex-col justify-center px-4 py-8">
-      <div className="mx-auto w-full max-w-md">
-        {/* Logo & Brand Header */}
-        <div className="text-center mb-6">
-          <div className="mx-auto mb-4 h-24 w-24 rounded-full border-2 border-[#C86432] bg-[#FAF7F2] p-1 shadow-card overflow-hidden">
-            <img
-              src="/icons/icon-192x192.png"
-              alt="Ateliê Nó Pet"
-              className="h-full w-full rounded-full object-cover"
-            />
+    <div className={embedded ? "" : "min-h-screen bg-[#FAF7F2] craft-stitch flex flex-col justify-center px-4 py-8"}>
+      <div className={embedded ? "w-full" : "mx-auto w-full max-w-md"}>
+        {!embedded && (
+          <div className="text-center mb-6">
+            <div className="mx-auto mb-4 h-24 w-24 rounded-full border-2 border-[#C86432] bg-[#FAF7F2] p-1 shadow-card overflow-hidden">
+              <img
+                src="/icons/icon-192x192.png"
+                alt="Ateliê Nó Pet"
+                className="h-full w-full rounded-full object-cover"
+              />
+            </div>
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-[#8C9A76]/15 px-3 py-1 text-xs font-semibold text-[#533827] mb-2">
+              <Sparkles className="h-3.5 w-3.5 text-[#8C9A76]" />
+              Área Exclusiva de Membros
+            </span>
+            <h1 className="font-heading text-3xl font-bold text-[#533827] tracking-tight">
+              Clube Nó Pet
+            </h1>
+            <p className="text-sm text-[#533827]/75 mt-1">
+              por <span className="font-semibold text-[#C86432]">Ateliê Nó Pet</span> • Feito à mão com amor
+            </p>
           </div>
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-[#8C9A76]/15 px-3 py-1 text-xs font-semibold text-[#533827] mb-2">
-            <Sparkles className="h-3.5 w-3.5 text-[#8C9A76]" />
-            Área Exclusiva de Membros
-          </span>
-          <h1 className="font-heading text-3xl font-bold text-[#533827] tracking-tight">
-            Clube Nó Pet
-          </h1>
-          <p className="text-sm text-[#533827]/75 mt-1">
-            por <span className="font-semibold text-[#C86432]">Ateliê Nó Pet</span> • Feito à mão com amor
-          </p>
-        </div>
+        )}
 
 
         <div className="rounded-2xl border border-[#533827]/10 bg-white p-6 shadow-card">

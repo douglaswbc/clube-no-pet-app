@@ -2,7 +2,7 @@
   "name": "Clube Nó Pet",
   "short_name": "Clube Nó Pet",
   "description": "Clube Nó Pet App — por Ateliê Nó Pet. RG do Pet, lembretes de saúde, guia de passeio positivo e petiscos naturais.",
-  "start_url": "/",
+  "start_url": "/app",
   "scope": "/",
   "display": "standalone",
   "orientation": "portrait",
