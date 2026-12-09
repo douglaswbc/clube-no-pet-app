@@ -45,7 +45,9 @@ export default async function RefundPage() {
 
       <h2>3. Reembolso fora do prazo de arrependimento</h2>
       <p>
-        Depois dos 7 dias, a assinatura é mensal e não há reembolso proporcional pelos dias já utilizados.
+        Depois dos 7 dias, não há reembolso proporcional pelos dias já utilizados, tanto no plano mensal
+        quanto no plano anual. No anual, o cancelamento interrompe a renovação seguinte e o acesso continua
+        até o fim do período já pago, sem devolução das mensalidades já usufruídas.
         Exceções podem ser analisadas em caso de cobrança em duplicidade, falha comprovada do serviço ou
         determinação legal. Solicitações são respondidas em até 5 dias úteis.
       </p>

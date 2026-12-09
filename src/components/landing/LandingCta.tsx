@@ -1,16 +1,18 @@
 import Link from "next/link";
 import { ArrowRight, PawPrint } from "lucide-react";
-import { isExternalUrl } from "@/lib/site";
+import { formatBRL } from "@/lib/money";
+import type { Offer } from "@/lib/site";
 
 export default function LandingCta({
   loggedIn,
-  checkoutUrl,
+  offer,
 }: {
   loggedIn: boolean;
-  checkoutUrl: string;
+  offer: Offer;
 }) {
-  const href = loggedIn ? "/app" : checkoutUrl;
-  const external = !loggedIn && isExternalUrl(href);
+  const href = loggedIn ? "/app" : "#preco";
+  const label = loggedIn ? "Abrir meu clube" : "Escolher meu plano";
+  const priceLine = `${formatBRL(offer.monthlyCents)}/mês ou ${formatBRL(offer.annualCents)}/ano · sem fidelidade · 7 dias de garantia`;
 
   return (
     <section className="bg-[#533827]">
@@ -31,22 +33,13 @@ export default function LandingCta({
           </p>
 
           <div className="mt-7 flex flex-col items-center justify-center gap-3 sm:flex-row">
-            {external ? (
-              <a
-                href={href}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="club-button min-h-13 bg-[#FAF7F2] px-6 text-base text-[#533827] hover:bg-white"
-              >
-                {loggedIn ? "Abrir meu clube" : "Quero assinar agora"}
-                <ArrowRight aria-hidden="true" className="h-5 w-5" />
-              </a>
-            ) : (
-              <Link href={href} className="club-button min-h-13 bg-[#FAF7F2] px-6 text-base text-[#533827] hover:bg-white">
-                {loggedIn ? "Abrir meu clube" : "Quero assinar agora"}
-                <ArrowRight aria-hidden="true" className="h-5 w-5" />
-              </Link>
-            )}
+            <Link
+              href={href}
+              className="club-button min-h-13 bg-[#FAF7F2] px-6 text-base text-[#533827] hover:bg-white"
+            >
+              {label}
+              <ArrowRight aria-hidden="true" className="h-5 w-5" />
+            </Link>
 
             <Link
               href="/login"
@@ -56,9 +49,7 @@ export default function LandingCta({
             </Link>
           </div>
 
-          <p className="mt-5 text-[11px] font-semibold text-[#FAF7F2]/60">
-            R$ 29,90/mês · sem fidelidade · 7 dias de garantia
-          </p>
+          <p className="mt-5 text-[11px] font-semibold text-[#FAF7F2]/60">{priceLine}</p>
         </div>
       </div>
     </section>

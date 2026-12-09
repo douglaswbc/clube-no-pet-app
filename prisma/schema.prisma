@@ -29,15 +29,24 @@ model User {
 }
 
 model LegalSettings {
-  id           String   @id @default("default")
-  companyName  String   @default("")
-  cnpj         String   @default("")
-  address      String   @default("")
-  supportEmail String   @default("")
-  dpoEmail     String   @default("")
-  jurisdiction String   @default("")
-  updatedAt    DateTime @updatedAt
-  updatedBy    String   @default("")
+  id                        String   @id @default("default")
+  companyName               String   @default("")
+  cnpj                      String   @default("")
+  address                   String   @default("")
+  supportEmail              String   @default("")
+  dpoEmail                  String   @default("")
+  jurisdiction              String   @default("")
+  // Oferta e links editáveis pelo painel. Preços em centavos; zero usa o padrão do código.
+  priceMonthlyCents         Int      @default(0)
+  priceAnnualCents          Int      @default(0)
+  checkoutMonthlyUrl        String   @default("")
+  checkoutAnnualUrl         String   @default("")
+  affiliateUrl              String   @default("")
+  affiliateFirstPercent     Int      @default(50)
+  affiliateRecurringPercent Int      @default(20)
+  affiliateAnnualPercent    Int      @default(20)
+  updatedAt                 DateTime @updatedAt
+  updatedBy                 String   @default("")
 }
 
 model AccountEmailCode {

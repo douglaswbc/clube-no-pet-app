@@ -39,8 +39,11 @@ Edite o `.env` antes de iniciar. Para gerar um segredo, execute `node -p "requir
 | `REQUIRE_PAID_SUBSCRIPTION` | Use `true` para exigir assinatura vigente também dos cadastros sem vínculo de cobrança. |
 | `NEXT_PUBLIC_STORE_URL` | Endereço da loja exibido no rodapé. |
 | `NEXT_PUBLIC_SITE_URL` | Endereço público do site, usado em metadados, `robots.txt` e `sitemap.xml`. Defina antes do build, pois as rotas estáticas usam o valor compilado. |
-| `NEXT_PUBLIC_CHECKOUT_URL` | Link da oferta/checkout da Hotmart usado nos botões de compra da página de vendas. Vazio usa `SUBSCRIPTION_RENEWAL_URL` e, por último, `NEXT_PUBLIC_STORE_URL`. |
-| `SUBSCRIPTION_RENEWAL_URL` | URL HTTPS do checkout ou portal de renovação que abre na aba Conta. Vazio usa `NEXT_PUBLIC_CHECKOUT_URL`. |
+| `NEXT_PUBLIC_CHECKOUT_URL` | Link genérico de checkout da Hotmart, usado como fallback dos botões de compra. Vazio usa `SUBSCRIPTION_RENEWAL_URL` e, por último, `NEXT_PUBLIC_STORE_URL`. |
+| `NEXT_PUBLIC_CHECKOUT_MONTHLY_URL` | Checkout do plano mensal. O painel administrativo tem prioridade sobre esta variável. |
+| `NEXT_PUBLIC_CHECKOUT_ANNUAL_URL` | Checkout do plano anual. O painel administrativo tem prioridade; vazio usa o link do mensal. |
+| `NEXT_PUBLIC_AFFILIATE_URL` | Link do programa de afiliados. O painel administrativo tem prioridade; vazio esconde a chamada de afiliados. |
+| `SUBSCRIPTION_RENEWAL_URL` | URL HTTPS do checkout ou portal de renovação que abre na aba Conta. Vazio usa `NEXT_PUBLIC_CHECKOUT_MONTHLY_URL` e `NEXT_PUBLIC_CHECKOUT_URL`. |
 | `NEXT_PUBLIC_VAPID_PUBLIC_KEY` | Chave pública para ativar notificações no navegador. |
 | `VAPID_PRIVATE_KEY` | Chave privada para envio de notificações pelo servidor. |
 | `VAPID_SUBJECT` | Contato do remetente, por exemplo `mailto:contato@atelienopet.com.br`. |
@@ -73,7 +76,7 @@ Abra `/admin` e use o e-mail e a senha administrativos do `.env`. O painel organ
 - **Visão geral** — indicadores de usuários, assinaturas, pets, lembretes, dispositivos push e sessões ativas, com alertas de vencimentos, lembretes atrasados e contas sem senha.
 - **Usuários** — busca por nome ou e-mail e filtros de acesso, contas sem senha, sem pets e sem notificações. Cada cadastro mostra último acesso, pets e dispositivos push. **Detalhes** abre a ficha completa e permite alterar o acesso, encerrar sessões, enviar redefinição de senha ou gerar um código de primeiro acesso. A lista pode ser exportada em CSV.
 - **Assinaturas** — filtros por e-mail, status e vencimento em sete dias, além dos vínculos com contas do Clube. É possível vincular, desvincular e exportar as assinaturas em CSV.
-- **Documentos legais** — dados cadastrais exibidos nos Termos de Uso, na Política de Privacidade e na Política de Cancelamento e Reembolso, com a lista do que ainda falta preencher e links para conferir as páginas.
+- **Documentos legais e oferta** — dados cadastrais exibidos nos Termos de Uso, na Política de Privacidade e na Política de Cancelamento e Reembolso, além dos preços, checkouts mensal e anual, link do programa de afiliados e percentuais de comissão. Tudo o que é salvo aqui vale imediatamente no site, sem novo build. A lista mostra o que ainda falta preencher e há links para conferir as páginas.
 - **Operações** — execução manual da verificação de lembretes, resultado da última execução do cron, teste de entrega de e-mail e a auditoria das ações administrativas.
 
 O login administrativo limita tentativas por IP e por e-mail e registra entrada, saída e ações sensíveis na auditoria. O limite fica em memória e é reiniciado com o processo. Cadastros sem assinatura vinculada mantêm o acesso existente por padrão. Uma suspensão permite que o titular abra a aba **Conta** para renovar a assinatura e gerenciar seus dados. Após atualizar o código, execute `npm run db:push` para criar as tabelas de auditoria e de execuções de lembretes.
@@ -82,7 +85,7 @@ Para conceder acesso sem cobrança, use **Usuários → Cadastrar sem assinatura
 
 ### Hotmart
 
-1. Crie o produto de assinatura recorrente do Clube na Hotmart. Preencha `HOTMART_PRODUCT_ID` com o ID numérico do produto, que a Hotmart envia em `data.product.id`. Use o link HTTPS da oferta em `NEXT_PUBLIC_CHECKOUT_URL` para os botões de compra da página de vendas e em `SUBSCRIPTION_RENEWAL_URL` para o botão na aba **Conta**.
+1. Crie os produtos de assinatura recorrente do Clube na Hotmart: um plano mensal e um plano anual. Preencha `HOTMART_PRODUCT_ID` com o ID numérico do produto, que a Hotmart envia em `data.product.id`. Cadastre os links HTTPS de cada plano no painel `/admin`, em **Documentos legais e oferta**, ou use `NEXT_PUBLIC_CHECKOUT_MONTHLY_URL` e `NEXT_PUBLIC_CHECKOUT_ANNUAL_URL`. Deixe `SUBSCRIPTION_RENEWAL_URL` com o link do portal de renovação usado na aba **Conta**.
 2. Na Hotmart, abra **Ferramentas → Webhook (API e notificações)**. Copie o Hottok da aba **Autenticação** para `HOTMART_HOTTOK` e reinicie o aplicativo para carregar a configuração.
 3. Em **Cadastrar Webhook**, escolha o produto do Clube, a versão **2.0.0** e a URL pública HTTPS que aparece no painel `/admin`, no formato `https://seu-dominio/api/webhooks/hotmart`. Selecione **Compra aprovada**, **Compra reembolsada**, **Chargeback** e **Cancelamento de assinatura**.
 4. Envie uma notificação de teste e confira a resposta na aba **Histórico** da Hotmart. O app responde `ignored` para testes com outro ID de produto ou compras avulsas. Confirme o fluxo com um evento de assinatura do produto configurado e verifique o vínculo no painel do Clube antes de habilitar `REQUIRE_PAID_SUBSCRIPTION`.

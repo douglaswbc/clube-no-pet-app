@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { recordAdminAction } from "@/lib/admin-audit";
 import { getAdminSession } from "@/lib/admin-auth";
+import { formatBRL } from "@/lib/money";
 import { prisma } from "@/lib/prisma";
 import {
   emptyLegalSettings,
@@ -14,6 +15,22 @@ import {
 const optionalEmail = z.string("Informe o e-mail como texto.").trim().toLowerCase().max(254, "Use até 254 caracteres.")
   .refine((value) => !value || z.string().email().safeParse(value).success, "Informe um e-mail válido.");
 
+const optionalHttps = z.string("Informe a URL como texto.").trim().max(500, "Use até 500 caracteres.")
+  .refine((value) => {
+    if (!value) return true;
+    try {
+      const url = new URL(value);
+      return url.protocol === "https:" && !url.username && !url.password;
+    } catch {
+      return false;
+    }
+  }, "Informe uma URL https válida (a Hotmart usa links https).");
+
+const cents = z.number("Informe o preço como número.").int().min(0, "O preço não pode ser negativo.")
+  .max(100_000_000, "Preço acima do limite permitido.");
+
+const percent = z.number("Informe o percentual como número.").int().min(0).max(100);
+
 const legalSchema = z.object({
   companyName: z.string("Informe a razão social como texto.").trim().max(160, "Use até 160 caracteres."),
   cnpj: z.string("Informe o CNPJ como texto.").trim().max(20, "Use até 20 caracteres.")
@@ -22,11 +39,45 @@ const legalSchema = z.object({
   supportEmail: optionalEmail,
   dpoEmail: optionalEmail,
   jurisdiction: z.string("Informe a cidade/UF como texto.").trim().max(120, "Use até 120 caracteres."),
+  priceMonthlyCents: cents,
+  priceAnnualCents: cents,
+  checkoutMonthlyUrl: optionalHttps,
+  checkoutAnnualUrl: optionalHttps,
+  affiliateUrl: optionalHttps,
+  affiliateFirstPercent: percent,
+  affiliateRecurringPercent: percent,
+  affiliateAnnualPercent: percent,
 });
 
 async function currentSettings(): Promise<LegalSettings> {
   const row = await prisma.legalSettings.findUnique({ where: { id: "default" } });
   return row ? legalSettingsFromRow(row) : emptyLegalSettings;
+}
+
+/** Descreve o que mudou na oferta para a trilha de auditoria. */
+function describeOfferChanges(before: LegalSettings, after: LegalSettings): string[] {
+  const changes: string[] = [];
+  if (before.priceMonthlyCents !== after.priceMonthlyCents) {
+    changes.push(
+      `preço mensal de ${formatBRL(before.priceMonthlyCents || 0, { decimals: 2 })} para ${formatBRL(after.priceMonthlyCents, { decimals: 2 })}`
+    );
+  }
+  if (before.priceAnnualCents !== after.priceAnnualCents) {
+    changes.push(
+      `preço anual de ${formatBRL(before.priceAnnualCents || 0, { decimals: 2 })} para ${formatBRL(after.priceAnnualCents, { decimals: 2 })}`
+    );
+  }
+  if (before.checkoutMonthlyUrl !== after.checkoutMonthlyUrl) changes.push("link do plano mensal");
+  if (before.checkoutAnnualUrl !== after.checkoutAnnualUrl) changes.push("link do plano anual");
+  if (before.affiliateUrl !== after.affiliateUrl) changes.push("link do programa de afiliados");
+  if (
+    before.affiliateFirstPercent !== after.affiliateFirstPercent ||
+    before.affiliateRecurringPercent !== after.affiliateRecurringPercent ||
+    before.affiliateAnnualPercent !== after.affiliateAnnualPercent
+  ) {
+    changes.push("percentuais de comissão");
+  }
+  return changes;
 }
 
 export async function GET() {
@@ -53,6 +104,7 @@ export async function PUT(request: NextRequest) {
     return NextResponse.json({ error: parsed.error.issues[0].message }, { status: 400 });
   }
 
+  const before = await currentSettings();
   const data = parsed.data;
   const row = await prisma.legalSettings.upsert({
     where: { id: "default" },
@@ -62,13 +114,20 @@ export async function PUT(request: NextRequest) {
   const settings = legalSettingsFromRow(row);
 
   const missing = missingLegalFields(settings);
+  const offerChanges = describeOfferChanges(before, settings);
+  const summaryParts: string[] = [];
+  if (offerChanges.length) summaryParts.push(`Atualizou a oferta: ${offerChanges.join(", ")}`);
+  summaryParts.push(
+    missing.length
+      ? `Documentos legais ainda faltam: ${missing.map((field) => legalFieldLabels[field]).join(", ")}.`
+      : "Documentos legais completos."
+  );
+
   await recordAdminAction({
     adminEmail: admin.email,
     action: "legal_updated",
     targetType: "system",
-    summary: missing.length
-      ? `Atualizou os documentos legais. Ainda faltam: ${missing.map((field) => legalFieldLabels[field]).join(", ")}.`
-      : "Atualizou os documentos legais. Todos os dados cadastrais estão publicados.",
+    summary: summaryParts.join(". "),
   });
 
   return NextResponse.json({ settings, missingFields: missing });

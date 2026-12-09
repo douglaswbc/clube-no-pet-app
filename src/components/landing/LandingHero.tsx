@@ -1,17 +1,20 @@
 import Link from "next/link";
 import { ArrowRight, Check, CreditCard, Leaf, Sparkles, Star } from "lucide-react";
 import RgPetMockup from "@/components/landing/RgPetMockup";
-import { isExternalUrl, priceLabel } from "@/lib/site";
+import { formatBRL } from "@/lib/money";
+import { isExternalUrl, type Offer } from "@/lib/site";
 
 export default function LandingHero({
   loggedIn,
-  checkoutUrl,
+  offer,
 }: {
   loggedIn: boolean;
-  checkoutUrl: string;
+  offer: Offer;
 }) {
-  const primaryHref = loggedIn ? "/app" : checkoutUrl;
+  const primaryHref = loggedIn ? "/app" : offer.monthlyUrl;
   const external = !loggedIn && isExternalUrl(primaryHref);
+  const monthlyLabel = formatBRL(offer.monthlyCents);
+  const annualLabel = formatBRL(offer.annualCents);
 
   return (
     <section className="relative overflow-hidden">
@@ -46,27 +49,27 @@ export default function LandingHero({
                 rel="noopener noreferrer"
                 className="club-button club-button-primary min-h-13 px-6 text-base shadow-card"
               >
-                {loggedIn ? "Abrir meu clube" : `Quero assinar por ${priceLabel}`}
+                {loggedIn ? "Abrir meu clube" : `Quero assinar por ${monthlyLabel}`}
                 <ArrowRight aria-hidden="true" className="h-5 w-5" />
               </a>
             ) : (
               <Link href={primaryHref} className="club-button club-button-primary min-h-13 px-6 text-base shadow-card">
-                {loggedIn ? "Abrir meu clube" : `Quero assinar por ${priceLabel}`}
+                {loggedIn ? "Abrir meu clube" : `Quero assinar por ${monthlyLabel}`}
                 <ArrowRight aria-hidden="true" className="h-5 w-5" />
               </Link>
             )}
 
-            <a href="#recursos" className="club-button club-button-secondary min-h-13 px-5 text-base">
-              Ver o que tem dentro
+            <a href="#preco" className="club-button club-button-secondary min-h-13 px-5 text-base">
+              Ver os planos
             </a>
           </div>
 
           <ul className="mt-6 flex flex-wrap gap-x-5 gap-y-2 text-xs font-semibold text-[#533827]/80">
             <li className="inline-flex items-center gap-1.5">
-              <Check aria-hidden="true" className="h-4 w-4 text-[#4D6840]" /> {priceLabel}/mês, sem fidelidade
+              <Check aria-hidden="true" className="h-4 w-4 text-[#4D6840]" /> {monthlyLabel}/mês ou {annualLabel}/ano
             </li>
             <li className="inline-flex items-center gap-1.5">
-              <Check aria-hidden="true" className="h-4 w-4 text-[#4D6840]" /> Cancele quando quiser
+              <Check aria-hidden="true" className="h-4 w-4 text-[#4D6840]" /> Sem fidelidade
             </li>
             <li className="inline-flex items-center gap-1.5">
               <Check aria-hidden="true" className="h-4 w-4 text-[#4D6840]" /> 7 dias de garantia

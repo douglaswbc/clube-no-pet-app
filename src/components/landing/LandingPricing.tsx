@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { ArrowRight, BadgeCheck, Check, CreditCard, ShieldCheck, Sparkles } from "lucide-react";
-import { isExternalUrl, priceLabel } from "@/lib/site";
+import { formatBRL, monthlyFromAnnual } from "@/lib/money";
+import { isExternalUrl, type Offer } from "@/lib/site";
 
 const included = [
   "RG Oficial Pet com QR Code, PNG e PDF",
@@ -17,96 +18,169 @@ const included = [
 
 export default function LandingPricing({
   loggedIn,
-  checkoutUrl,
+  offer,
 }: {
   loggedIn: boolean;
-  checkoutUrl: string;
+  offer: Offer;
 }) {
-  const href = loggedIn ? "/app" : checkoutUrl;
-  const external = !loggedIn && isExternalUrl(href);
+  const monthlyLabel = formatBRL(offer.monthlyCents);
+  const annualLabel = formatBRL(offer.annualCents);
+  const annualMonthlyLabel = formatBRL(monthlyFromAnnual(offer.annualCents), { decimals: 2 });
+  const savings = offer.monthlyCents * 12 - offer.annualCents;
 
   return (
     <section id="preco" className="scroll-mt-20 border-y border-[#533827]/10 bg-white">
-      <div className="mx-auto max-w-6xl px-4 py-16 sm:py-20">
+      <div className="mx-auto max-w-5xl px-4 py-16 sm:py-20">
         <div className="mx-auto max-w-2xl text-center">
-          <p className="text-xs font-bold uppercase tracking-[0.18em] text-[#934620]">Preço simples</p>
+          <p className="text-xs font-bold uppercase tracking-[0.18em] text-[#934620]">Planos e preço</p>
           <h2 className="mt-2 font-heading text-3xl font-bold tracking-tight text-[#533827] sm:text-4xl">
-            Um plano. Tudo incluído.
+            Dois planos. O mesmo cuidado.
           </h2>
           <p className="mt-3 text-base leading-relaxed text-[#533827]/80">
-            Sem plano escondido, sem taxa de adesão. Menos de R$ 1 por dia para manter a rotina do
-            seu pet organizada.
+            Comece no mensal, sem compromisso. No anual, você paga 9 meses e leva 12 — o cuidado do ano
+            inteiro resolvido de uma vez.
           </p>
         </div>
 
-        <div className="mx-auto mt-10 max-w-xl">
-          <div className="relative overflow-hidden rounded-3xl border-2 border-[#C86432]/35 bg-[#FAF7F2] p-6 shadow-card sm:p-8">
-            <div aria-hidden="true" className="pointer-events-none absolute -right-10 -top-10 h-36 w-36 rounded-full bg-[#DF8A58]/20 blur-2xl" />
-
+        <div className="mt-10 grid gap-5 md:grid-cols-2">
+          <article className="flex flex-col rounded-3xl border border-[#533827]/15 bg-[#FAF7F2] p-6">
             <div className="flex items-start justify-between gap-3">
               <div>
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-[#533827] px-3 py-1 text-[11px] font-bold uppercase tracking-wide text-[#FAF7F2]">
-                  <Sparkles aria-hidden="true" className="h-3 w-3 text-[#DF8A58]" />
-                  Plano único
+                <span className="inline-flex items-center rounded-full bg-[#533827]/10 px-3 py-1 text-[11px] font-bold uppercase tracking-wide text-[#533827]">
+                  Mensal
                 </span>
-                <h3 className="mt-3 font-heading text-2xl font-bold text-[#533827]">Clube Nó Pet</h3>
-                <p className="text-sm text-[#533827]/70">Acesso completo para todos os seus pets</p>
+                <h3 className="mt-3 font-heading text-2xl font-bold text-[#533827]">No seu ritmo</h3>
               </div>
-              <BadgeCheck aria-hidden="true" className="h-8 w-8 shrink-0 text-[#4D6840]" />
             </div>
 
             <p className="mt-5 flex flex-wrap items-end gap-x-2">
-              <span className="font-heading text-5xl font-bold tracking-tight text-[#533827]">{priceLabel}</span>
+              <span className="font-heading text-5xl font-bold tracking-tight text-[#533827]">{monthlyLabel}</span>
               <span className="pb-1.5 text-sm font-semibold text-[#533827]/65">por mês</span>
             </p>
             <p className="mt-1 text-xs font-semibold text-[#4D6840]">
               Sem fidelidade · cancele quando quiser
             </p>
 
-            <ul className="mt-6 space-y-2.5 border-t border-[#533827]/10 pt-5">
-              {included.map((item) => (
-                <li key={item} className="flex items-start gap-2 text-sm text-[#533827]/85">
-                  <Check aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0 text-[#4D6840]" />
-                  <span>{item}</span>
-                </li>
-              ))}
-            </ul>
+            <div className="mt-6 flex-1" />
 
-            {external ? (
-              <a
-                href={href}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="club-button club-button-primary mt-6 min-h-13 w-full text-base"
-              >
-                {loggedIn ? "Abrir meu clube" : `Assinar por ${priceLabel}/mês`}
-                <ArrowRight aria-hidden="true" className="h-5 w-5" />
-              </a>
-            ) : (
-              <Link href={href} className="club-button club-button-primary mt-6 min-h-13 w-full text-base">
-                {loggedIn ? "Abrir meu clube" : `Assinar por ${priceLabel}/mês`}
-                <ArrowRight aria-hidden="true" className="h-5 w-5" />
-              </Link>
-            )}
+            <PlanCta
+              href={loggedIn ? "/app" : offer.monthlyUrl}
+              external={!loggedIn && isExternalUrl(offer.monthlyUrl)}
+              primary={false}
+              label={loggedIn ? "Abrir meu clube" : "Assinar o mensal"}
+            />
+            <p className="mt-3 text-center text-[11px] font-semibold text-[#533827]/60">
+              7 dias de garantia
+            </p>
+          </article>
 
-            <div className="mt-4 rounded-2xl border border-[#8C9A76]/30 bg-[#F3F5EE] p-4">
-              <p className="flex items-start gap-2 text-xs leading-relaxed text-[#3F4A32]">
-                <ShieldCheck aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0" />
-                <span>
-                  <strong className="font-heading">7 dias de garantia.</strong> Se não fizer sentido
-                  para você, peça o reembolso integral pela Hotmart ou pelo suporte dentro do prazo
-                  do Código de Defesa do Consumidor.
+          <article className="relative flex flex-col overflow-hidden rounded-3xl border-2 border-[#C86432]/45 bg-[#FAF7F2] p-6 shadow-card">
+            <div aria-hidden="true" className="pointer-events-none absolute -right-10 -top-10 h-36 w-36 rounded-full bg-[#DF8A58]/20 blur-2xl" />
+
+            <div className="relative flex items-start justify-between gap-3">
+              <div>
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-[#533827] px-3 py-1 text-[11px] font-bold uppercase tracking-wide text-[#FAF7F2]">
+                  <Sparkles aria-hidden="true" className="h-3 w-3 text-[#DF8A58]" />
+                  Melhor valor
                 </span>
-              </p>
+                <h3 className="mt-3 font-heading text-2xl font-bold text-[#533827]">Pague 9, leve 12</h3>
+              </div>
+              <BadgeCheck aria-hidden="true" className="h-8 w-8 shrink-0 text-[#4D6840]" />
             </div>
 
-            <p className="mt-4 flex items-center justify-center gap-1.5 text-[11px] font-semibold text-[#533827]/60">
-              <CreditCard aria-hidden="true" className="h-3.5 w-3.5" />
-              Pagamento processado pela Hotmart em ambiente seguro
+            <p className="relative mt-5 flex flex-wrap items-end gap-x-2">
+              <span className="font-heading text-5xl font-bold tracking-tight text-[#533827]">{annualLabel}</span>
+              <span className="pb-1.5 text-sm font-semibold text-[#533827]/65">por ano</span>
+            </p>
+            <p className="relative mt-1 text-xs font-semibold text-[#4D6840]">
+              Equivale a {annualMonthlyLabel} por mês
+            </p>
+            {savings > 0 && (
+              <p className="relative mt-1 text-xs font-semibold text-[#934620]">
+                Economize {formatBRL(savings)} em relação ao mensal
+              </p>
+            )}
+            <p className="relative mt-1 text-xs text-[#533827]/70">
+              Em até 12x no cartão · sem fidelidade
+            </p>
+
+            <div className="relative mt-6 flex-1" />
+
+            <PlanCta
+              href={loggedIn ? "/app" : offer.annualUrl}
+              external={!loggedIn && isExternalUrl(offer.annualUrl)}
+              primary
+              label={loggedIn ? "Abrir meu clube" : "Assinar o anual"}
+            />
+
+            <p className="relative mt-3 text-center text-[11px] font-semibold text-[#533827]/60">
+              7 dias de garantia
+            </p>
+          </article>
+        </div>
+
+        <div className="mt-6 rounded-3xl border border-[#533827]/10 bg-[#FAF7F2] p-6">
+          <h3 className="font-heading text-base font-bold text-[#533827]">Nos dois planos</h3>
+          <ul className="mt-3 grid gap-2.5 sm:grid-cols-2">
+            {included.map((item) => (
+              <li key={item} className="flex items-start gap-2 text-sm text-[#533827]/85">
+                <Check aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0 text-[#4D6840]" />
+                <span>{item}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+
+        <div className="mx-auto mt-6 max-w-3xl space-y-3">
+          <div className="rounded-2xl border border-[#8C9A76]/30 bg-[#F3F5EE] p-4">
+            <p className="flex items-start gap-2 text-xs leading-relaxed text-[#3F4A32]">
+              <ShieldCheck aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0" />
+              <span>
+                <strong className="font-heading">7 dias de garantia.</strong> Se não fizer sentido para
+                você, peça o reembolso integral pela Hotmart ou pelo suporte dentro do prazo do Código de
+                Defesa do Consumidor.
+              </span>
             </p>
           </div>
+
+          <p className="flex items-center justify-center gap-1.5 text-[11px] font-semibold text-[#533827]/60">
+            <CreditCard aria-hidden="true" className="h-3.5 w-3.5" />
+            Pagamento processado pela Hotmart em ambiente seguro
+          </p>
         </div>
       </div>
     </section>
+  );
+}
+
+function PlanCta({
+  href,
+  external,
+  primary,
+  label,
+}: {
+  href: string;
+  external: boolean;
+  primary: boolean;
+  label: string;
+}) {
+  const className = `${
+    primary ? "club-button club-button-primary" : "club-button club-button-secondary"
+  } mt-6 min-h-13 w-full text-base`;
+
+  if (external) {
+    return (
+      <a href={href} target="_blank" rel="noopener noreferrer" className={className}>
+        {label}
+        <ArrowRight aria-hidden="true" className="h-5 w-5" />
+      </a>
+    );
+  }
+
+  return (
+    <Link href={href} className={className}>
+      {label}
+      <ArrowRight aria-hidden="true" className="h-5 w-5" />
+    </Link>
   );
 }

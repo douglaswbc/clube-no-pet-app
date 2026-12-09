@@ -1,24 +1,17 @@
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
-import { isExternalUrl } from "@/lib/site";
 
 const navLinks = [
   { href: "#recursos", label: "O que tem dentro" },
   { href: "#como-funciona", label: "Como funciona" },
   { href: "#preco", label: "Preço" },
+  { href: "#afiliados", label: "Afiliados" },
   { href: "#duvidas", label: "Dúvidas" },
 ];
 
-export default function LandingHeader({
-  loggedIn,
-  checkoutUrl,
-}: {
-  loggedIn: boolean;
-  checkoutUrl: string;
-}) {
-  const primaryHref = loggedIn ? "/app" : checkoutUrl;
-  const primaryLabel = loggedIn ? "Abrir meu clube" : "Assinar agora";
-  const external = !loggedIn && isExternalUrl(primaryHref);
+export default function LandingHeader({ loggedIn }: { loggedIn: boolean }) {
+  const primaryHref = loggedIn ? "/app" : "#preco";
+  const primaryLabel = loggedIn ? "Abrir meu clube" : "Assinar";
 
   return (
     <header className="sticky top-0 z-40 border-b border-[#533827]/10 bg-[#FAF7F2]/95 backdrop-blur-md">
@@ -57,24 +50,11 @@ export default function LandingHeader({
             </Link>
           )}
 
-          {external ? (
-            <a
-              href={primaryHref}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="club-button club-button-primary"
-            >
-              <span className="sm:hidden">{loggedIn ? "Abrir" : "Assinar"}</span>
-              <span className="hidden sm:inline">{primaryLabel}</span>
-              <ArrowRight aria-hidden="true" className="hidden h-4 w-4 sm:block" />
-            </a>
-          ) : (
-            <Link href={primaryHref} className="club-button club-button-primary">
-              <span className="sm:hidden">{loggedIn ? "Abrir" : "Assinar"}</span>
-              <span className="hidden sm:inline">{primaryLabel}</span>
-              <ArrowRight aria-hidden="true" className="hidden h-4 w-4 sm:block" />
-            </Link>
-          )}
+          <Link href={primaryHref} className="club-button club-button-primary">
+            <span className="sm:hidden">{loggedIn ? "Abrir" : "Assinar"}</span>
+            <span className="hidden sm:inline">{primaryLabel}</span>
+            <ArrowRight aria-hidden="true" className="hidden h-4 w-4 sm:block" />
+          </Link>
         </div>
       </div>
     </header>

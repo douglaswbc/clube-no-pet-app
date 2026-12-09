@@ -82,7 +82,7 @@ const steps = [
   {
     icon: QrCode,
     title: "Assine pela Hotmart",
-    text: "Escolha o plano mensal e finalize o pagamento no ambiente seguro da Hotmart.",
+    text: "Escolha entre o mensal e o anual e finalize o pagamento no ambiente seguro da Hotmart.",
   },
   {
     icon: Syringe,

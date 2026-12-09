@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import LegalValue from "@/components/LegalValue";
 import { formatCnpj, getLegalSettings, legalValue } from "@/lib/legal";
+import { formatBRL, monthlyFromAnnual } from "@/lib/money";
+import { buildOffer } from "@/lib/site";
 import { legalPaths, termsVersion } from "@/lib/terms";
 
 export const dynamic = "force-dynamic";
@@ -13,6 +15,7 @@ export const metadata: Metadata = {
 
 export default async function TermsPage() {
   const settings = await getLegalSettings();
+  const offer = buildOffer(settings);
   return (
     <>
       <h1>Termos de Uso do Clube Nó Pet</h1>
@@ -50,7 +53,16 @@ export default async function TermsPage() {
 
       <h2>3. Assinatura e pagamento</h2>
       <ul>
-        <li>A assinatura é mensal, no valor de <strong>R$ 29,90</strong>, cobrado pela plataforma Hotmart conforme a oferta escolhida no momento da compra.</li>
+        <li>
+          A assinatura pode ser <strong>mensal, no valor de {formatBRL(offer.monthlyCents)}</strong>, ou{" "}
+          <strong>anual, no valor de {formatBRL(offer.annualCents)}</strong>, equivalente a{" "}
+          {formatBRL(monthlyFromAnnual(offer.annualCents), { decimals: 2 })} por mês, conforme o plano
+          escolhido no momento da compra e cobrado pela plataforma Hotmart.
+        </li>
+        <li>
+          O valor cobrado é sempre o da oferta contratada. Assinantes que aderiram a uma oferta anterior
+          mantêm a condição vigente na data da adesão.
+        </li>
         <li>A renovação é automática. O período de acesso é atualizado a cada pagamento aprovado, até a data da próxima cobrança informada pela Hotmart.</li>
         <li>O cancelamento interrompe as próximas renovações e mantém o acesso até o fim do período já pago.</li>
         <li>Reajustes de preço serão comunicados com pelo menos 30 dias de antecedência e valerão a partir da renovação seguinte.</li>

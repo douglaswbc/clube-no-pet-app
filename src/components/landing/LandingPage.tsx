@@ -1,6 +1,7 @@
 import LandingHeader from "@/components/landing/LandingHeader";
 import LandingHero from "@/components/landing/LandingHero";
 import LandingPricing from "@/components/landing/LandingPricing";
+import LandingAffiliates from "@/components/landing/LandingAffiliates";
 import LandingFaq from "@/components/landing/LandingFaq";
 import LandingCta from "@/components/landing/LandingCta";
 import LandingFooter from "@/components/landing/LandingFooter";
@@ -10,11 +11,11 @@ import {
   LandingHowItWorks,
   LandingPains,
 } from "@/components/landing/LandingSections";
-import { priceAmount, siteUrl } from "@/lib/site";
+import { siteUrl, type Offer } from "@/lib/site";
 
 interface LandingPageProps {
   loggedIn: boolean;
-  checkoutUrl: string;
+  offer: Offer;
   storeUrl: string;
   companyName: string;
   cnpj: string;
@@ -23,7 +24,7 @@ interface LandingPageProps {
 
 export default function LandingPage({
   loggedIn,
-  checkoutUrl,
+  offer,
   storeUrl,
   companyName,
   cnpj,
@@ -34,16 +35,39 @@ export default function LandingPage({
     "@type": "Product",
     name: "Clube Nó Pet",
     description:
-      "Assinatura mensal com RG Oficial Pet, lembretes de saúde, guia de passeio positivo e receitas naturais para cães e gatos.",
+      "Assinatura com RG Oficial Pet, lembretes de saúde, guia de passeio positivo e receitas naturais para cães e gatos.",
     image: `${siteUrl}/icons/icon-512x512.png`,
     brand: { "@type": "Brand", name: "Ateliê Nó Pet" },
-    offers: {
-      "@type": "Offer",
-      url: siteUrl,
-      priceCurrency: "BRL",
-      price: priceAmount,
-      availability: "https://schema.org/InStock",
-    },
+    offers: [
+      {
+        "@type": "Offer",
+        name: "Plano mensal",
+        url: offer.monthlyUrl,
+        priceCurrency: "BRL",
+        price: (offer.monthlyCents / 100).toFixed(2),
+        availability: "https://schema.org/InStock",
+        priceSpecification: {
+          "@type": "UnitPriceSpecification",
+          price: (offer.monthlyCents / 100).toFixed(2),
+          priceCurrency: "BRL",
+          billingDuration: "P1M",
+        },
+      },
+      {
+        "@type": "Offer",
+        name: "Plano anual",
+        url: offer.annualUrl,
+        priceCurrency: "BRL",
+        price: (offer.annualCents / 100).toFixed(2),
+        availability: "https://schema.org/InStock",
+        priceSpecification: {
+          "@type": "UnitPriceSpecification",
+          price: (offer.annualCents / 100).toFixed(2),
+          priceCurrency: "BRL",
+          billingDuration: "P1Y",
+        },
+      },
+    ],
   };
 
   return (
@@ -59,17 +83,18 @@ export default function LandingPage({
         Pular para o conteúdo
       </a>
 
-      <LandingHeader loggedIn={loggedIn} checkoutUrl={checkoutUrl} />
+      <LandingHeader loggedIn={loggedIn} />
 
       <main id="conteudo">
-        <LandingHero loggedIn={loggedIn} checkoutUrl={checkoutUrl} />
+        <LandingHero loggedIn={loggedIn} offer={offer} />
         <LandingPains />
         <LandingFeatures />
         <LandingHowItWorks />
         <LandingAudience />
-        <LandingPricing loggedIn={loggedIn} checkoutUrl={checkoutUrl} />
-        <LandingFaq />
-        <LandingCta loggedIn={loggedIn} checkoutUrl={checkoutUrl} />
+        <LandingPricing loggedIn={loggedIn} offer={offer} />
+        <LandingAffiliates offer={offer} />
+        <LandingFaq offer={offer} />
+        <LandingCta loggedIn={loggedIn} offer={offer} />
       </main>
 
       <LandingFooter
@@ -77,6 +102,7 @@ export default function LandingPage({
         cnpj={cnpj}
         supportEmail={supportEmail}
         storeUrl={storeUrl}
+        affiliateHref="/afiliados"
       />
     </div>
   );

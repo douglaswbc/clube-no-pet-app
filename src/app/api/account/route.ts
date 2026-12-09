@@ -1,15 +1,14 @@
 import { NextRequest, NextResponse } from "next/server";
 import { clearSessionCookie, getSessionUser } from "@/lib/auth";
 import { deleteAccountSchema } from "@/lib/account-form";
+import { getLegalSettings } from "@/lib/legal";
 import { verifyPassword } from "@/lib/password";
 import { prisma } from "@/lib/prisma";
 import { deleteVaccinationFiles, listUserAttachmentFiles } from "@/lib/vaccination-storage";
 
-function renewalUrl() {
+function safeHttpsUrl(value: string) {
   try {
-    const url = new URL(
-      process.env.SUBSCRIPTION_RENEWAL_URL || process.env.NEXT_PUBLIC_CHECKOUT_URL || ""
-    );
+    const url = new URL(value);
     return url.protocol === "https:" && !url.username && !url.password ? url.href : null;
   } catch {
     return null;
@@ -25,9 +24,17 @@ export async function GET() {
   });
   if (!account) return NextResponse.json({ error: "Entre novamente para acessar sua conta." }, { status: 401 });
 
+  const settings = await getLegalSettings();
+  const renewalUrl = safeHttpsUrl(
+    settings.checkoutMonthlyUrl ||
+      process.env.SUBSCRIPTION_RENEWAL_URL ||
+      process.env.NEXT_PUBLIC_CHECKOUT_URL ||
+      ""
+  );
+
   return NextResponse.json({
     hasPassword: Boolean(account.passwordHash),
-    renewalUrl: renewalUrl(),
+    renewalUrl,
     membership: user.membership,
     termsAcceptedAt: user.termsAcceptedAt,
     termsVersion: user.termsVersion,

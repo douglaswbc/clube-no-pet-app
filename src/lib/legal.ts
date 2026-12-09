@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/prisma";
+import type { OfferSettings } from "@/lib/site";
 
 /**
  * Dados cadastrais exibidos nos documentos legais. O painel administrativo
@@ -34,7 +35,7 @@ export const legalFieldHelp: Record<LegalField, string> = {
   jurisdiction: "Comarca dos Termos de Uso, no formato Cidade/UF.",
 };
 
-export interface LegalSettings {
+export interface LegalSettings extends OfferSettings {
   companyName: string;
   cnpj: string;
   address: string;
@@ -52,6 +53,14 @@ export const emptyLegalSettings: LegalSettings = {
   supportEmail: "",
   dpoEmail: "",
   jurisdiction: "",
+  priceMonthlyCents: 0,
+  priceAnnualCents: 0,
+  checkoutMonthlyUrl: "",
+  checkoutAnnualUrl: "",
+  affiliateUrl: "",
+  affiliateFirstPercent: 50,
+  affiliateRecurringPercent: 20,
+  affiliateAnnualPercent: 20,
   updatedAt: null,
   updatedBy: "",
 };
@@ -63,6 +72,14 @@ export function legalSettingsFromRow(row: {
   supportEmail: string;
   dpoEmail: string;
   jurisdiction: string;
+  priceMonthlyCents: number;
+  priceAnnualCents: number;
+  checkoutMonthlyUrl: string;
+  checkoutAnnualUrl: string;
+  affiliateUrl: string;
+  affiliateFirstPercent: number;
+  affiliateRecurringPercent: number;
+  affiliateAnnualPercent: number;
   updatedAt: Date;
   updatedBy: string;
 }): LegalSettings {
@@ -73,6 +90,14 @@ export function legalSettingsFromRow(row: {
     supportEmail: row.supportEmail,
     dpoEmail: row.dpoEmail,
     jurisdiction: row.jurisdiction,
+    priceMonthlyCents: row.priceMonthlyCents,
+    priceAnnualCents: row.priceAnnualCents,
+    checkoutMonthlyUrl: row.checkoutMonthlyUrl,
+    checkoutAnnualUrl: row.checkoutAnnualUrl,
+    affiliateUrl: row.affiliateUrl,
+    affiliateFirstPercent: row.affiliateFirstPercent,
+    affiliateRecurringPercent: row.affiliateRecurringPercent,
+    affiliateAnnualPercent: row.affiliateAnnualPercent,
     updatedAt: row.updatedAt.toISOString(),
     updatedBy: row.updatedBy,
   };
@@ -91,6 +116,17 @@ export async function getLegalSettings(): Promise<LegalSettings> {
 
 export function missingLegalFields(settings: LegalSettings): LegalField[] {
   return legalFields.filter((field) => !settings[field].trim());
+}
+
+/** Campos da oferta que ainda usam o padrão do código ou não têm link configurado. */
+export function missingOfferFields(settings: LegalSettings): string[] {
+  const missing: string[] = [];
+  if (settings.priceMonthlyCents <= 0) missing.push("preço do plano mensal");
+  if (settings.priceAnnualCents <= 0) missing.push("preço do plano anual");
+  if (!settings.checkoutMonthlyUrl.trim()) missing.push("link do plano mensal");
+  if (!settings.checkoutAnnualUrl.trim()) missing.push("link do plano anual");
+  if (!settings.affiliateUrl.trim()) missing.push("link do programa de afiliados");
+  return missing;
 }
 
 export function legalValue(settings: LegalSettings, field: LegalField): string {

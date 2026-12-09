@@ -6,11 +6,13 @@ export default function LandingFooter({
   cnpj,
   supportEmail,
   storeUrl,
+  affiliateHref,
 }: {
   companyName: string;
   cnpj: string;
   supportEmail: string;
   storeUrl: string;
+  affiliateHref: string;
 }) {
   const year = new Date().getFullYear();
 
@@ -41,7 +43,9 @@ export default function LandingFooter({
             <li><a href="#recursos" className="hover:text-[#934620] hover:underline">O que tem dentro</a></li>
             <li><a href="#como-funciona" className="hover:text-[#934620] hover:underline">Como funciona</a></li>
             <li><a href="#preco" className="hover:text-[#934620] hover:underline">Preço</a></li>
+            <li><a href="#afiliados" className="hover:text-[#934620] hover:underline">Afiliados</a></li>
             <li><a href="#duvidas" className="hover:text-[#934620] hover:underline">Dúvidas</a></li>
+            <li><Link href={affiliateHref} className="hover:text-[#934620] hover:underline">Seja afiliado</Link></li>
             <li><Link href="/login" className="hover:text-[#934620] hover:underline">Entrar</Link></li>
           </ul>
         </nav>
