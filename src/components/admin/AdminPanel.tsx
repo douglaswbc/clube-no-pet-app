@@ -15,6 +15,7 @@ import {
   KeyRound,
   LayoutDashboard,
   LogOut,
+  Mail,
   MonitorSmartphone,
   PawPrint,
   RefreshCw,
@@ -55,6 +56,7 @@ const auditLabels: Record<string, string> = {
   subscription_linked: "Vinculou assinatura",
   subscription_unlinked: "Desvinculou assinatura",
   reminders_run: "Executou lembretes",
+  email_tested: "Testou o envio de e-mail",
 };
 const formatDate = new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeZone: "America/Sao_Paulo" });
 const formatTime = new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeStyle: "short", timeZone: "America/Sao_Paulo" });
@@ -709,6 +711,7 @@ function Dashboard({ adminEmail }: { adminEmail: string }) {
   const [detailUser, setDetailUser] = useState<AdminUser>();
   const [inviteTarget, setInviteTarget] = useState<"new" | AdminUser>();
   const [runResult, setRunResult] = useState<ReminderRunInfo>();
+  const [emailStatus, setEmailStatus] = useState("");
 
   const [userSearch, setUserSearch] = useState("");
   const [userAccess, setUserAccess] = useState("");
@@ -820,6 +823,21 @@ function Dashboard({ adminEmail }: { adminEmail: string }) {
     } catch (failure) {
       await refresh();
       notify.error(failure instanceof Error ? failure.message : "Não foi possível executar a verificação.");
+    } finally {
+      setBusy("");
+    }
+  }
+
+  async function testEmail() {
+    setBusy("email");
+    setEmailStatus("");
+    try {
+      const result = await requestJson<{ to: string }>("/api/admin/email-test", { method: "POST" });
+      setEmailStatus(`E-mail de teste enviado para ${result.to}. Confira a caixa de entrada e o spam.`);
+      notify.success("E-mail de teste enviado.");
+    } catch (failure) {
+      setEmailStatus("");
+      notify.error(failure instanceof Error ? failure.message : "Não foi possível enviar o e-mail de teste.");
     } finally {
       setBusy("");
     }
@@ -1173,6 +1191,22 @@ function Dashboard({ adminEmail }: { adminEmail: string }) {
               Resultado: {runResult.checked} verificados, {runResult.eligible} elegíveis, {runResult.sentNotifications} envios, {runResult.failedSubscriptions} falhas.
             </p>
           )}
+        </section>
+
+        <section className={panel} aria-labelledby="admin-email-heading">
+          <h2 id="admin-email-heading" className="flex items-center gap-2 font-heading text-xl font-bold">
+            <Mail aria-hidden="true" className="h-5 w-5 text-[#934620]" />
+            Entrega de e-mail
+          </h2>
+          <p className="mt-1 text-sm text-[#533827]/80">
+            Envie um teste para o e-mail administrativo. Se ele não chegar na caixa de entrada, confira o domínio
+            verificado no Resend, os registros SPF, DKIM e DMARC e a pasta de spam do destinatário.
+          </p>
+          <button type="button" className="club-button club-button-secondary mt-3" disabled={Boolean(busy) || loading} onClick={() => void testEmail()}>
+            <Mail aria-hidden="true" className="h-4 w-4" />
+            {busy === "email" ? "Enviando…" : "Enviar e-mail de teste"}
+          </button>
+          {emailStatus && <p role="status" className="mt-2 rounded-xl bg-[#F8ECE3] p-3 text-sm">{emailStatus}</p>}
         </section>
 
         <section className={panel} aria-labelledby="admin-audit-heading">

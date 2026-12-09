@@ -17,6 +17,8 @@ model User {
   accessOverride    String              @default("automatic")
   passwordSetupHash String?
   passwordSetupExpiresAt DateTime?
+  termsAcceptedAt   DateTime?
+  termsVersion      String              @default("")
   createdAt         DateTime            @default(now())
   pushSubscriptions PushSubscription[]
   pets              Pet[]

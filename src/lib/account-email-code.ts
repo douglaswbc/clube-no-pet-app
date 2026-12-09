@@ -2,6 +2,7 @@ import { createHmac, randomUUID, timingSafeEqual } from "node:crypto";
 import type { Prisma } from "@/generated/prisma/client";
 import { hasPaidSubscription } from "@/lib/membership";
 import { prisma } from "@/lib/prisma";
+import { jwtSecret } from "@/lib/secrets";
 
 export const accountEmailPurposes = ["activation", "recovery"] as const;
 export type AccountEmailPurpose = (typeof accountEmailPurposes)[number];
@@ -25,7 +26,7 @@ const messages = {
 };
 
 function codeSecret() {
-  return process.env.JWT_SECRET;
+  return jwtSecret();
 }
 
 function digest(secret: string, parts: string[]) {

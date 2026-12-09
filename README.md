@@ -26,11 +26,14 @@ Edite o `.env` antes de iniciar. Para gerar um segredo, execute `node -p "requir
 | Variável | Uso |
 | --- | --- |
 | `DATABASE_URL` | Conexão SQLite. `file:./prisma/dev.db` aponta para `prisma/dev.db`. |
-| `JWT_SECRET` | Segredo usado nos tokens de sessão e na geração dos códigos de e-mail. |
+| `JWT_SECRET` | Segredo usado nos tokens de sessão e na geração dos códigos de e-mail. Em produção o app exige pelo menos 32 caracteres e não inicia sem ele. |
 | `ADMIN_EMAIL` e `ADMIN_PASSWORD` | Login exclusivo do painel `/admin`. |
 | `ADMIN_SESSION_SECRET` | Segredo independente para a sessão administrativa. |
+| `ALERT_EMAIL` | Destino dos avisos de falha nos lembretes. Vazio usa `ADMIN_EMAIL`. |
+| `ERROR_WEBHOOK_URL` | Webhook opcional que recebe os erros de servidor em JSON. |
 | `HOTMART_HOTTOK` | Token da aba **Autenticação** do webhook da Hotmart. |
 | `HOTMART_PRODUCT_ID` | ID numérico do produto de assinatura do Clube na Hotmart. |
+| `HOTMART_ALLOW_TRIAL` | Use `true` somente se a oferta for teste grátis com compra de valor zero. |
 | `RESEND_API_KEY` | Chave do servidor com permissão de envio no Resend. |
 | `RESEND_FROM_EMAIL` | Remetente em domínio verificado, por exemplo `Clube Nó Pet <acesso@seudominio.com.br>`. |
 | `REQUIRE_PAID_SUBSCRIPTION` | Use `true` para exigir assinatura vigente também dos cadastros sem vínculo de cobrança. |
@@ -40,6 +43,9 @@ Edite o `.env` antes de iniciar. Para gerar um segredo, execute `node -p "requir
 | `VAPID_PRIVATE_KEY` | Chave privada para envio de notificações pelo servidor. |
 | `VAPID_SUBJECT` | Contato do remetente, por exemplo `mailto:contato@atelienopet.com.br`. |
 | `VACCINATION_UPLOAD_DIR` | Pasta dos anexos de vacinas. Vazio usa `prisma/uploads/vaccinations`. |
+| `BACKUP_DIR` | Pasta das cópias do banco e dos anexos. Padrão: `backups`. |
+| `BACKUP_KEEP` | Quantidade de cópias mantidas pelo script de backup. Padrão: `14`. |
+| `BACKUP_INCLUDE_UPLOADS` | Use `false` para copiar apenas o banco. Padrão: `true`. |
 | `CRON_SECRET` | Segredo exigido pela rota de verificação dos lembretes. |
 
 Inicialize o banco e inicie o servidor:
@@ -80,6 +86,8 @@ Para conceder acesso sem cobrança, use **Usuários → Cadastrar sem assinatura
 
 A compra aprovada e cada renovação atualizam o período de acesso até a data da próxima cobrança informada pela Hotmart. Um cancelamento mantém o período já pago. Reembolso ou chargeback da cobrança vigente revogam esse período. O e-mail da compra vincula a assinatura à conta no Clube. Se os endereços forem diferentes, ajuste o vínculo em **Assinaturas** no painel.
 
+Se a oferta for um teste grátis, a Hotmart envia a compra aprovada com valor zero. Por padrão o app ignora esse evento para não liberar acesso sem pagamento. Para aceitar o teste, configure `HOTMART_ALLOW_TRIAL="true"` depois de confirmar que o evento traz `date_next_charge` com a data da primeira cobrança.
+
 [Configuração de webhook na Hotmart](https://suportehotmart.zendesk.com/hc/pt-br/articles/360001491352-Como-configurar-a-API-do-meu-produto-usando-o-Webhook-Postback)
 
 ### E-mails de acesso e recuperação
@@ -87,6 +95,15 @@ A compra aprovada e cada renovação atualizam o período de acesso até a data 
 Verifique o domínio do remetente no Resend e preencha `RESEND_API_KEY`, `RESEND_FROM_EMAIL` e `JWT_SECRET` no ambiente do aplicativo. Aplique a atualização aditiva do Prisma com `npm run db:push` e reinicie o servidor. [Domínios verificados do Resend](https://resend.com/docs/dashboard/domains/introduction)
 
 Quando a Hotmart aprova a compra de um novo assinante, o app envia um código de primeiro acesso ao e-mail da compra. Ele vale 24 horas. O comprador também pode solicitar um novo código na tela **Primeiro acesso**. A recuperação usa um código de 15 minutos, e a alteração da senha encerra as sessões anteriores. Cada código pode ser usado uma vez.
+
+Antes de abrir as vendas, confirme a entrega de e-mail ponta a ponta:
+
+1. Verifique o domínio no Resend e publique os registros **SPF**, **DKIM** e **DMARC** indicados por ele.
+2. Envie um teste em **Admin → Operações → Entrega de e-mail** e confira a caixa de entrada, o spam e o remetente exibido.
+3. Repita o teste para Gmail, Outlook/Hotmail e um e-mail corporativo, que costumam ter filtros diferentes.
+4. Faça uma compra real de baixo valor e confirme que o código chega antes de depender do fluxo em produção.
+
+Se o código cair em spam, o comprador acabou de pagar e não consegue entrar; isso costuma virar reembolso ou chargeback. Monitore também as notificações de bounce no painel do Resend.
 
 No **RG Pet**, o endereço residencial é opcional. Ao digitar oito dígitos no CEP, o aplicativo consulta o [ViaCEP](https://viacep.com.br/) e preenche logradouro, bairro, cidade e UF. Os campos podem ser editados manualmente. Ao sair de um formulário com alterações não salvas, o app pede confirmação antes de trocar de aba.
 
@@ -124,6 +141,12 @@ O aplicativo registra um service worker que guarda os arquivos estáticos e a p�
 
 Em **Conta**, o cartão **Instalar o aplicativo** mostra o botão de instalação quando o navegador oferece suporte e as instruções de **Adicionar à Tela de Início** no iPhone ou iPad. O app também exibe um aviso global quando algum pet está em modo perdido e badges na navegação com lembretes atrasados, de hoje ou pets perdidos.
 
+### Documentos legais e aceite
+
+As páginas `/legal/termos`, `/legal/privacidade` e `/legal/reembolso` reúnem os Termos de Uso, a Política de Privacidade e as regras de cancelamento e reembolso. Os textos são um ponto de partida: substitua os campos entre colchetes (razão social, CNPJ, endereço, e-mails e foro) e faça revisão jurídica antes de divulgar o aplicativo.
+
+O aceite é obrigatório no primeiro acesso e na redefinição de senha. A versão vigente fica em `src/lib/terms.ts`; ao publicar uma mudança relevante, atualize `termsVersion` para que os titulares existentes vejam o aviso de revisão no topo do aplicativo. A data e a versão aceitas ficam registradas na conta e aparecem em **Conta → Documentos e assinatura**.
+
 No Windows, se o Prisma retornar `Schema engine error` ao criar o banco com uma URL relativa, tente inicializá-lo com o caminho absoluto a partir da raiz:
 
 ```powershell
@@ -136,7 +159,33 @@ Remove-Item Env:DATABASE_URL
 
 As chaves VAPID podem ficar vazias se você quiser usar o aplicativo sem notificações. Para configurá-las, gere um par com `npx web-push generate-vapid-keys`, preencha as variáveis VAPID e reinicie o servidor. Na aba **Saúde**, em **Notificações de saúde**, use **Ativar Lembretes** e depois **Enviar teste** em um navegador compatível, no localhost ou em HTTPS. Use **Desativar** para parar de receber notificações neste dispositivo.
 
-Para enviar lembretes automaticamente, configure um agendador externo para chamar `GET /api/cron/check-reminders` com o cabeçalho `Authorization: Bearer <CRON_SECRET>` (ou `x-cron-secret`). O segredo não é aceito na URL. Cada execução fica registrada e pode ser acompanhada em **Operações** no painel administrativo.
+Para enviar lembretes automaticamente, configure um agendador externo para chamar `GET /api/cron/check-reminders` com o cabeçalho `Authorization: Bearer <CRON_SECRET>` (ou `x-cron-secret`). O segredo não é aceito na URL. Cada execução fica registrada e pode ser acompanhada em **Operações** no painel administrativo. Quando uma execução falha, o app envia um aviso para `ALERT_EMAIL` (ou `ADMIN_EMAIL`).
+
+## Monitoramento, backup e manutenção
+
+### Saúde do aplicativo
+
+`GET /api/health` responde `200` quando o banco está acessível e `503` em caso de falha. O JSON informa a latência, o total de contas e a última execução de lembretes, com um indicador `stale` quando ela tem mais de 3 horas. Use esse endereço em um monitor externo (UptimeRobot, Better Stack ou equivalente) apontado para `https://seu-dominio/api/health`; ele não expõe dados pessoais nem segredos.
+
+### Erros de servidor
+
+Erros de rotas e de renderização são registrados em JSON no stdout, que o systemd captura no `journalctl`. Defina `ERROR_WEBHOOK_URL` para encaminhar o mesmo payload a um serviço de observabilidade (Sentry, Better Stack ou um webhook interno). O envio não inclui cabeçalhos, cookies ou tokens. Se preferir o SDK do Sentry, ele pode ser adicionado depois sem mudar este contrato.
+
+### Avisos por e-mail
+
+Quando a verificação de lembretes falha, ou quando todos os envios de uma execução dão erro, o app envia um aviso para `ALERT_EMAIL` (ou `ADMIN_EMAIL`) pelo Resend. Falhas repetidas em até 6 horas são agrupadas em uma única mensagem para não inundar a caixa de entrada. Em **Operações → Entrega de e-mail** é possível enviar um teste e confirmar a configuração.
+
+### Backup do banco e dos anexos
+
+`npm run db:backup` gera uma cópia consistente do SQLite com a API de backup do `better-sqlite3`, valida com `PRAGMA quick_check` e copia a pasta de anexos de vacinas. As cópias ficam em `BACKUP_DIR` (padrão `backups`), e as mais antigas são removidas para manter `BACKUP_KEEP` versões. Arquivos de backup contêm dados pessoais: mantenha a pasta com permissão restrita e fora do controle de versão. Faça também uma cópia externa à VPS.
+
+### Limpeza e retenção
+
+`npm run db:prune` remove sessões expiradas ou revogadas há mais de 30 dias, códigos de e-mail vencidos há mais de 7 dias, auditoria com mais de 180 dias, execuções de lembretes com mais de 90 dias e eventos de cobrança com mais de 5 anos. O comando também apaga anexos de vacina sem registro correspondente, preservando arquivos das últimas 24 horas. A retenção está descrita na Política de Privacidade.
+
+### Testes automatizados
+
+`npm test` executa os testes do cálculo de assinatura, do webhook da Hotmart e das regras de acesso. Eles não usam o banco de produção e rodam em segundos.
 
 ## Publicação em VPS
 
@@ -260,14 +309,23 @@ Para ativar o envio automático de lembretes, configure as chaves VAPID e `CRON_
 15 * * * * /usr/bin/node --env-file=/srv/clube-no-pet/app/.env --input-type=module -e "const r = await fetch('http://127.0.0.1:3000/api/cron/check-reminders', {headers:{Authorization:'Bearer '+process.env.CRON_SECRET}, signal:AbortSignal.timeout(60000)}); if (!r.ok) throw new Error('HTTP '+r.status)"
 ```
 
-Faça backups periódicos do SQLite e mantenha uma cópia fora da VPS. O comando `.backup` gera uma cópia consistente mesmo com o app em execução. Inclua também a pasta de anexos de vacinas (`VACCINATION_UPLOAD_DIR`) no backup. [CLI do SQLite](https://www.sqlite.org/cli.html)
+Faça backups periódicos e mantenha uma cópia fora da VPS. O comando `npm run db:backup` usa a API de backup do SQLite, valida a cópia com `PRAGMA quick_check` e inclui a pasta de anexos de vacinas (`VACCINATION_UPLOAD_DIR`). Aponte `BACKUP_DIR` para fora do código, por exemplo `/var/backups/clube-no-pet`, e mantenha a pasta com permissão `0700`.
 
 ```bash
-sudo install -d -m 0700 /var/backups/clube-no-pet
-backup="/var/backups/clube-no-pet/clube-$(date -u +%Y%m%dT%H%M%SZ).db"
-sudo sqlite3 -readonly -cmd '.timeout 5000' /var/lib/clube-no-pet/clube.db ".backup '$backup'"
-sudo sqlite3 -readonly "$backup" 'PRAGMA quick_check;'
+sudo install -d -m 0700 -o clube -g clube /var/backups/clube-no-pet
+sudo -iu clube
+cd /srv/clube-no-pet/app
+npm run db:backup
 ```
+
+Com o `BACKUP_DIR` configurado no `.env`, agende o backup e a limpeza no mesmo crontab dos lembretes:
+
+```cron
+30 2 * * * cd /srv/clube-no-pet/app && /usr/bin/npm run db:backup >> "$HOME/clube-backup.log" 2>&1
+45 3 * * 0 cd /srv/clube-no-pet/app && /usr/bin/npm run db:prune >> "$HOME/clube-prune.log" 2>&1
+```
+
+Copie os arquivos de backup para outro local com `rsync` ou `scp`. Uma cópia que fica apenas na mesma VPS não protege contra perda do servidor. [CLI do SQLite](https://www.sqlite.org/cli.html)
 
 Em uma atualização feita no mesmo diretório, faça backup e pare o serviço com `sudo systemctl stop clube-no-pet` antes de substituir o código e o build. Como usuário `clube`, atualize o código e execute `npm ci --include=dev`, depois `npm run db:push` se o esquema tiver mudado e `npm run build`. Após um build bem-sucedido, inicie com `sudo systemctl start clube-no-pet` na sessão administrativa. [Hospedagem do Next.js](https://nextjs.org/docs/app/guides/self-hosting)
 
@@ -279,5 +337,8 @@ Em uma atualização feita no mesmo diretório, faça backup e pare o serviço c
 | `npm run db:push` | Sincroniza o banco local com o esquema Prisma e regenera o cliente. |
 | `npm run db:backfill-tutors` | Cria o tutor principal dos pets existentes a partir da conta do titular. |
 | `npm run db:generate` | Regenera o Prisma Client em `src/generated/prisma`. |
+| `npm run db:backup` | Copia o banco SQLite e os anexos, valida a cópia e aplica a retenção. |
+| `npm run db:prune` | Remove dados vencidos, auditoria antiga e anexos órfãos. |
+| `npm test` | Executa os testes de assinatura, webhook e regras de acesso. |
 | `npm run build` | Gera o Prisma Client, compila e verifica o projeto para produção. O build baixa fontes do Google Fonts. |
 | `npm run start` | Inicia o servidor de produção após um build bem-sucedido. |

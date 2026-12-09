@@ -2,15 +2,18 @@
 
 import { notify } from "@/lib/toast";
 import { useEffect, useState, type FormEvent } from "react";
-import { CreditCard, Download, ExternalLink, KeyRound, MonitorSmartphone, Trash2 } from "lucide-react";
+import { CreditCard, Download, ExternalLink, FileText, KeyRound, MonitorSmartphone, Trash2 } from "lucide-react";
 import { changePasswordSchema, deleteAccountSchema, setupPasswordSchema } from "@/lib/account-form";
 import InstallAppCard from "@/components/InstallAppCard";
+import { legalPaths } from "@/lib/terms";
 import type { ActiveSessionData } from "@/types/app";
 
 interface AccountSettings {
   hasPassword: boolean;
   renewalUrl: string | null;
   membership: { allowed: boolean; label: string };
+  termsAcceptedAt?: string | null;
+  termsVersion?: string | null;
 }
 
 const panel = "space-y-3 rounded-2xl border border-[#533827]/10 bg-white p-4 shadow-card sm:p-5";
@@ -253,8 +256,39 @@ export default function ContaTab({ email, onAccountDeleted }: { email: string; o
             </a>
           </section>
 
-          <section className={panel} aria-labelledby="account-sessions-heading">
-            <h3 id="account-sessions-heading" className="flex items-center gap-2 font-heading text-lg font-bold">
+          <section className={panel} aria-labelledby="account-documents-heading">
+            <h3 id="account-documents-heading" className="flex items-center gap-2 font-heading text-lg font-bold">
+              <FileText aria-hidden="true" className="h-5 w-5 text-[#934620]" />
+              Documentos e assinatura
+            </h3>
+            <p className="text-sm text-[#533827]/80">
+              Consulte as regras do serviço, o tratamento dos seus dados e como cancelar ou pedir reembolso.
+            </p>
+            <ul className="space-y-1.5 text-sm">
+              <li>
+                <a href={legalPaths.terms} target="_blank" rel="noopener noreferrer" className="font-semibold text-[#934620] underline">
+                  Termos de Uso
+                </a>
+              </li>
+              <li>
+                <a href={legalPaths.privacy} target="_blank" rel="noopener noreferrer" className="font-semibold text-[#934620] underline">
+                  Política de Privacidade
+                </a>
+              </li>
+              <li>
+                <a href={legalPaths.refund} target="_blank" rel="noopener noreferrer" className="font-semibold text-[#934620] underline">
+                  Cancelamento e reembolso
+                </a>
+              </li>
+            </ul>
+            <p className="text-xs text-[#533827]/70">
+              {settings.termsAcceptedAt
+                ? `Aceite registrado em ${new Date(settings.termsAcceptedAt).toLocaleDateString("pt-BR")} (versão ${settings.termsVersion}).`
+                : "Aceite pendente. Use o aviso no topo do aplicativo para registrar."}
+            </p>
+          </section>
+
+          <section className={panel} aria-labelledby="account-sessions-heading">            <h3 id="account-sessions-heading" className="flex items-center gap-2 font-heading text-lg font-bold">
               <MonitorSmartphone aria-hidden="true" className="h-5 w-5 text-[#934620]" />
               Sessões ativas
             </h3>
@@ -293,7 +327,7 @@ export default function ContaTab({ email, onAccountDeleted }: { email: string; o
               <Trash2 aria-hidden="true" className="h-5 w-5" />
               Excluir conta
             </summary>
-            <p className="text-sm">Esta ação é permanente e remove sua conta, seus pets, lembretes e páginas de identificação por QR Code.</p>
+            <p className="text-sm">Esta ação é permanente e remove sua conta, seus pets, lembretes, anexos de vacinas e páginas de identificação por QR Code.</p>
             <p className="text-sm text-[#533827]/80">Para cancelar uma cobrança recorrente, use a plataforma da assinatura.</p>
             {settings.hasPassword ? (
               <form onSubmit={deleteAccount} className="space-y-3" noValidate>

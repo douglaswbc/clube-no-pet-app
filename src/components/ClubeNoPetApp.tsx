@@ -19,12 +19,16 @@ import SaudeTab from "@/components/tabs/SaudeTab";
 import PasseioTab from "@/components/tabs/PasseioTab";
 import PetiscosTab from "@/components/tabs/PetiscosTab";
 import ContaTab from "@/components/tabs/ContaTab";
+import { notify } from "@/lib/toast";
+import { needsTermsAcceptance } from "@/lib/terms";
 
 export interface SessionUser {
   id: string;
   email: string;
   nome: string;
   membership?: { allowed: boolean; label: string };
+  termsAcceptedAt?: string | null;
+  termsVersion?: string | null;
 }
 
 type TabId = "rg" | "saude" | "passeio" | "petiscos" | "conta";
@@ -70,6 +74,7 @@ export default function ClubeNoPetApp({
   const [dataError, setDataError] = useState("");
   const [summary, setSummary] = useState<ReminderSummary>();
   const [formDirty, setFormDirty] = useState(false);
+  const [acceptingTerms, setAcceptingTerms] = useState(false);
 
   const storeUrl =
     process.env.NEXT_PUBLIC_STORE_URL || "https://atelienopet.com.br";
@@ -162,6 +167,26 @@ export default function ClubeNoPetApp({
   const confirmLeaveEditor = () =>
     !formDirty ||
     window.confirm("Você tem alterações não salvas no RG do pet. Sair mesmo assim?");
+
+  const acceptTerms = async () => {
+    setAcceptingTerms(true);
+    try {
+      const response = await fetch("/api/account/terms", { method: "POST" });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        notify.error(data.error || "Não foi possível registrar o aceite. Tente novamente.");
+        return;
+      }
+      setUser((current) => current
+        ? { ...current, termsAcceptedAt: data.termsAcceptedAt, termsVersion: data.termsVersion }
+        : current);
+      notify.success("Termos aceitos. Obrigado!");
+    } catch {
+      notify.error("Erro de conexão ao registrar o aceite.");
+    } finally {
+      setAcceptingTerms(false);
+    }
+  };
 
   const handleToggleChecklist = async (itemKey: string, completed: boolean) => {
     setChecklistProgress((prev) => ({ ...prev, [itemKey]: completed }));
@@ -267,6 +292,25 @@ export default function ClubeNoPetApp({
 
       {/* Main Scrollable Content (padding top for header, padding bottom for store banner + bottom nav) */}
       <main className="flex-1 mx-auto w-full max-w-2xl px-4 pt-[calc(5rem+env(safe-area-inset-top))] pb-[calc(10rem+env(safe-area-inset-bottom))]">
+        {needsTermsAcceptance(user) && (
+          <div role="region" aria-label="Aceite dos documentos legais" className="mb-4 rounded-2xl border border-[#8C9A76]/40 bg-[#F3F5EE] p-4 shadow-xs">
+            <p className="font-heading text-sm font-bold text-[#3F4A32]">Revise nossos documentos</p>
+            <p className="mt-0.5 text-xs text-[#533827]/85">
+              Para continuar usando o Clube Nó Pet, leia e aceite os{" "}
+              <a href="/legal/termos" target="_blank" rel="noopener noreferrer" className="font-semibold text-[#934620] underline">
+                Termos de Uso
+              </a>{" "}
+              e a{" "}
+              <a href="/legal/privacidade" target="_blank" rel="noopener noreferrer" className="font-semibold text-[#934620] underline">
+                Política de Privacidade
+              </a>
+              .
+            </p>
+            <button type="button" className="club-button club-button-primary mt-3" onClick={() => void acceptTerms()} disabled={acceptingTerms}>
+              {acceptingTerms ? "Registrando…" : "Li e aceito"}
+            </button>
+          </div>
+        )}
         {lostPets.length > 0 && (
           <div role="alert" className="mb-4 flex flex-wrap items-start gap-3 rounded-2xl border border-[#C86432]/35 bg-[#F8ECE3] p-4 shadow-xs">
             <AlertTriangle aria-hidden="true" className="mt-0.5 h-5 w-5 shrink-0 text-[#934620]" />

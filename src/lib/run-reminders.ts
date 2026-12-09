@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/prisma";
+import { sendAdminAlert } from "@/lib/alerts";
 import { ensureVapidConfigured, webpush } from "@/lib/push";
 import { parseDateAsUtcMidnight, todayInSaoPaulo } from "@/lib/sao-paulo-date";
 
@@ -34,6 +35,42 @@ function buildReminderMessage(
 }
 
 /**
+ * Avisa a equipe quando a verificação falha ou quando todos os envios de uma
+ * execução falham. Repetições em até 6 horas são agrupadas em um único e-mail.
+ */
+async function alertIfNeeded(result: ReminderRunResult) {
+  const shouldAlert = !result.ok ||
+    (result.eligible > 0 && result.sentNotifications === 0 && result.failedSubscriptions > 0);
+  if (!shouldAlert) return;
+
+  try {
+    const recentFailure = await prisma.reminderRun.findFirst({
+      where: {
+        id: { not: result.runId },
+        startedAt: { gte: new Date(Date.now() - 6 * 60 * 60 * 1000) },
+        ok: false,
+      },
+      select: { id: true },
+    });
+    if (recentFailure) return;
+  } catch {
+    // Sem a checagem de repetição, ainda vale avisar a equipe.
+  }
+
+  const detail = result.error ||
+    `${result.failedSubscriptions} envios falharam e nenhuma notificação foi entregue.`;
+  await sendAdminAlert(
+    "Clube Nó Pet: falha na verificação de lembretes",
+    [
+      `Execução ${result.runId} (${result.checkedDate}) registrou um problema.`,
+      `Verificados: ${result.checked} · Elegíveis: ${result.eligible} · Enviados: ${result.sentNotifications} · Falhas: ${result.failedSubscriptions}`,
+      `Detalhe: ${detail}`,
+      "Abra o painel em /admin, aba Operações, para ver o histórico completo.",
+    ].join("\n")
+  );
+}
+
+/**
  * Verifica os lembretes pendentes e envia as notificações push.
  * Cada execução fica registrada em ReminderRun para acompanhamento no painel.
  */
@@ -60,7 +97,9 @@ export async function runReminders(trigger: "cron" | "admin"): Promise<ReminderR
     }).catch((updateError) => {
       console.error("Falha ao registrar a execução dos lembretes.", updateError);
     });
-    return { ...result, runId: run.id };
+    const final = { ...result, runId: run.id };
+    await alertIfNeeded(final);
+    return final;
   };
 
   if (!ensureVapidConfigured()) {

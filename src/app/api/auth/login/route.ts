@@ -6,6 +6,7 @@ import { consumeAccountCode } from "@/lib/account-email-code";
 import { hashPassword, verifyPassword } from "@/lib/password";
 import { getMembership, hasPaidSubscription } from "@/lib/membership";
 import { rateLimit } from "@/lib/rate-limit";
+import { termsVersion } from "@/lib/terms";
 
 function invalidLogin() {
   return NextResponse.json({ error: "E-mail ou senha inválidos." }, { status: 401 });
@@ -36,6 +37,9 @@ export async function POST(request: NextRequest) {
     let user;
 
     if (isRegistration) {
+      if (body.acceptedTerms !== true) {
+        return NextResponse.json({ error: "Aceite os Termos de Uso e a Política de Privacidade para continuar." }, { status: 400 });
+      }
       const code = accountEmailCodeSchema.safeParse(body.accessCode);
       if (!code.success) {
         return NextResponse.json({ error: code.error.issues[0].message }, { status: 400 });
@@ -55,6 +59,8 @@ export async function POST(request: NextRequest) {
             nome: nome || email.split("@")[0],
             accessCode: "",
             passwordHash: await hashPassword(parsedPassword.data),
+            termsAcceptedAt: new Date(),
+            termsVersion,
           },
         });
       });
@@ -68,13 +74,23 @@ export async function POST(request: NextRequest) {
       }
     }
 
-    const { id, nome, sessionVersion } = user;
+    const { id, nome, sessionVersion, termsAcceptedAt } = user;
     const membership = await getMembership(email, user.accessOverride);
     const session = await startUserSession(id, request.headers.get("user-agent"));
     const token = await signSessionToken({ userId: id, email, nome, sessionVersion, sessionId: session.id });
     await setSessionCookie(token);
 
-    return NextResponse.json({ user: { id, email, nome, membership }, isNewUser: isRegistration });
+    return NextResponse.json({
+      user: {
+        id,
+        email,
+        nome,
+        membership,
+        termsAcceptedAt: termsAcceptedAt ? termsAcceptedAt.toISOString() : null,
+        termsVersion: user.termsVersion,
+      },
+      isNewUser: isRegistration,
+    });
   } catch (error) {
     if (typeof error === "object" && error !== null && "code" in error && error.code === "P2002") {
       return NextResponse.json({ error: "Já existe uma conta para este e-mail. Use a opção Já tenho acesso." }, { status: 409 });

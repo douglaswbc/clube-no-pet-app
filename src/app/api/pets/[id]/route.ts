@@ -4,6 +4,7 @@ import { getSessionUser } from "@/lib/auth";
 import { z } from "zod";
 import { updatePetSchema } from "@/lib/pet-form";
 import { normalizeTutors, primaryTutor, tutorsSchema } from "@/lib/pet-tutor";
+import { deleteVaccinationFiles, listPetAttachmentFiles } from "@/lib/vaccination-storage";
 
 const updatePetWithTutorsSchema = updatePetSchema.extend({
   tutors: tutorsSchema.optional(),
@@ -125,6 +126,8 @@ export async function DELETE(
     return NextResponse.json({ error: "Pet não encontrado." }, { status: 404 });
   }
 
+  const attachments = await listPetAttachmentFiles(existing.id);
   await prisma.pet.delete({ where: { id: existing.id } });
+  await deleteVaccinationFiles(attachments);
   return NextResponse.json({ ok: true });
 }

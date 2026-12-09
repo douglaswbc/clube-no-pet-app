@@ -30,6 +30,7 @@ export default function WelcomeAuth({ onAuthenticated }: WelcomeAuthProps) {
   const [confirmation, setConfirmation] = useState("");
   const [pending, setPending] = useState<"submit" | "email" | null>(null);
   const [error, setError] = useState("");
+  const [acceptedTerms, setAcceptedTerms] = useState(false);
 
   const registering = mode === "register";
   const invited = mode === "invite";
@@ -104,14 +105,18 @@ export default function WelcomeAuth({ onAuthenticated }: WelcomeAuthProps) {
         setError("A confirmação precisa ser igual à senha.");
         return;
       }
+      if (!acceptedTerms) {
+        setError("Aceite os Termos de Uso e a Política de Privacidade para continuar.");
+        return;
+      }
     }
 
     setPending("submit");
     try {
       const endpoint = settingPassword ? "/api/auth/reset-password" : "/api/auth/login";
       const payload = settingPassword
-        ? { email: address.data, code: accessCode, password }
-        : { mode, nome, email: address.data, accessCode, password };
+        ? { email: address.data, code: accessCode, password, acceptedTerms }
+        : { mode, nome, email: address.data, accessCode, password, acceptedTerms };
       const response = await fetch(endpoint, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -237,6 +242,29 @@ export default function WelcomeAuth({ onAuthenticated }: WelcomeAuthProps) {
                   value={confirmation} onChange={event => setConfirmation(event.target.value)} className={field} />
               </div>
             )}
+            {needsCode && (
+              <div className="flex items-start gap-2.5 rounded-xl border border-[#533827]/15 bg-[#FAF7F2]/70 p-3">
+                <input
+                  id="auth-terms"
+                  type="checkbox"
+                  required
+                  checked={acceptedTerms}
+                  onChange={(event) => setAcceptedTerms(event.target.checked)}
+                  className="mt-0.5 h-4 w-4 shrink-0 accent-[#C86432]"
+                />
+                <label htmlFor="auth-terms" className="text-xs leading-relaxed text-[#533827]/85">
+                  Li e aceito os{" "}
+                  <a href="/legal/termos" target="_blank" rel="noopener noreferrer" className="font-semibold text-[#934620] underline">
+                    Termos de Uso
+                  </a>{" "}
+                  e a{" "}
+                  <a href="/legal/privacidade" target="_blank" rel="noopener noreferrer" className="font-semibold text-[#934620] underline">
+                    Política de Privacidade
+                  </a>
+                  .
+                </label>
+              </div>
+            )}
             {error && <p role="alert" className="rounded-xl bg-[#C86432]/10 px-3.5 py-2.5 text-sm text-[#934620]">{error}</p>}
             <button type="submit" disabled={Boolean(pending)} className="club-button club-button-primary w-full">
               {pending === "submit" ? "Aguarde…" : recovering ? "Redefinir senha" : firstAccess ? "Ativar meu acesso" : "Entrar no Clube"}
@@ -244,6 +272,12 @@ export default function WelcomeAuth({ onAuthenticated }: WelcomeAuthProps) {
             </button>
           </form>
         </div>
+
+        <nav aria-label="Documentos legais" className="mt-4 flex flex-wrap items-center justify-center gap-x-4 gap-y-1 text-xs text-[#533827]/75">
+          <a href="/legal/termos" className="underline hover:text-[#934620]">Termos de Uso</a>
+          <a href="/legal/privacidade" className="underline hover:text-[#934620]">Privacidade</a>
+          <a href="/legal/reembolso" className="underline hover:text-[#934620]">Cancelamento e reembolso</a>
+        </nav>
       </div>
     </div>
   );

@@ -2,15 +2,13 @@ import { SignJWT, jwtVerify } from "jose";
 import { cookies } from "next/headers";
 import { prisma } from "@/lib/prisma";
 import { getMembership } from "@/lib/membership";
+import { jwtSecret } from "@/lib/secrets";
 
 export const SESSION_COOKIE_NAME = "clube_no_pet_session";
 const SESSION_DURATION_SECONDS = 60 * 60 * 24 * 30; // 30 dias
 
 function getJwtSecret(): Uint8Array {
-  const secret =
-    process.env.JWT_SECRET ||
-    "clube-no-pet-dev-secret-change-in-production-32bytes";
-  return new TextEncoder().encode(secret);
+  return new TextEncoder().encode(jwtSecret());
 }
 
 export interface SessionPayload {
@@ -94,6 +92,8 @@ export async function getSessionUser({ allowRestricted = false } = {}) {
       createdAt: true,
       sessionVersion: true,
       accessOverride: true,
+      termsAcceptedAt: true,
+      termsVersion: true,
     },
   });
 

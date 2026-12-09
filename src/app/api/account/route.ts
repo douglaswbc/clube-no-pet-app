@@ -3,6 +3,7 @@ import { clearSessionCookie, getSessionUser } from "@/lib/auth";
 import { deleteAccountSchema } from "@/lib/account-form";
 import { verifyPassword } from "@/lib/password";
 import { prisma } from "@/lib/prisma";
+import { deleteVaccinationFiles, listUserAttachmentFiles } from "@/lib/vaccination-storage";
 
 function renewalUrl() {
   try {
@@ -22,7 +23,13 @@ export async function GET() {
   });
   if (!account) return NextResponse.json({ error: "Entre novamente para acessar sua conta." }, { status: 401 });
 
-  return NextResponse.json({ hasPassword: Boolean(account.passwordHash), renewalUrl: renewalUrl(), membership: user.membership });
+  return NextResponse.json({
+    hasPassword: Boolean(account.passwordHash),
+    renewalUrl: renewalUrl(),
+    membership: user.membership,
+    termsAcceptedAt: user.termsAcceptedAt,
+    termsVersion: user.termsVersion,
+  });
 }
 
 export async function DELETE(request: NextRequest) {
@@ -46,12 +53,14 @@ export async function DELETE(request: NextRequest) {
       return NextResponse.json({ error: "A senha atual está incorreta." }, { status: 401 });
     }
 
+    const attachments = await listUserAttachmentFiles(user.id);
     const deleted = await prisma.user.deleteMany({
       where: { id: user.id, sessionVersion: user.sessionVersion },
     });
     if (!deleted.count) {
       return NextResponse.json({ error: "Sua sessão mudou. Entre novamente para continuar." }, { status: 409 });
     }
+    await deleteVaccinationFiles(attachments);
     await clearSessionCookie();
     return NextResponse.json({ ok: true });
   } catch {

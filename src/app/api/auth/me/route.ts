@@ -6,6 +6,6 @@ export async function GET() {
   if (!user) {
     return NextResponse.json({ user: null }, { status: 401 });
   }
-  const { id, email, nome, createdAt, membership } = user;
-  return NextResponse.json({ user: { id, email, nome, createdAt, membership } });
+  const { id, email, nome, createdAt, membership, termsAcceptedAt, termsVersion } = user;
+  return NextResponse.json({ user: { id, email, nome, createdAt, membership, termsAcceptedAt, termsVersion } });
 }

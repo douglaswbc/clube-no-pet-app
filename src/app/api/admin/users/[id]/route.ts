@@ -7,6 +7,7 @@ import { hotmartProvider } from "@/lib/hotmart";
 import { accessOverrides, resolveMembership } from "@/lib/membership";
 import { issuePasswordSetupCode } from "@/lib/password";
 import { prisma } from "@/lib/prisma";
+import { deleteVaccinationFiles, listUserAttachmentFiles } from "@/lib/vaccination-storage";
 
 const settings = z.object({ accessOverride: z.enum(accessOverrides) });
 const sessionAction = z.object({ action: z.literal("revokeSessions") });
@@ -264,10 +265,12 @@ export async function DELETE(request: NextRequest, context: { params: Promise<{ 
     return NextResponse.json({ error: "O e-mail informado difere do e-mail deste usuário." }, { status: 400 });
   }
 
+  const attachments = await listUserAttachmentFiles(id);
   const deleted = await prisma.user.deleteMany({ where: { id, email: user.email } });
   if (!deleted.count) {
     return NextResponse.json({ error: "O cadastro mudou. Atualize a lista e tente novamente." }, { status: 409 });
   }
+  await deleteVaccinationFiles(attachments);
 
   await recordAdminAction({
     adminEmail: admin.email,

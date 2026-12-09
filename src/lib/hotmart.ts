@@ -67,7 +67,8 @@ export function hotmartBillingSnapshot(notice: z.infer<typeof hotmartNotice>, pr
   if (!subscription) return null;
 
   const approved = type.data === "PURCHASE_APPROVED";
-  if (approved && purchase.price?.value === 0) return null;
+  const allowTrial = process.env.HOTMART_ALLOW_TRIAL === "true";
+  if (approved && purchase.price?.value === 0 && !allowTrial) return null;
   const paidUntil = approved ? purchase.date_next_charge : null;
   if (approved && (!paidUntil || paidUntil <= purchase.order_date)) {
     throw new Error("A renovação da assinatura precisa informar a próxima cobrança.");

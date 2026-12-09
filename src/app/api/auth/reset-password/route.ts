@@ -5,11 +5,13 @@ import { accountEmailCodeSchema, accountEmailSchema, newPasswordSchema, setupCod
 import { secretsMatch } from "@/lib/admin-auth";
 import { hashPassword, hashSetupCode } from "@/lib/password";
 import { prisma } from "@/lib/prisma";
+import { termsVersion } from "@/lib/terms";
 
 const resetPassword = z.object({
   email: accountEmailSchema,
   code: setupCodeSchema,
   password: newPasswordSchema,
+  acceptedTerms: z.literal(true, "Aceite os Termos de Uso e a Política de Privacidade para continuar."),
 });
 
 export async function POST(request: NextRequest) {
@@ -45,6 +47,8 @@ export async function POST(request: NextRequest) {
           accessCode: "",
           passwordSetupHash: null,
           passwordSetupExpiresAt: null,
+          termsAcceptedAt: new Date(),
+          termsVersion,
         },
       });
       if (!updated.count && !usingSetupCode) throw new Error("A conta mudou durante a recuperação.");

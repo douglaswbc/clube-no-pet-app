@@ -19,6 +19,8 @@ export default async function HomePage({
               email: user.email,
               nome: user.nome,
               membership: user.membership,
+              termsAcceptedAt: user.termsAcceptedAt ? user.termsAcceptedAt.toISOString() : null,
+              termsVersion: user.termsVersion,
             }
           : null
       }
