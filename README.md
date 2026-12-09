@@ -60,7 +60,14 @@ Para contas antigas sem senha, o titular pode usar **Esqueci minha senha**. Como
 
 ## Administração e assinaturas
 
-Abra `/admin` e use o e-mail e a senha administrativos do `.env`. No painel, busque usuários, acompanhe a situação da assinatura e escolha entre acesso automático, liberação manual ou suspensão. Cadastros sem assinatura vinculada mantêm o acesso existente por padrão. Uma suspensão permite que o titular abra a aba **Conta** para renovar a assinatura e gerenciar seus dados.
+Abra `/admin` e use o e-mail e a senha administrativos do `.env`. O painel organiza o trabalho em quatro abas:
+
+- **Visão geral** — indicadores de usuários, assinaturas, pets, lembretes, dispositivos push e sessões ativas, com alertas de vencimentos, lembretes atrasados e contas sem senha.
+- **Usuários** — busca por nome ou e-mail e filtros de acesso, contas sem senha, sem pets e sem notificações. Cada cadastro mostra último acesso, pets e dispositivos push. **Detalhes** abre a ficha completa e permite alterar o acesso, encerrar sessões, enviar redefinição de senha ou gerar um código de primeiro acesso. A lista pode ser exportada em CSV.
+- **Assinaturas** — filtros por e-mail, status e vencimento em sete dias, além dos vínculos com contas do Clube. É possível vincular, desvincular e exportar as assinaturas em CSV.
+- **Operações** — execução manual da verificação de lembretes, resultado da última execução do cron e a auditoria das ações administrativas.
+
+O login administrativo limita tentativas por IP e por e-mail e registra entrada, saída e ações sensíveis na auditoria. O limite fica em memória e é reiniciado com o processo. Cadastros sem assinatura vinculada mantêm o acesso existente por padrão. Uma suspensão permite que o titular abra a aba **Conta** para renovar a assinatura e gerenciar seus dados. Após atualizar o código, execute `npm run db:push` para criar as tabelas de auditoria e de execuções de lembretes.
 
 Para conceder acesso sem cobrança, use **Usuários → Cadastrar sem assinatura** e informe o nome e o e-mail do tutor. Entregue o código de 8 caracteres ao titular. Ele deve abrir **Primeiro acesso → Recebi um código do administrador**, informar o mesmo e-mail e usar o código para criar a senha. O código vale 24 horas. Enquanto a conta estiver sem senha, **Gerar novo código** permite substituir o anterior. Use **Suspender acesso** para encerrar o acesso ou **Automático** para voltar às regras de assinatura configuradas.
 
@@ -81,7 +88,9 @@ Verifique o domínio do remetente no Resend e preencha `RESEND_API_KEY`, `RESEND
 
 Quando a Hotmart aprova a compra de um novo assinante, o app envia um código de primeiro acesso ao e-mail da compra. Ele vale 24 horas. O comprador também pode solicitar um novo código na tela **Primeiro acesso**. A recuperação usa um código de 15 minutos, e a alteração da senha encerra as sessões anteriores. Cada código pode ser usado uma vez.
 
-No **RG Pet**, o endereço residencial é opcional. Ao digitar oito dígitos no CEP, o aplicativo consulta o [ViaCEP](https://viacep.com.br/) e preenche logradouro, bairro, cidade e UF. Os campos podem ser editados manualmente.
+No **RG Pet**, o endereço residencial é opcional. Ao digitar oito dígitos no CEP, o aplicativo consulta o [ViaCEP](https://viacep.com.br/) e preenche logradouro, bairro, cidade e UF. Os campos podem ser editados manualmente. Ao sair de um formulário com alterações não salvas, o app pede confirmação antes de trocar de aba.
+
+O app inclui um `robots.txt` que libera as páginas públicas e bloqueia `/admin` e `/api/`. A página pública de recuperação do pet continua acessível pelo link do QR Code.
 
 Em **Identificação por QR Code**, o tutor pode ativar uma página pública do pet e escolher se o endereço cadastrado deve aparecer nela. O código faz parte do RG exportado em PNG. Use o app no endereço público onde ele ficará hospedado antes de gerar o PNG para que a leitura funcione fora da sua rede. Ao desativar o QR Code, o link anterior expira.
 
@@ -93,7 +102,7 @@ No formulário do **RG Pet**, o tutor principal já vem preenchido com os dados 
 
 O RG pode ser baixado em **PNG**, impresso ou salvo em **PDF** pela caixa de impressão do navegador e compartilhado pelo menu do sistema ou pela cópia do link público.
 
-Abaixo do cartão do RG ficam os registros de saúde do pet:
+O RG do pet organiza o conteúdo em abas horizontais: **RG** (cartão, próximo cuidado e ações), **Emergência**, **Vacinas**, **Peso** e **Identificação** (QR Code, modo pet perdido e endereço). As abas podem ser percorridas pelo teclado com as setas, Home e End. Os registros de saúde ficam em:
 
 - **Ficha de emergência** — veterinário, clínica, telefone, microchip, tipo sanguíneo, alergias e plano de saúde. Os dados essenciais também aparecem na página pública do QR Code.
 - **Carteira de vacinas** — histórico com data aplicada, próxima dose, veterinário, observações e anexo opcional em PDF ou imagem (até 5 MB).
@@ -113,6 +122,8 @@ Na aba **Conta**, **Baixar meus dados (JSON)** exporta uma cópia dos dados pess
 
 O aplicativo registra um service worker que guarda os arquivos estáticos e a página `offline.html`. Sem conexão, o app mostra a página de aviso; as páginas já visitadas podem continuar disponíveis pelo cache do navegador. Os dados são recarregados quando a conexão volta.
 
+Em **Conta**, o cartão **Instalar o aplicativo** mostra o botão de instalação quando o navegador oferece suporte e as instruções de **Adicionar à Tela de Início** no iPhone ou iPad. O app também exibe um aviso global quando algum pet está em modo perdido e badges na navegação com lembretes atrasados, de hoje ou pets perdidos.
+
 No Windows, se o Prisma retornar `Schema engine error` ao criar o banco com uma URL relativa, tente inicializá-lo com o caminho absoluto a partir da raiz:
 
 ```powershell
@@ -125,7 +136,7 @@ Remove-Item Env:DATABASE_URL
 
 As chaves VAPID podem ficar vazias se você quiser usar o aplicativo sem notificações. Para configurá-las, gere um par com `npx web-push generate-vapid-keys`, preencha as variáveis VAPID e reinicie o servidor. Na aba **Saúde**, em **Notificações de saúde**, use **Ativar Lembretes** e depois **Enviar teste** em um navegador compatível, no localhost ou em HTTPS. Use **Desativar** para parar de receber notificações neste dispositivo.
 
-Para enviar lembretes automaticamente, configure um agendador externo para chamar `GET /api/cron/check-reminders` com o cabeçalho `Authorization: Bearer <CRON_SECRET>`.
+Para enviar lembretes automaticamente, configure um agendador externo para chamar `GET /api/cron/check-reminders` com o cabeçalho `Authorization: Bearer <CRON_SECRET>` (ou `x-cron-secret`). O segredo não é aceito na URL. Cada execução fica registrada e pode ser acompanhada em **Operações** no painel administrativo.
 
 ## Publicação em VPS
 

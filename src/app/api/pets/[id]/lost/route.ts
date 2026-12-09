@@ -34,6 +34,12 @@ export async function PUT(request: NextRequest, context: { params: Promise<{ id:
         ? parsed.data.lostSince || existing.lostSince || new Date().toISOString().slice(0, 10)
         : "",
     },
+    include: {
+      tutors: { orderBy: [{ isPrimary: "desc" }, { createdAt: "asc" }] },
+      emergencyInfo: true,
+      vaccinations: { orderBy: [{ date: "desc" }, { createdAt: "desc" }] },
+      weights: { orderBy: { date: "asc" } },
+    },
   });
 
   return NextResponse.json({ pet });

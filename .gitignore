@@ -16,3 +16,5 @@ prisma/uploads/
 /Microsoft/Windows/PowerShell/
 
 *.log
+
+opencode.json

@@ -45,6 +45,10 @@ export default function ReminderCalendar({ reminders }: { reminders: HealthRemin
 
   const dateKey = (day: number) => `${cursor.year}-${pad(cursor.month + 1)}-${pad(day)}`;
   const selectedReminders = byDate.get(selected) ?? [];
+  const monthKey = `${cursor.year}-${pad(cursor.month + 1)}`;
+  const monthReminderCount = [...byDate.entries()]
+    .filter(([key]) => key.startsWith(monthKey))
+    .reduce((total, [, list]) => total + list.length, 0);
 
   function moveMonth(delta: number) {
     setCursor((current) => {
@@ -112,6 +116,20 @@ export default function ReminderCalendar({ reminders }: { reminders: HealthRemin
             </button>
           );
         })}
+      </div>
+
+      <div className="mt-2 flex flex-wrap items-center gap-3 text-[10px] font-semibold text-[#533827]/65">
+        <span className="inline-flex items-center gap-1">
+          <span className="h-1.5 w-1.5 rounded-full bg-[#C86432]" aria-hidden="true" />
+          Pendente
+        </span>
+        <span className="inline-flex items-center gap-1">
+          <span className="h-1.5 w-1.5 rounded-full bg-[#8C9A76]" aria-hidden="true" />
+          Concluído
+        </span>
+        <span className="ml-auto">
+          {monthReminderCount === 1 ? "1 cuidado no mês" : `${monthReminderCount} cuidados no mês`}
+        </span>
       </div>
 
       {selectedReminders.length > 0 ? (

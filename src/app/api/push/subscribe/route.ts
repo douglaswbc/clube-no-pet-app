@@ -9,14 +9,18 @@ export async function GET(request: NextRequest) {
   }
 
   const endpoint = request.headers.get("x-push-endpoint");
-  const count = await prisma.pushSubscription.count({
-    where: { userId: user.id, ...(endpoint ? { endpoint } : {}) },
-  });
+  const [count, total] = await Promise.all([
+    prisma.pushSubscription.count({
+      where: { userId: user.id, ...(endpoint ? { endpoint } : {}) },
+    }),
+    prisma.pushSubscription.count({ where: { userId: user.id } }),
+  ]);
 
   return NextResponse.json({
     subscribed: count > 0,
     count,
-  });
+    total,
+  }, { headers: { "Cache-Control": "no-store" } });
 }
 
 export async function POST(request: NextRequest) {

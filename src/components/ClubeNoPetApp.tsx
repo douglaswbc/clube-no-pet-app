@@ -10,6 +10,8 @@ import {
   ExternalLink,
   Sparkles,
   UserRound,
+  AlertTriangle,
+  ArrowRight,
 } from "lucide-react";
 import WelcomeAuth from "@/components/WelcomeAuth";
 import RgPetTab, { type Pet } from "@/components/tabs/RgPetTab";
@@ -30,6 +32,11 @@ type TabId = "rg" | "saude" | "passeio" | "petiscos" | "conta";
 interface ClubeNoPetAppProps {
   initialUser: SessionUser | null;
   initialTab?: string;
+}
+
+interface ReminderSummary {
+  reminders: { pending: number; overdue: number; today: number; nextSevenDays: number };
+  pets: { total: number; lost: number };
 }
 
 export default function ClubeNoPetApp({
@@ -61,6 +68,8 @@ export default function ClubeNoPetApp({
   const [favorites, setFavorites] = useState<string[]>([]);
   const [loadingData, setLoadingData] = useState<boolean>(Boolean(initialUser));
   const [dataError, setDataError] = useState("");
+  const [summary, setSummary] = useState<ReminderSummary>();
+  const [formDirty, setFormDirty] = useState(false);
 
   const storeUrl =
     process.env.NEXT_PUBLIC_STORE_URL || "https://atelienopet.com.br";
@@ -118,6 +127,42 @@ export default function ClubeNoPetApp({
     }
   }, [user, loadUserData]);
 
+  const loadSummary = useCallback(async () => {
+    try {
+      const response = await fetch("/api/reminders/summary", { cache: "no-store" });
+      if (!response.ok) return;
+      setSummary(await response.json());
+    } catch {
+      // O resumo é complementar; a navegação continua disponível sem ele.
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!user || user.membership?.allowed === false) return;
+    void loadSummary();
+    const refresh = () => void loadSummary();
+    window.addEventListener("reminders:changed", refresh);
+    window.addEventListener("focus", refresh);
+    return () => {
+      window.removeEventListener("reminders:changed", refresh);
+      window.removeEventListener("focus", refresh);
+    };
+  }, [user, loadSummary]);
+
+  useEffect(() => {
+    if (!formDirty) return;
+    const warn = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = "";
+    };
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [formDirty]);
+
+  const confirmLeaveEditor = () =>
+    !formDirty ||
+    window.confirm("Você tem alterações não salvas no RG do pet. Sair mesmo assim?");
+
   const handleToggleChecklist = async (itemKey: string, completed: boolean) => {
     setChecklistProgress((prev) => ({ ...prev, [itemKey]: completed }));
     await fetch("/api/checklist", {
@@ -153,15 +198,19 @@ export default function ClubeNoPetApp({
     setHealthFilterPetId("");
     setChecklistProgress({});
     setFavorites([]);
+    setSummary(undefined);
+    setFormDirty(false);
   };
 
   const handleLogout = async () => {
+    if (!confirmLeaveEditor()) return;
     await fetch("/api/auth/logout", { method: "POST" });
     clearUserState();
   };
 
   const openTab = (tab: TabId) => {
     setActiveTab(tab);
+    setFormDirty(false);
     window.scrollTo({ top: 0 });
   };
 
@@ -172,6 +221,10 @@ export default function ClubeNoPetApp({
       setUser(u);
     }} />;
   }
+
+  const lostPets = pets.filter((pet) => pet.lostMode);
+  const overdueReminders = summary?.reminders.overdue ?? 0;
+  const dueReminders = overdueReminders + (summary?.reminders.today ?? 0);
 
   return (
     <div className="min-h-screen bg-[#FAF7F2] flex flex-col">
@@ -214,6 +267,34 @@ export default function ClubeNoPetApp({
 
       {/* Main Scrollable Content (padding top for header, padding bottom for store banner + bottom nav) */}
       <main className="flex-1 mx-auto w-full max-w-2xl px-4 pt-[calc(5rem+env(safe-area-inset-top))] pb-[calc(10rem+env(safe-area-inset-bottom))]">
+        {lostPets.length > 0 && (
+          <div role="alert" className="mb-4 flex flex-wrap items-start gap-3 rounded-2xl border border-[#C86432]/35 bg-[#F8ECE3] p-4 shadow-xs">
+            <AlertTriangle aria-hidden="true" className="mt-0.5 h-5 w-5 shrink-0 text-[#934620]" />
+            <div className="min-w-0 flex-1">
+              <p className="font-heading text-sm font-bold text-[#773719]">
+                {lostPets.length === 1 ? "Modo pet perdido ativo" : `${lostPets.length} pets em modo perdido`}
+              </p>
+              <p className="mt-0.5 text-xs text-[#533827]/85">
+                {lostPets.map((pet) => pet.name).join(", ")}{" "}
+                {lostPets.length === 1 ? "está marcado" : "estão marcados"} como perdido
+                {lostPets.length === 1 ? "" : "s"}. A página pública do QR Code mostra o alerta e os contatos.
+              </p>
+            </div>
+            {activeTab !== "rg" && (
+              <button
+                type="button"
+                className="club-button club-button-secondary"
+                onClick={() => {
+                  setSelectedPetId(lostPets[0].id);
+                  openTab("rg");
+                }}
+              >
+                Ver ficha
+                <ArrowRight aria-hidden="true" className="h-4 w-4" />
+              </button>
+            )}
+          </div>
+        )}
         {activeTab === "conta" || user.membership?.allowed === false ? (
           <ContaTab email={user.email} onAccountDeleted={clearUserState} />
         ) : loadingData ? (
@@ -241,7 +322,7 @@ export default function ClubeNoPetApp({
                 onSelectPet={setSelectedPetId}
                 onPetSaved={(pet) => {
                   setPets((current) => current.some(({ id }) => id === pet.id)
-                    ? current.map((item) => item.id === pet.id ? pet : item)
+                    ? current.map((item) => item.id === pet.id ? { ...item, ...pet } : item)
                     : [...current, pet]);
                   setSelectedPetId(pet.id);
                 }}
@@ -256,6 +337,7 @@ export default function ClubeNoPetApp({
                   setHealthFilterPetId(id);
                   openTab("saude");
                 }}
+                onEditingChange={(editing, dirty) => setFormDirty(Boolean(editing && dirty))}
               />
             )}
 
@@ -331,12 +413,16 @@ export default function ClubeNoPetApp({
             ).filter((tab) => user.membership?.allowed !== false || tab.id === "conta").map((tab) => {
               const Icon = tab.icon;
               const isActive = activeTab === tab.id;
+              const badge = tab.id === "rg" ? lostPets.length : tab.id === "saude" ? dueReminders : 0;
+              const alert = tab.id === "rg" ? lostPets.length > 0 : overdueReminders > 0;
               return (
                 <button
                   key={tab.id}
                   type="button"
                   onClick={() => {
-                    if (tab.id !== activeTab) setHealthFilterPetId("");
+                    if (tab.id === activeTab) return;
+                    if (!confirmLeaveEditor()) return;
+                    if (tab.id !== "rg") setHealthFilterPetId("");
                     openTab(tab.id);
                   }}
                   aria-current={isActive ? "page" : undefined}
@@ -349,9 +435,21 @@ export default function ClubeNoPetApp({
                   {isActive && (
                     <span className="absolute top-0 h-1 w-10 rounded-b-full bg-[#C86432]" />
                   )}
-                  <Icon
-                    className={`h-5 w-5 ${isActive ? "stroke-[2.4]" : "stroke-[1.8]"}`}
-                  />
+                  <span className="relative">
+                    <Icon
+                      className={`h-5 w-5 ${isActive ? "stroke-[2.4]" : "stroke-[1.8]"}`}
+                    />
+                    {badge > 0 && (
+                      <span
+                        aria-label={`${badge} ${badge === 1 ? "item" : "itens"} para atenção`}
+                        className={`absolute -right-2 -top-1.5 flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-[10px] font-bold ${
+                          alert ? "bg-[#C86432] text-white" : "bg-[#8C9A76] text-white"
+                        }`}
+                      >
+                        {badge > 9 ? "9+" : badge}
+                      </span>
+                    )}
+                  </span>
                   <span
                     className={`text-[11px] font-heading ${
                       isActive ? "font-bold" : "font-semibold"

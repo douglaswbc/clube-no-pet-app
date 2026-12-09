@@ -4,6 +4,7 @@ import { notify } from "@/lib/toast";
 import { useEffect, useState, type FormEvent } from "react";
 import { CreditCard, Download, ExternalLink, KeyRound, MonitorSmartphone, Trash2 } from "lucide-react";
 import { changePasswordSchema, deleteAccountSchema, setupPasswordSchema } from "@/lib/account-form";
+import InstallAppCard from "@/components/InstallAppCard";
 import type { ActiveSessionData } from "@/types/app";
 
 interface AccountSettings {
@@ -163,6 +164,8 @@ export default function ContaTab({ email, onAccountDeleted }: { email: string; o
         <h2 className="font-heading text-2xl font-bold">Minha conta</h2>
         <p className="mt-1 break-words text-sm text-[#533827]/75">{email}</p>
       </header>
+
+      <InstallAppCard />
 
       {!settings && (
         <section className={panel}>

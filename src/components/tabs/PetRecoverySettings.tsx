@@ -21,8 +21,9 @@ export default function PetRecoverySettings({ pet, publicUrl, onPetSaved }: PetR
   const [downloadFormat, setDownloadFormat] = useState<QrFormat>();
   const urlInput = useRef<HTMLInputElement>(null);
   const active = Boolean(pet.recoveryToken);
-  const validPhone = pet.tutors.length
-    ? pet.tutors.some((tutor) => tutor.shareContact && recoveryDialNumber(tutor.phone))
+  const tutors = pet.tutors ?? [];
+  const validPhone = tutors.length
+    ? tutors.some((tutor) => tutor.shareContact && recoveryDialNumber(tutor.phone))
     : Boolean(recoveryDialNumber(pet.emergencyPhone));
   const settingsChanged = shareAddress !== pet.recoveryShareAddress || shareContact !== pet.recoveryShareContact;
 

@@ -18,7 +18,13 @@ import {
   CalendarClock,
   Share2,
   Printer,
+  HeartPulse,
+  QrCode,
+  Syringe,
+  IdCard,
+  Mail,
 } from "lucide-react";
+import SectionTabs from "@/components/SectionTabs";
 import type { HealthReminderData, PetData, PetTutorData } from "@/types/app";
 import { z } from "zod";
 import PetAddressFields from "@/components/tabs/PetAddressFields";
@@ -55,6 +61,7 @@ interface RgPetTabProps {
   onPetDeleted: (id: string) => void;
   onCreateReminder?: (id: string) => void;
   onViewHealth?: (id: string) => void;
+  onEditingChange?: (editing: boolean, dirty: boolean) => void;
 }
 
 function formatBirthDate(dateStr: string): string {
@@ -62,6 +69,34 @@ function formatBirthDate(dateStr: string): string {
   const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dateStr);
   if (match) return `${match[3]}/${match[2]}/${match[1]}`;
   return dateStr;
+}
+
+function dueChip(dateStr: string) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) return null;
+  const today = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "America/Sao_Paulo",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(new Date());
+  const diffDays = Math.round((Date.parse(dateStr) - Date.parse(today)) / 86_400_000);
+
+  if (diffDays < 0) {
+    return {
+      label: `Atrasado ${Math.abs(diffDays)}d`,
+      tone: "border-[#C86432]/30 bg-[#C86432]/15 text-[#934620]",
+    };
+  }
+  if (diffDays === 0) {
+    return { label: "Hoje", tone: "border-[#C86432] bg-[#C86432] text-white" };
+  }
+  if (diffDays === 1) {
+    return { label: "Amanhã", tone: "border-[#DF8A58] bg-[#DF8A58] text-white" };
+  }
+  return {
+    label: `Em ${diffDays} dias`,
+    tone: "border-[#8C9A76]/30 bg-[#8C9A76]/15 text-[#533827]",
+  };
 }
 
 async function compressImageToBase64(file: File): Promise<string> {
@@ -115,6 +150,7 @@ export default function RgPetTab({
   onPetDeleted,
   onCreateReminder,
   onViewHealth,
+  onEditingChange,
 }: RgPetTabProps) {
   const activePet = pets.find((p) => p.id === selectedPetId) || pets[0] || null;
   const activePetId = activePet?.id;
@@ -137,6 +173,8 @@ export default function RgPetTab({
   const activePrimaryTutor = primaryTutor(activeTutors);
 
   const [isEditing, setIsEditing] = useState(false);
+  const [formDirty, setFormDirty] = useState(false);
+  const [activeSection, setActiveSection] = useState("rg");
   const [editingPetId, setEditingPetId] = useState<string | null>(null);
   const [name, setName] = useState("");
   const [species, setSpecies] = useState<"Cão" | "Gato">("Cão");
@@ -180,6 +218,24 @@ export default function RgPetTab({
       });
     return () => { current = false; };
   }, [recoveryToken]);
+
+  useEffect(() => {
+    setActiveSection("rg");
+  }, [activePetId, isEditing]);
+
+  useEffect(() => {
+    onEditingChange?.(isEditing, isEditing && formDirty);
+  }, [isEditing, formDirty, onEditingChange]);
+
+  const confirmDiscard = () =>
+    !formDirty ||
+    window.confirm("Descartar as alterações não salvas deste pet?");
+
+  const closeEditor = () => {
+    if (!confirmDiscard()) return;
+    setIsEditing(false);
+    setFormDirty(false);
+  };
 
   const clearFieldError = (field: PetFormField) => {
     setFieldErrors((current) => current[field] ? { ...current, [field]: undefined } : current);
@@ -227,6 +283,7 @@ export default function RgPetTab({
   }, [activePetId]);
 
   const startNewPet = () => {
+    if (!confirmDiscard()) return;
     setEditingPetId(null);
     setName("");
     setSpecies("Cão");
@@ -239,10 +296,12 @@ export default function RgPetTab({
     setAddress(emptyPetAddress);
     setFieldErrors({});
     setPhotoError("");
+    setFormDirty(false);
     setIsEditing(true);
   };
 
   const startEditPet = (pet: Pet) => {
+    if (!confirmDiscard()) return;
     setEditingPetId(pet.id);
     setName(pet.name);
     setSpecies(pet.species === "Gato" ? "Gato" : "Cão");
@@ -268,6 +327,7 @@ export default function RgPetTab({
     });
     setFieldErrors({});
     setPhotoError("");
+    setFormDirty(false);
     setIsEditing(true);
   };
 
@@ -348,6 +408,7 @@ export default function RgPetTab({
 
       onPetSaved(data.pet);
       if (!editingPetId) setNewPetId(data.pet.id);
+      setFormDirty(false);
       setIsEditing(false);
       notify.success("RG do pet salvo com sucesso!");
     } catch {
@@ -370,6 +431,7 @@ export default function RgPetTab({
       const res = await fetch(`/api/pets/${pet.id}`, { method: "DELETE" });
       if (!res.ok) throw new Error("Falha ao remover pet");
       onPetDeleted(pet.id);
+      setFormDirty(false);
       setIsEditing(false);
       notify.success("Pet removido.");
     } catch {
@@ -430,6 +492,35 @@ export default function RgPetTab({
     }
   };
 
+  const sectionTabs = activePet
+    ? [
+        { id: "rg", label: "RG", icon: IdCard },
+        { id: "emergencia", label: "Emergência", icon: HeartPulse },
+        {
+          id: "vacinas",
+          label: "Vacinas",
+          icon: Syringe,
+          badge: activePet.vaccinations?.length ?? 0,
+        },
+        {
+          id: "peso",
+          label: "Peso",
+          icon: Scale,
+          badge: activePet.weights?.length ?? 0,
+        },
+        {
+          id: "identificacao",
+          label: "Identificação",
+          icon: QrCode,
+          alert: activePet.lostMode,
+        },
+      ]
+    : [];
+
+  const nextCareChip = care && activePet && care.petId === activePet.id && care.reminder
+    ? dueChip(care.reminder.nextDueDate)
+    : null;
+
   return (
     <div className="space-y-5">
       {/* Top Pet Selector Bar */}
@@ -444,6 +535,8 @@ export default function RgPetTab({
                 aria-pressed={selected}
                 disabled={saving || photoLoading}
                 onClick={() => {
+                  if (!confirmDiscard()) return;
+                  setFormDirty(false);
                   onSelectPet(pet.id);
                   setIsEditing(false);
                 }}
@@ -487,12 +580,34 @@ export default function RgPetTab({
         </section>
       ) : !isEditing && activePet ? (
         <div className="space-y-4">
+          <SectionTabs
+            idPrefix="pet"
+            ariaLabel="Seções do RG Pet"
+            tabs={sectionTabs}
+            activeId={activeSection}
+            onChange={setActiveSection}
+          />
+
+          <div
+            role="tabpanel"
+            id="pet-panel-rg"
+            aria-labelledby="pet-tab-rg"
+            hidden={activeSection !== "rg"}
+            className="space-y-4"
+          >
           {(onCreateReminder || onViewHealth) && (
             <section className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#533827]/10 bg-white p-4">
               <div className="flex min-w-0 items-start gap-3">
                 <CalendarClock aria-hidden="true" className="mt-0.5 h-5 w-5 shrink-0 text-[#934620]" />
                 <div>
-                  <h2 className="font-heading font-bold">Próximo cuidado</h2>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h2 className="font-heading font-bold">Próximo cuidado</h2>
+                    {nextCareChip && (
+                      <span className={`rounded-full border px-2 py-0.5 text-[10px] font-bold ${nextCareChip.tone}`}>
+                        {nextCareChip.label}
+                      </span>
+                    )}
+                  </div>
                   <p className="text-sm text-[#533827]/80">
                     {care?.petId !== activePet.id
                       ? "Consultando a agenda…"
@@ -791,34 +906,120 @@ export default function RgPetTab({
               {qrError ? "Não foi possível gerar o QR Code. Reabra o RG Pet e tente novamente." : "Gerando o QR Code do RG…"}
             </p>
           )}
-          <PetRecoverySettings key={activePet.id} pet={activePet} publicUrl={currentQr?.url} onPetSaved={onPetSaved} />
-          <LostPetSettings key={`lost-${activePet.id}`} pet={activePet} onPetSaved={onPetSaved} />
-          <PetEmergencyCard key={`emergency-${activePet.id}`} pet={activePet} onPetSaved={onPetSaved} />
-          <PetVaccinations key={`vaccines-${activePet.id}`} pet={activePet} onPetSaved={onPetSaved} />
-          <PetWeights key={`weights-${activePet.id}`} pet={activePet} onPetSaved={onPetSaved} />
-          {[
-            activePet.cep, activePet.addressStreet, activePet.addressNumber, activePet.addressComplement,
-            activePet.addressNeighborhood, activePet.addressCity, activePet.addressState,
-          ].some(Boolean) && (
+          </div>
+
+          <div
+            role="tabpanel"
+            id="pet-panel-emergencia"
+            aria-labelledby="pet-tab-emergencia"
+            hidden={activeSection !== "emergencia"}
+          >
+            <PetEmergencyCard key={`emergency-${activePet.id}`} pet={activePet} onPetSaved={onPetSaved} />
+          </div>
+
+          <div
+            role="tabpanel"
+            id="pet-panel-vacinas"
+            aria-labelledby="pet-tab-vacinas"
+            hidden={activeSection !== "vacinas"}
+          >
+            <PetVaccinations key={`vaccines-${activePet.id}`} pet={activePet} onPetSaved={onPetSaved} />
+          </div>
+
+          <div
+            role="tabpanel"
+            id="pet-panel-peso"
+            aria-labelledby="pet-tab-peso"
+            hidden={activeSection !== "peso"}
+          >
+            <PetWeights key={`weights-${activePet.id}`} pet={activePet} onPetSaved={onPetSaved} />
+          </div>
+
+          <div
+            role="tabpanel"
+            id="pet-panel-identificacao"
+            aria-labelledby="pet-tab-identificacao"
+            hidden={activeSection !== "identificacao"}
+            className="space-y-4"
+          >
             <section className="rounded-2xl border border-[#533827]/10 bg-white p-4">
-              <h2 className="font-heading font-bold">Endereço onde o pet mora</h2>
-              <p className="mt-1 break-words text-sm text-[#533827]/80">
-                {[activePet.addressStreet, activePet.addressNumber, activePet.addressComplement].filter(Boolean).join(", ")}
-              </p>
-              <p className="break-words text-sm text-[#533827]/80">
-                {[
-                  activePet.addressNeighborhood,
-                  [activePet.addressCity, activePet.addressState].filter(Boolean).join(" – "),
-                  activePet.cep && `CEP ${formatCep(activePet.cep)}`,
-                ].filter(Boolean).join(" · ")}
-              </p>
+              <div className="flex flex-wrap items-start justify-between gap-2">
+                <div>
+                  <h2 className="font-heading font-bold">Tutores e contatos</h2>
+                  <p className="mt-1 text-xs text-[#533827]/70">
+                    Quem pode ser acionado em caso de necessidade.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  className="club-button club-button-secondary"
+                  onClick={() => startEditPet(activePet)}
+                >
+                  <Edit3 aria-hidden="true" className="h-4 w-4" />
+                  Editar
+                </button>
+              </div>
+              <ul className="mt-3 space-y-2">
+                {activeTutors.map((tutor) => (
+                  <li key={tutor.id} className="rounded-xl bg-[#FAF7F2] p-3">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="text-sm font-semibold">{tutor.name}</span>
+                      <span className="rounded-full border border-[#C86432]/20 bg-white px-2 py-0.5 text-[10px] font-bold text-[#934620]">
+                        {tutor.role}
+                      </span>
+                      {tutor.isPrimary && (
+                        <span className="rounded-full bg-[#8C9A76]/15 px-2 py-0.5 text-[10px] font-bold text-[#4d6840]">
+                          Principal
+                        </span>
+                      )}
+                    </div>
+                    <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[#533827]/80">
+                      {tutor.phone ? (
+                        <a href={`tel:${tutor.phone}`} className="inline-flex items-center gap-1 font-semibold text-[#934620]">
+                          <Phone aria-hidden="true" className="h-3.5 w-3.5" />
+                          {tutor.phone}
+                        </a>
+                      ) : (
+                        <span>Telefone não informado</span>
+                      )}
+                      {tutor.email && (
+                        <a href={`mailto:${tutor.email}`} className="inline-flex items-center gap-1 break-all">
+                          <Mail aria-hidden="true" className="h-3.5 w-3.5 shrink-0" />
+                          {tutor.email}
+                        </a>
+                      )}
+                    </div>
+                  </li>
+                ))}
+              </ul>
             </section>
-          )}
+            <PetRecoverySettings key={activePet.id} pet={activePet} publicUrl={currentQr?.url} onPetSaved={onPetSaved} />
+            <LostPetSettings key={`lost-${activePet.id}`} pet={activePet} onPetSaved={onPetSaved} />
+            {[
+              activePet.cep, activePet.addressStreet, activePet.addressNumber, activePet.addressComplement,
+              activePet.addressNeighborhood, activePet.addressCity, activePet.addressState,
+            ].some(Boolean) && (
+              <section className="rounded-2xl border border-[#533827]/10 bg-white p-4">
+                <h2 className="font-heading font-bold">Endereço onde o pet mora</h2>
+                <p className="mt-1 break-words text-sm text-[#533827]/80">
+                  {[activePet.addressStreet, activePet.addressNumber, activePet.addressComplement].filter(Boolean).join(", ")}
+                </p>
+                <p className="break-words text-sm text-[#533827]/80">
+                  {[
+                    activePet.addressNeighborhood,
+                    [activePet.addressCity, activePet.addressState].filter(Boolean).join(" – "),
+                    activePet.cep && `CEP ${formatCep(activePet.cep)}`,
+                  ].filter(Boolean).join(" · ")}
+                </p>
+              </section>
+            )}
+          </div>
         </div>
       ) : (
         /* Pet Create / Edit Form */
         <form
           onSubmit={handleSavePet}
+          onChange={() => setFormDirty(true)}
           noValidate
           className="rounded-2xl bg-white p-5 shadow-card border border-[#533827]/10 space-y-4"
         >
@@ -834,7 +1035,7 @@ export default function RgPetTab({
             {(pets.length > 0 || !editingPetId) && (
               <button
                 type="button"
-                onClick={() => setIsEditing(false)}
+                onClick={closeEditor}
                 disabled={saving || photoLoading}
                 className="club-icon-button"
                 aria-label="Fechar"
@@ -878,6 +1079,7 @@ export default function RgPetTab({
                   aria-pressed={species === sp}
                   onClick={() => {
                     setSpecies(sp);
+                    setFormDirty(true);
                     clearFieldError("species");
                   }}
                   className={`min-h-11 rounded-xl px-3 text-sm font-semibold border transition-all flex items-center justify-center gap-2 ${
@@ -930,6 +1132,7 @@ export default function RgPetTab({
                       type="button"
                       onClick={() => {
                         setPhotoUrl("");
+                        setFormDirty(true);
                         clearFieldError("photoUrl");
                       }}
                       disabled={photoLoading || saving}

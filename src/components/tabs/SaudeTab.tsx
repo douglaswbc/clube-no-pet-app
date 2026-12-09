@@ -14,12 +14,15 @@ import {
   Info,
   Repeat,
   CalendarPlus,
+  BellRing,
+  ArrowRight,
 } from "lucide-react";
 import PushSettings from "@/components/tabs/PushSettings";
 import PaginationControls from "@/components/PaginationControls";
 import ReminderCalendar from "@/components/tabs/ReminderCalendar";
 import { MONTHLY_HEALTH_CHECKLIST } from "@/data/saude-checklist";
 import { RECURRENCE_LABELS, googleCalendarUrl, recurrenceLabel, type RecurrenceUnit } from "@/lib/reminders";
+import { usePushStatus } from "@/lib/use-push-status";
 import type { PetData, HealthReminderData } from "@/types/app";
 
 interface SaudeTabProps {
@@ -126,6 +129,7 @@ export default function SaudeTab({
   const [reminders, setReminders] = useState<HealthReminderData[]>([]);
   const [loadingReminders, setLoadingReminders] = useState(true);
   const [filterCategory, setFilterCategory] = useState<string>("Todos");
+  const pushStatus = usePushStatus();
 
   const defaultPetId = pets.find((pet) => pet.id === (draftPetId || initialPetId))?.id || pets[0]?.id || "";
   const [filterPet, setFilterPet] = useState(() =>
@@ -169,6 +173,10 @@ export default function SaudeTab({
     } finally {
       setLoadingReminders(false);
     }
+  }, []);
+
+  const announceReminderChange = useCallback(() => {
+    window.dispatchEvent(new Event("reminders:changed"));
   }, []);
 
   useEffect(() => {
@@ -225,6 +233,7 @@ export default function SaudeTab({
       setFilterDue(null);
       setPage(1);
       setReminders((current) => [...current, data.reminder]);
+      announceReminderChange();
       toast.success(({ closeToast }) => (
         <div>
           <p>Lembrete salvo.</p>
@@ -267,6 +276,7 @@ export default function SaudeTab({
               : "Cuidado marcado como concluído."
         );
       }
+      announceReminderChange();
     } catch {
       notify.error("Não foi possível atualizar o lembrete. Tente novamente.");
     } finally {
@@ -301,6 +311,17 @@ export default function SaudeTab({
   const completedChecklistCount = MONTHLY_HEALTH_CHECKLIST.filter(
     (item) => checklistProgress[item.key]
   ).length;
+  const pendingRemindersCount = reminders.filter((reminder) => !reminder.completed).length;
+  const remindersWithoutPush =
+    pendingRemindersCount > 0 &&
+    pushStatus.status !== "active" &&
+    pushStatus.status !== "checking";
+
+  const scrollToPushSettings = () => {
+    const heading = document.getElementById("push-heading");
+    heading?.scrollIntoView({ behavior: "smooth", block: "center" });
+    heading?.focus({ preventScroll: true });
+  };
 
   return (
     <div className="space-y-5">
@@ -323,6 +344,53 @@ export default function SaudeTab({
           </button>
         )}
       </div>
+
+      {pets.length > 0 && (
+        <button
+          type="button"
+          onClick={scrollToPushSettings}
+          className="flex w-full items-center gap-3 rounded-2xl border border-[#C86432]/25 bg-[#F8ECE3]/70 p-3.5 text-left transition-colors hover:border-[#C86432]/50 hover:bg-[#F8ECE3]"
+        >
+          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white text-[#934620]">
+            <BellRing aria-hidden="true" className="h-5 w-5" />
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="block font-heading text-sm font-bold text-[#533827]">
+              Notificações de saúde
+            </span>
+            <span className="block text-xs text-[#533827]/80">
+              {pushStatus.status === "active"
+                ? "Avisos ativos neste dispositivo. Toque para testar ou desativar."
+                : pushStatus.status === "blocked"
+                  ? "Notificações bloqueadas no navegador. Toque para ver como liberar."
+                  : pushStatus.status === "unsupported"
+                    ? "Este navegador não permite notificações. Toque para entender."
+                    : "Toque para ativar e receber os avisos dos lembretes."}
+            </span>
+          </span>
+          <ArrowRight aria-hidden="true" className="h-4 w-4 shrink-0 text-[#934620]" />
+        </button>
+      )}
+
+      {pets.length > 0 && remindersWithoutPush && (
+        <div className="flex flex-wrap items-start gap-3 rounded-2xl border border-[#C86432]/30 bg-[#F8ECE3]/80 p-3.5">
+          <BellRing aria-hidden="true" className="mt-0.5 h-5 w-5 shrink-0 text-[#934620]" />
+          <div className="min-w-0 flex-1">
+            <p className="font-heading text-sm font-bold text-[#533827]">
+              {pendingRemindersCount === 1
+                ? "1 lembrete sem aviso ativo"
+                : `${pendingRemindersCount} lembretes sem aviso ativo`}
+            </p>
+            <p className="mt-0.5 text-xs text-[#533827]/80">
+              Os avisos por push estão {pushStatus.status === "blocked" ? "bloqueados" : "desativados"} neste
+              dispositivo. Ative para não perder as próximas datas.
+            </p>
+          </div>
+          <button type="button" onClick={scrollToPushSettings} className="club-button club-button-secondary">
+            Ativar avisos
+          </button>
+        </div>
+      )}
 
       {pets.length === 0 && (
         <div className="rounded-2xl bg-white p-4 border border-[#DF8A58]/40 flex flex-wrap items-center gap-3 text-sm text-[#533827]/80">
@@ -465,6 +533,9 @@ export default function SaudeTab({
                 <option value={3}>3 dias antes</option>
                 <option value={7}>7 dias antes</option>
               </select>
+              <p className="mt-1 text-[11px] text-[#533827]/65">
+                Um aviso por ocorrência, no fuso de São Paulo.
+              </p>
             </div>
           </div>
 
@@ -623,7 +694,7 @@ export default function SaudeTab({
             <p className="font-heading text-sm font-bold text-[#533827]">
               {reminders.length ? "Nenhum lembrete para estes filtros" : "Nenhum lembrete por aqui ainda"}
             </p>
-            {reminders.length > 0 && (
+            {reminders.length > 0 ? (
               <button type="button" className="club-button club-button-secondary mt-3" onClick={() => {
                 setFilterDue(null);
                 setFilterCategory("Todos");
@@ -631,6 +702,11 @@ export default function SaudeTab({
                 setPage(1);
               }}>
                 Limpar filtros
+              </button>
+            ) : (
+              <button type="button" className="club-button club-button-primary mt-3" onClick={openReminderForm}>
+                <Plus aria-hidden="true" className="h-4 w-4" />
+                Criar primeiro lembrete
               </button>
             )}
           </div>
@@ -695,7 +771,12 @@ export default function SaudeTab({
                         {rem.doneDate && (
                           <span>Última: {formatShortDate(rem.doneDate)}</span>
                         )}
-                        <span>Aviso: {rem.notifyDaysBefore}d antes</span>
+                        {!rem.completed && (
+                          <span className={`inline-flex items-center gap-1 font-semibold ${rem.notified ? "text-[#4d6840]" : "text-[#533827]/70"}`}>
+                            <BellRing aria-hidden="true" className="h-3 w-3" />
+                            {rem.notified ? "Aviso enviado" : `Aviso ${rem.notifyDaysBefore}d antes`}
+                          </span>
+                        )}
                       </div>
 
                       {rem.recurrence !== "none" && rem.recurrenceDays > 0 && (
@@ -763,7 +844,7 @@ export default function SaudeTab({
         <PaginationControls page={page} totalPages={totalPages} label="Paginação de lembretes" onPageChange={setPage} />
       )}
 
-      <PushSettings />
+      <PushSettings pushStatus={pushStatus} />
 
       {/* Monthly Routine Checklist */}
       <div className="rounded-2xl bg-white p-5 shadow-card border border-[#533827]/10 space-y-4">

@@ -231,3 +231,33 @@ model FavoriteRecipe {
   @@unique([userId, recipeSlug])
   @@index([userId])
 }
+
+model AdminAuditLog {
+  id         String   @id @default(cuid())
+  adminEmail String
+  action     String
+  targetType String
+  targetId   String   @default("")
+  summary    String   @default("")
+  createdAt  DateTime @default(now())
+
+  @@index([createdAt])
+  @@index([targetType, targetId])
+}
+
+model ReminderRun {
+  id                  String    @id @default(cuid())
+  trigger             String    @default("cron")
+  startedAt           DateTime  @default(now())
+  finishedAt          DateTime?
+  checkedDate         String    @default("")
+  checked             Int       @default(0)
+  eligible            Int       @default(0)
+  sentNotifications   Int       @default(0)
+  failedSubscriptions Int       @default(0)
+  remindersMarked     Int       @default(0)
+  ok                  Boolean   @default(true)
+  error               String    @default("")
+
+  @@index([startedAt])
+}

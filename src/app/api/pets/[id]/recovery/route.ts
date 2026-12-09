@@ -50,6 +50,12 @@ export async function PUT(request: NextRequest, context: { params: Promise<{ id:
           recoveryShareAddress: enabled && shareAddress,
           recoveryShareContact: enabled && (shareContact ?? pet.recoveryShareContact),
         },
+        include: {
+          tutors: { orderBy: [{ isPrimary: "desc" }, { createdAt: "asc" }] },
+          emergencyInfo: true,
+          vaccinations: { orderBy: [{ date: "desc" }, { createdAt: "desc" }] },
+          weights: { orderBy: { date: "asc" } },
+        },
       });
       return { pet: updated };
     });

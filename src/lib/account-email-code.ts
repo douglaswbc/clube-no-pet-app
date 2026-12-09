@@ -43,14 +43,18 @@ export function resendConfig() {
   return apiKey && from && secret ? { apiKey, from, secret } : null;
 }
 
-export async function deliverAccountCode(email: string, purpose: AccountEmailPurpose, source: "purchase" | "request") {
+export async function deliverAccountCode(
+  email: string,
+  purpose: AccountEmailPurpose,
+  source: "purchase" | "request"
+): Promise<"sent" | "skipped"> {
   const config = resendConfig();
-  if (!config) return;
+  if (!config) return "skipped";
 
   const now = new Date();
   const id = digest(config.secret, ["recipient", purpose, email]);
   const account = await prisma.user.findUnique({ where: { email }, select: { id: true, sessionVersion: true } });
-  if (purpose === "activation" ? account || !(await hasPaidSubscription(email)) : !account) return;
+  if (purpose === "activation" ? account || !(await hasPaidSubscription(email)) : !account) return "skipped";
 
   const current = await prisma.accountEmailCode.findUnique({ where: { id } });
   const accountId = account?.id ?? null;
@@ -59,15 +63,15 @@ export async function deliverAccountCode(email: string, purpose: AccountEmailPur
   const awaitingDelivery = current && sameAccount && !current.sentAt && !current.consumedAt &&
     current.expiresAt > now && current.attempts < maxAttempts;
 
-  if (source === "purchase" && current && !awaitingDelivery) return;
-  if (source === "request" && current && now.getTime() - current.issuedAt.getTime() < minute) return;
+  if (source === "purchase" && current && !awaitingDelivery) return "skipped";
+  if (source === "request" && current && now.getTime() - current.issuedAt.getTime() < minute) return "skipped";
 
   let code = current;
   if (!awaitingDelivery) {
     const windowStartedAt = current && now.getTime() - current.windowStartedAt.getTime() < hour
       ? current.windowStartedAt : now;
     const issuedInWindow = windowStartedAt === now ? 1 : (current?.issuedInWindow ?? 0) + 1;
-    if (issuedInWindow > 5) return;
+    if (issuedInWindow > 5) return "skipped";
 
     const data = {
       nonce: randomUUID(), issuedAt: now, expiresAt: new Date(now.getTime() + lifetimes[purpose]),
@@ -78,18 +82,18 @@ export async function deliverAccountCode(email: string, purpose: AccountEmailPur
         where: { id, nonce: current.nonce },
         data,
       });
-      if (!changed.count) return;
+      if (!changed.count) return "skipped";
       code = { id, ...data };
     } else {
       try {
         code = await prisma.accountEmailCode.create({ data: { id, ...data } });
       } catch (error) {
-        if (typeof error === "object" && error !== null && "code" in error && error.code === "P2002") return;
+        if (typeof error === "object" && error !== null && "code" in error && error.code === "P2002") return "skipped";
         throw error;
       }
     }
   }
-  if (!code) return;
+  if (!code) return "skipped";
 
   const { subject, instruction, validity } = messages[purpose];
   const response = await fetch("https://api.resend.com/emails", {
@@ -110,6 +114,7 @@ export async function deliverAccountCode(email: string, purpose: AccountEmailPur
   });
   if (!response.ok) throw new Error("Falha no envio pelo Resend.");
   await prisma.accountEmailCode.updateMany({ where: { id, nonce: code.nonce }, data: { sentAt: new Date() } });
+  return "sent";
 }
 
 export async function consumeAccountCode(
