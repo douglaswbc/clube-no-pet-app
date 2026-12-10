@@ -1,5 +1,7 @@
 import { redirect } from "next/navigation";
 import { getSessionUser } from "@/lib/auth";
+import { getLegalSettings } from "@/lib/legal";
+import { resolveStoreUrl } from "@/lib/site";
 import ClubeNoPetApp from "@/components/ClubeNoPetApp";
 
 export const dynamic = "force-dynamic";
@@ -7,14 +9,19 @@ export const dynamic = "force-dynamic";
 export default async function AppPage({
   searchParams,
 }: {
-  searchParams: Promise<{ tab?: string }>;
+  searchParams: Promise<{ tab?: string; petId?: string; section?: string }>;
 }) {
-  const [user, params] = await Promise.all([getSessionUser({ allowRestricted: true }), searchParams]);
+  const [user, params, settings] = await Promise.all([
+    getSessionUser({ allowRestricted: true }),
+    searchParams,
+    getLegalSettings(),
+  ]);
 
   if (!user) redirect("/login");
 
   return (
     <ClubeNoPetApp
+      storeUrl={resolveStoreUrl(settings)}
       initialUser={{
         id: user.id,
         email: user.email,
@@ -24,6 +31,8 @@ export default async function AppPage({
         termsVersion: user.termsVersion,
       }}
       initialTab={params?.tab}
+      initialPetId={params?.petId}
+      initialRgSection={params?.section}
     />
   );
 }

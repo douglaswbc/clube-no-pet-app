@@ -71,6 +71,9 @@ export interface PetData extends PetAddress {
   lastSeenAt: string;
   lastSeenNote: string;
   lastSeenMapUrl: string;
+  notifySightingViews: boolean;
+  notifySightingLocations: boolean;
+  notifySightingLostMode: boolean;
   tutors: PetTutorData[];
   emergencyInfo?: PetEmergencyInfoData | null;
   vaccinations?: VaccinationData[];

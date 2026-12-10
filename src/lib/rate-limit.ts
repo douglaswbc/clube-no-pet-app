@@ -7,6 +7,14 @@ const buckets = new Map<string, Bucket>();
 
 export function rateLimit(key: string, limit: number, windowMs: number): { allowed: boolean; retryAfter: number } {
   const now = Date.now();
+
+  // Evita crescimento indefinido do mapa em rotas públicas.
+  if (buckets.size > 5_000) {
+    for (const [bucketKey, bucket] of buckets) {
+      if (bucket.resetAt <= now) buckets.delete(bucketKey);
+    }
+  }
+
   const current = buckets.get(key);
 
   if (!current || current.resetAt <= now) {

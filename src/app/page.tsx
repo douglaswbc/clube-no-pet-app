@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { getSessionUser } from "@/lib/auth";
 import { formatCnpj, getLegalSettings, legalValue } from "@/lib/legal";
 import { formatBRL } from "@/lib/money";
-import { buildOffer, siteUrl, storeUrl } from "@/lib/site";
+import { buildOffer, resolveSiteUrl, resolveStoreUrl } from "@/lib/site";
 import LandingPage from "@/components/landing/LandingPage";
 
 export const dynamic = "force-dynamic";
@@ -10,6 +10,7 @@ export const dynamic = "force-dynamic";
 export async function generateMetadata(): Promise<Metadata> {
   const settings = await getLegalSettings();
   const offer = buildOffer(settings);
+  const siteUrl = resolveSiteUrl(settings);
   const monthly = formatBRL(offer.monthlyCents);
   const annual = formatBRL(offer.annualCents);
 
@@ -40,7 +41,8 @@ export default async function HomePage() {
     <LandingPage
       loggedIn={Boolean(user)}
       offer={buildOffer(settings)}
-      storeUrl={storeUrl}
+      siteUrl={resolveSiteUrl(settings)}
+      storeUrl={resolveStoreUrl(settings)}
       companyName={legalValue(settings, "companyName")}
       cnpj={formatCnpj(legalValue(settings, "cnpj"))}
       supportEmail={legalValue(settings, "supportEmail")}

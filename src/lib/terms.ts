@@ -1,4 +1,4 @@
-export const termsVersion = "2026-12";
+export const termsVersion = "2026-12-2";
 
 export const legalPaths = {
   terms: "/legal/termos",

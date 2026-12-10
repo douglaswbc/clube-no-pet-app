@@ -2,6 +2,7 @@
 
 import { toast } from "react-toastify";
 import { notify } from "@/lib/toast";
+import { confirmAction } from "@/components/ConfirmDialog";
 import { useState, useEffect, useCallback } from "react";
 import {
   CheckCircle2,
@@ -250,7 +251,15 @@ export default function SaudeTab({
   };
 
   const handleReminderAction = async (reminder: HealthReminderData, method: "PATCH" | "DELETE") => {
-    if (method === "DELETE" && !window.confirm(`Excluir o lembrete “${reminder.title}”?`)) return;
+    if (
+      method === "DELETE" &&
+      !(await confirmAction({
+        title: "Excluir lembrete?",
+        description: `O lembrete “${reminder.title}” será removido do histórico.`,
+        confirmLabel: "Excluir",
+        tone: "danger",
+      }))
+    ) return;
     setPendingReminderId(reminder.id);
     try {
       const res = await fetch(`/api/reminders/${reminder.id}`, method === "DELETE" ? { method } : {

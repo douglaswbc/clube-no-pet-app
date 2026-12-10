@@ -4,7 +4,7 @@ import { recordAdminAction } from "@/lib/admin-audit";
 import { getAdminSession } from "@/lib/admin-auth";
 import { deliverAccountCode, resendConfig } from "@/lib/account-email-code";
 import { hotmartProvider } from "@/lib/hotmart";
-import { accessOverrides, resolveMembership } from "@/lib/membership";
+import { accessOverrides, requiresPaidSubscription, resolveMembership } from "@/lib/membership";
 import { issuePasswordSetupCode } from "@/lib/password";
 import { prisma } from "@/lib/prisma";
 import { deleteVaccinationFiles, listUserAttachmentFiles } from "@/lib/vaccination-storage";
@@ -90,6 +90,7 @@ export async function GET(_request: NextRequest, context: { params: Promise<{ id
     },
   });
 
+  const requirePaid = await requiresPaidSubscription();
   const { passwordHash, pushSubscriptions, sessions, pets, ...account } = user;
   return NextResponse.json({
     user: {
@@ -97,7 +98,7 @@ export async function GET(_request: NextRequest, context: { params: Promise<{ id
       needsPassword: passwordHash === null,
       petsCount: pets.length,
       pushDevices: pushSubscriptions.length,
-      membership: resolveMembership(account.accessOverride, subscriptions),
+      membership: resolveMembership(account.accessOverride, subscriptions, new Date(), requirePaid),
     },
     pets,
     sessions,

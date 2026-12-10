@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getAdminSession } from "@/lib/admin-auth";
 import { csvHeaders, toCsv } from "@/lib/csv";
 import { hotmartProvider } from "@/lib/hotmart";
-import { resolveMembership } from "@/lib/membership";
+import { requiresPaidSubscription, resolveMembership } from "@/lib/membership";
 import { prisma } from "@/lib/prisma";
 import type { Prisma } from "@/generated/prisma/client";
 
@@ -61,10 +61,11 @@ export async function GET(request: NextRequest) {
     byEmail.set(subscription.email, list);
   }
 
+  const requirePaid = await requiresPaidSubscription();
   const rows = [
     ["Nome", "E-mail", "Acesso", "Cadastro", "Último acesso", "Pets", "Dispositivos push", "Assinatura"],
     ...users.map((user) => {
-      const membership = resolveMembership(user.accessOverride, byEmail.get(user.email) ?? []);
+      const membership = resolveMembership(user.accessOverride, byEmail.get(user.email) ?? [], new Date(), requirePaid);
       return [
         user.nome,
         user.email,

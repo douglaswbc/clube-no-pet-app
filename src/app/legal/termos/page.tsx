@@ -35,8 +35,9 @@ export default async function TermsPage() {
       <h2>1. Objeto</h2>
       <p>
         O Clube Nó Pet é uma área exclusiva para tutores de cães e gatos. O aplicativo oferece ficha de
-        identificação do pet, identificação por QR Code, controle de saúde, lembretes com notificações,
-        guia de passeio, receitas e organização dos dados do tutor e dos pets.
+        identificação do pet, identificação por QR Code com registro de acessos e compartilhamento voluntário
+        de localização por quem encontra o animal, controle de saúde, lembretes com notificações, guia de
+        passeio, receitas e organização dos dados do tutor e dos pets.
       </p>
       <p>
         O acesso é pessoal, individual e intransferível, vinculado ao e-mail usado na compra da assinatura ou
@@ -115,7 +116,9 @@ export default async function TermsPage() {
         <Link className="font-semibold text-[#934620] underline" href={legalPaths.privacy}>
           Política de Privacidade
         </Link>
-        . Você pode exportar e excluir seus dados pela aba Conta.
+        . Você pode exportar e excluir seus dados pela aba Conta. A localização compartilhada por um visitante
+        na página pública é usada apenas para auxiliar a recuperação do pet, fica visível somente para os
+        tutores autorizados e pode ser excluída na aba <strong>Localizações</strong>.
       </p>
 
       <h2>10. Legislação e foro</h2>

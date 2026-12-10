@@ -3,9 +3,10 @@
 ## Estrutura
 
 - `src/app/page.tsx` é a entrada da aplicação e renderiza `src/components/ClubeNoPetApp.tsx`.
-- `src/app/api/` contém as rotas de sessão, pets, lembretes, checklist, favoritos, Web Push e cron.
-- `src/components/tabs/` contém as telas de RG Pet, Saúde, Passeio e Petiscos. Os tipos compartilhados ficam em `src/types/app.ts` e os conteúdos estáticos em `src/data/`.
-- `src/lib/` centraliza o Prisma Client, a sessão e o envio de notificações. O esquema do banco fica em `prisma/schema.prisma`, a configuração do Prisma em `prisma.config.ts` e o cliente gerado (não versionado) em `src/generated/prisma`.
+- `src/app/api/` contém as rotas de sessão, pets, lembretes, checklist, favoritos, Web Push, cron, localizações/avistamentos do QR Code e administração.
+- `src/components/tabs/` contém as telas de RG Pet, Saúde, Passeio, Petiscos e a aba **Localizações**. Os tipos compartilhados ficam em `src/types/app.ts` e os conteúdos estáticos em `src/data/`.
+- `src/components/ConfirmDialog.tsx` é o diálogo padrão de confirmação. Use `confirmAction({...})` em vez de `window.confirm`/`alert`; `src/components/AppToasts.tsx` é montado no layout raiz e exibe os avisos de `src/lib/toast.ts`.
+- `src/lib/` centraliza o Prisma Client, a sessão, as notificações e os dados de localização (`pet-sighting.ts`, `sighting-notifications.ts`). O esquema do banco fica em `prisma/schema.prisma`, a configuração do Prisma em `prisma.config.ts` e o cliente gerado (não versionado) em `src/generated/prisma`.
 - `public/` contém o manifesto, o service worker e as imagens da aplicação.
 
 ## Alterações
@@ -14,13 +15,16 @@
 - Use os tipos e componentes existentes. Ao mudar o formato dos dados de uma API, confira também os componentes que a consomem.
 - Nas rotas com dados pessoais, use a sessão do servidor e confira se o registro pertence ao usuário autenticado antes de ler ou alterar dados.
 - Documente novas variáveis no `.env.example` e no README. Use o prefixo `NEXT_PUBLIC_` apenas para valores que podem ser enviados ao navegador. Preserve os segredos e o banco local fora do controle de versão.
-- Para alterações em notificações, confira a aba Saúde, a rota de cron e o service worker. Preserve o fuso `America/Sao_Paulo` no cálculo dos lembretes.
+- Configurações operacionais editáveis devem morar em `LegalSettings` e ser expostas em **Admin → Documentos legais e oferta → Configurações do sistema**, com a variável de ambiente como fallback. Nunca grave segredos (`JWT_SECRET`, `VAPID_PRIVATE_KEY`, `ADMIN_PASSWORD`, `CRON_SECRET`) no banco. Evite `NEXT_PUBLIC_*` para valores que precisam mudar sem rebuild: leia no servidor e passe por prop/API.
+- Para alterações em notificações, confira a aba Saúde, a aba Localizações, a rota de cron e o service worker. Preserve o fuso `America/Sao_Paulo` no cálculo dos lembretes e nunca exponha coordenadas na página pública.
+- Ao mexer na página pública `/encontrado/[token]`, mantenha a geolocalização apenas após ação explícita, os estados de erro previstos e o bloqueio de crawlers/prefetch. Preserve os QR Codes e links NFC já emitidos.
 
 ## Verificação
 
 - Instale dependências com `npm ci` para usar as versões do `package-lock.json`.
 - Ao alterar o esquema Prisma, sincronize um banco de desenvolvimento com `npm run db:push` ou rode `npm run db:generate` quando só precisar atualizar o cliente. Antes de aplicar uma alteração de esquema a um banco com dados importantes, faça backup.
-- Rode `npx tsc --noEmit` para verificar os tipos e `npm run build` para validar a compilação de produção quando a alteração afetar o aplicativo. Para mudanças em fluxos da interface ou nas APIs, exercite o fluxo afetado com `npm run dev`.
+- Rode `npx tsc --noEmit` para verificar os tipos, `npm test` para os testes puros e `npm run build` para validar a compilação de produção quando a alteração afetar o aplicativo. Para mudanças em fluxos da interface ou nas APIs, exercite o fluxo afetado com `npm run dev`.
+- Ao alterar as configurações do banco, confirme o fallback das variáveis e teste a leitura em uma página pública (metadados, sitemap e push) sem rebuild.
 
 <!-- BEGIN:nextjs-agent-rules -->
 

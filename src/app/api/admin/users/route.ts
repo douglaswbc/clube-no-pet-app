@@ -5,7 +5,7 @@ import { getAdminSession } from "@/lib/admin-auth";
 import { adminPagination } from "@/lib/admin-pagination";
 import { accountEmailSchema } from "@/lib/account-form";
 import { hotmartProvider } from "@/lib/hotmart";
-import { resolveMembership } from "@/lib/membership";
+import { requiresPaidSubscription, resolveMembership } from "@/lib/membership";
 import { issuePasswordSetupCode } from "@/lib/password";
 import { prisma } from "@/lib/prisma";
 import type { Prisma } from "@/generated/prisma/client";
@@ -76,6 +76,7 @@ export async function GET(request: NextRequest) {
     list.push(subscription);
     byEmail.set(subscription.email, list);
   }
+  const requirePaid = await requiresPaidSubscription();
 
   return NextResponse.json({
     users: users.map(({ passwordHash, sessions, _count, ...user }) => {
@@ -86,7 +87,7 @@ export async function GET(request: NextRequest) {
         lastAccessAt: sessions[0]?.lastSeenAt ?? null,
         petsCount: _count.pets,
         pushDevices: _count.pushSubscriptions,
-        membership: resolveMembership(user.accessOverride, userSubscriptions),
+        membership: resolveMembership(user.accessOverride, userSubscriptions, new Date(), requirePaid),
       };
     }),
     ...pagination,

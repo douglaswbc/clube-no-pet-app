@@ -13,7 +13,7 @@
     "db:prune": "tsx scripts/prune-data.ts",
     "db:backfill-tutors": "tsx scripts/backfill-pet-tutors.ts",
     "account:setup-code": "tsx scripts/issue-password-setup-code.ts",
-    "test": "tsx --test src/lib/membership.test.ts src/lib/billing-sync.test.ts src/lib/hotmart.test.ts"
+    "test": "tsx --test src/lib/membership.test.ts src/lib/billing-sync.test.ts src/lib/hotmart.test.ts src/lib/pet-sighting.test.ts"
   },
   "dependencies": {
     "@prisma/adapter-better-sqlite3": "^7.10.1",

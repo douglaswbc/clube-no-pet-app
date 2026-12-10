@@ -9,11 +9,11 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Não autorizado." }, { status: 401 });
   }
 
-  if (!ensureVapidConfigured()) {
+  if (!(await ensureVapidConfigured())) {
     return NextResponse.json(
       {
         error:
-          "Chaves VAPID não configuradas no servidor (.env). Configure NEXT_PUBLIC_VAPID_PUBLIC_KEY e VAPID_PRIVATE_KEY.",
+          "Chaves VAPID não configuradas no servidor. Informe a chave pública no painel administrativo e a chave privada em VAPID_PRIVATE_KEY.",
       },
       { status: 500 }
     );

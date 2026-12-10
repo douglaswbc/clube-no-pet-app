@@ -31,6 +31,17 @@ const cents = z.number("Informe o preço como número.").int().min(0, "O preço 
 
 const percent = z.number("Informe o percentual como número.").int().min(0).max(100);
 
+const optionalUrl = z.string("Informe a URL como texto.").trim().max(500, "Use até 500 caracteres.")
+  .refine((value) => {
+    if (!value) return true;
+    try {
+      const url = new URL(value);
+      return (url.protocol === "https:" || url.protocol === "http:") && !url.username && !url.password;
+    } catch {
+      return false;
+    }
+  }, "Informe uma URL http(s) válida, sem usuário e senha.");
+
 const legalSchema = z.object({
   companyName: z.string("Informe a razão social como texto.").trim().max(160, "Use até 160 caracteres."),
   cnpj: z.string("Informe o CNPJ como texto.").trim().max(20, "Use até 20 caracteres.")
@@ -47,6 +58,14 @@ const legalSchema = z.object({
   affiliateFirstPercent: percent,
   affiliateRecurringPercent: percent,
   affiliateAnnualPercent: percent,
+  siteUrl: optionalUrl,
+  storeUrl: optionalUrl,
+  alertEmail: optionalEmail,
+  requirePaidSubscription: z.boolean(),
+  sightingRetentionDays: z.number("Informe a retenção em dias.").int()
+    .min(1, "Use pelo menos 1 dia.").max(3650, "Use no máximo 3650 dias."),
+  vapidPublicKey: z.string("Informe a chave pública como texto.").trim().max(200, "Use até 200 caracteres."),
+  vapidSubject: z.string("Informe o assunto VAPID como texto.").trim().max(300, "Use até 300 caracteres."),
 });
 
 async function currentSettings(): Promise<LegalSettings> {
@@ -77,6 +96,23 @@ function describeOfferChanges(before: LegalSettings, after: LegalSettings): stri
   ) {
     changes.push("percentuais de comissão");
   }
+  return changes;
+}
+
+/** Descreve mudanças nas configurações operacionais do site. */
+function describeSettingsChanges(before: LegalSettings, after: LegalSettings): string[] {
+  const changes: string[] = [];
+  if (before.siteUrl !== after.siteUrl) changes.push("URL do site");
+  if (before.storeUrl !== after.storeUrl) changes.push("URL da loja");
+  if (before.alertEmail !== after.alertEmail) changes.push("e-mail de alertas");
+  if (before.requirePaidSubscription !== after.requirePaidSubscription) {
+    changes.push(`exigir assinatura ${after.requirePaidSubscription ? "ativado" : "desativado"}`);
+  }
+  if (before.sightingRetentionDays !== after.sightingRetentionDays) {
+    changes.push(`retenção de localizações para ${after.sightingRetentionDays} dias`);
+  }
+  if (before.vapidPublicKey !== after.vapidPublicKey) changes.push("chave pública VAPID");
+  if (before.vapidSubject !== after.vapidSubject) changes.push("assunto VAPID");
   return changes;
 }
 
@@ -115,8 +151,10 @@ export async function PUT(request: NextRequest) {
 
   const missing = missingLegalFields(settings);
   const offerChanges = describeOfferChanges(before, settings);
+  const settingsChanges = describeSettingsChanges(before, settings);
   const summaryParts: string[] = [];
   if (offerChanges.length) summaryParts.push(`Atualizou a oferta: ${offerChanges.join(", ")}`);
+  if (settingsChanges.length) summaryParts.push(`Atualizou configurações do site: ${settingsChanges.join(", ")}`);
   summaryParts.push(
     missing.length
       ? `Documentos legais ainda faltam: ${missing.map((field) => legalFieldLabels[field]).join(", ")}.`

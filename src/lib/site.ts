@@ -1,8 +1,15 @@
 /** Endereço público usado em metadados, sitemap e links absolutos. */
-export const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000").replace(/\/$/, "");
+export function resolveSiteUrl(settings: { siteUrl?: string } = {}) {
+  const configured = settings.siteUrl?.trim() || process.env.NEXT_PUBLIC_SITE_URL?.trim();
+  return (configured || "http://localhost:3000").replace(/\/$/, "");
+}
 
 /** Loja do Ateliê Nó Pet, usada no banner e como último fallback de compra. */
-export const storeUrl = process.env.NEXT_PUBLIC_STORE_URL || "https://atelienopet.com.br";
+export function resolveStoreUrl(settings: { storeUrl?: string } = {}) {
+  return settings.storeUrl?.trim() || process.env.NEXT_PUBLIC_STORE_URL?.trim() || defaultStoreUrl;
+}
+
+export const defaultStoreUrl = "https://atelienopet.com.br";
 
 /**
  * Preços padrão do clube. São usados apenas quando o painel administrativo
@@ -21,6 +28,7 @@ export interface OfferSettings {
   affiliateFirstPercent: number;
   affiliateRecurringPercent: number;
   affiliateAnnualPercent: number;
+  storeUrl?: string;
 }
 
 /** Oferta já resolvida, pronta para as páginas públicas. */
@@ -36,29 +44,24 @@ export interface Offer {
 }
 
 /**
- * Resolve preços e links da oferta.
- * O painel tem prioridade; em seguida vêm as variáveis de ambiente e, por
- * último, a loja do Ateliê, para nenhum botão ficar sem destino.
+ * Resolve preços e links da oferta. Preços e links vêm do banco (painel
+ * administrativo); quando não configurados, usam o padrão do código e a loja
+ * do Ateliê para nenhum botão ficar sem destino.
  */
 export function buildOffer(settings: OfferSettings): Offer {
   const monthlyCents = settings.priceMonthlyCents > 0 ? settings.priceMonthlyCents : defaultPriceMonthlyCents;
   const annualCents = settings.priceAnnualCents > 0 ? settings.priceAnnualCents : defaultPriceAnnualCents;
+  const storeUrl = resolveStoreUrl(settings);
 
-  const monthlyUrl =
-    settings.checkoutMonthlyUrl ||
-    process.env.NEXT_PUBLIC_CHECKOUT_MONTHLY_URL ||
-    process.env.NEXT_PUBLIC_CHECKOUT_URL ||
-    process.env.SUBSCRIPTION_RENEWAL_URL ||
-    storeUrl;
-
-  const annualUrl = settings.checkoutAnnualUrl || process.env.NEXT_PUBLIC_CHECKOUT_ANNUAL_URL || monthlyUrl;
+  const monthlyUrl = settings.checkoutMonthlyUrl || storeUrl;
+  const annualUrl = settings.checkoutAnnualUrl || monthlyUrl;
 
   return {
     monthlyCents,
     annualCents,
     monthlyUrl,
     annualUrl,
-    affiliateUrl: settings.affiliateUrl || process.env.NEXT_PUBLIC_AFFILIATE_URL || "",
+    affiliateUrl: settings.affiliateUrl || "",
     firstPercent: settings.affiliateFirstPercent,
     recurringPercent: settings.affiliateRecurringPercent,
     annualPercent: settings.affiliateAnnualPercent,

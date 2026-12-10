@@ -1,6 +1,7 @@
 "use client";
 
 import { notify } from "@/lib/toast";
+import { confirmAction } from "@/components/ConfirmDialog";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import {
   Activity,
@@ -156,6 +157,13 @@ interface LegalSettingsResponse extends Record<LegalField, string> {
   affiliateFirstPercent: number;
   affiliateRecurringPercent: number;
   affiliateAnnualPercent: number;
+  siteUrl: string;
+  storeUrl: string;
+  alertEmail: string;
+  requirePaidSubscription: boolean;
+  sightingRetentionDays: number;
+  vapidPublicKey: string;
+  vapidSubject: string;
   updatedAt: string | null;
   updatedBy: string;
 }
@@ -169,6 +177,13 @@ interface LegalFormValues extends Record<LegalField, string> {
   affiliateFirstPercent: string;
   affiliateRecurringPercent: string;
   affiliateAnnualPercent: string;
+  siteUrl: string;
+  storeUrl: string;
+  alertEmail: string;
+  requirePaidSubscription: boolean;
+  sightingRetentionDays: string;
+  vapidPublicKey: string;
+  vapidSubject: string;
 }
 
 interface LegalDocuments {
@@ -531,7 +546,14 @@ function UserDetailDialog({ user, onClose, onChanged }: {
   }
 
   async function revokeSessions() {
-    if (!window.confirm("Encerrar todas as sessões ativas deste usuário?")) return;
+    if (
+      !(await confirmAction({
+        title: "Encerrar todas as sessões?",
+        description: "Todos os dispositivos deste usuário precisarão entrar novamente.",
+        confirmLabel: "Encerrar sessões",
+        tone: "danger",
+      }))
+    ) return;
     setBusy("sessions");
     try {
       const result = await requestJson<{ revoked: number }>(`/api/admin/users/${encodeURIComponent(user.id)}`, {
@@ -764,6 +786,13 @@ function formFromLegalSettings(settings: LegalSettingsResponse): LegalFormValues
     affiliateFirstPercent: String(settings.affiliateFirstPercent),
     affiliateRecurringPercent: String(settings.affiliateRecurringPercent),
     affiliateAnnualPercent: String(settings.affiliateAnnualPercent),
+    siteUrl: settings.siteUrl,
+    storeUrl: settings.storeUrl,
+    alertEmail: settings.alertEmail,
+    requirePaidSubscription: settings.requirePaidSubscription,
+    sightingRetentionDays: String(settings.sightingRetentionDays),
+    vapidPublicKey: settings.vapidPublicKey,
+    vapidSubject: settings.vapidSubject,
   };
 }
 
@@ -796,6 +825,11 @@ function LegalDocumentsCard({ data, onSaved }: { data: LegalDocuments; onSaved: 
 
   const monthlyCents = brlToCents(values.priceMonthly);
   const annualCents = brlToCents(values.priceAnnual);
+  const retentionDays = (() => {
+    const parsed = Number.parseInt(values.sightingRetentionDays, 10);
+    if (!Number.isFinite(parsed)) return 365;
+    return Math.min(3650, Math.max(1, parsed));
+  })();
 
   function update<K extends keyof LegalFormValues>(field: K, value: LegalFormValues[K]) {
     setValues((current) => ({ ...current, [field]: value }));
@@ -823,6 +857,13 @@ function LegalDocumentsCard({ data, onSaved }: { data: LegalDocuments; onSaved: 
           affiliateFirstPercent: percentValue(values.affiliateFirstPercent),
           affiliateRecurringPercent: percentValue(values.affiliateRecurringPercent),
           affiliateAnnualPercent: percentValue(values.affiliateAnnualPercent),
+          siteUrl: values.siteUrl.trim(),
+          storeUrl: values.storeUrl.trim(),
+          alertEmail: values.alertEmail.trim(),
+          requirePaidSubscription: values.requirePaidSubscription,
+          sightingRetentionDays: retentionDays,
+          vapidPublicKey: values.vapidPublicKey.trim(),
+          vapidSubject: values.vapidSubject.trim(),
         }),
       });
       setValues(formFromLegalSettings(result.settings));
@@ -1030,6 +1071,103 @@ function LegalDocumentsCard({ data, onSaved }: { data: LegalDocuments; onSaved: 
           </p>
         </div>
 
+        <div className="rounded-2xl border border-[#533827]/10 bg-[#FAF7F2] p-4">
+          <h3 className="font-heading text-sm font-bold text-[#533827]">Configurações do sistema</h3>
+          <p className="mt-0.5 text-xs leading-relaxed text-[#533827]/75">
+            Aplicadas na hora, sem novo build na VPS. Campos vazios usam a variável de ambiente
+            correspondente; a chave privada VAPID continua apenas no servidor.
+          </p>
+
+          <div className="mt-3 grid gap-3 sm:grid-cols-2">
+            <div>
+              <label htmlFor="system-site-url" className="mb-1 block text-xs font-semibold text-[#533827]">URL pública do site</label>
+              <input
+                id="system-site-url"
+                type="url"
+                className={`${input} w-full`}
+                value={values.siteUrl}
+                placeholder="https://app.clubedopet.com.br"
+                onChange={(event) => update("siteUrl", event.target.value)}
+              />
+              <p className="mt-1 text-[11px] text-[#533827]/65">Usada em metadados, sitemap, robots e links absolutos.</p>
+            </div>
+            <div>
+              <label htmlFor="system-store-url" className="mb-1 block text-xs font-semibold text-[#533827]">URL da loja</label>
+              <input
+                id="system-store-url"
+                type="url"
+                className={`${input} w-full`}
+                value={values.storeUrl}
+                placeholder="https://atelienopet.com.br"
+                onChange={(event) => update("storeUrl", event.target.value)}
+              />
+              <p className="mt-1 text-[11px] text-[#533827]/65">Fallback de compra e link do rodapé.</p>
+            </div>
+            <div>
+              <label htmlFor="system-alert-email" className="mb-1 block text-xs font-semibold text-[#533827]">E-mail de alertas operacionais</label>
+              <input
+                id="system-alert-email"
+                type="email"
+                className={`${input} w-full`}
+                value={values.alertEmail}
+                placeholder="equipe@seudominio.com.br"
+                onChange={(event) => update("alertEmail", event.target.value)}
+              />
+            </div>
+            <div>
+              <label htmlFor="system-retention" className="mb-1 block text-xs font-semibold text-[#533827]">Retenção de localizações (dias)</label>
+              <input
+                id="system-retention"
+                type="number"
+                min={1}
+                max={3650}
+                step={1}
+                className={`${input} w-full`}
+                value={values.sightingRetentionDays}
+                onChange={(event) => update("sightingRetentionDays", event.target.value)}
+              />
+              <p className="mt-1 text-[11px] text-[#533827]/65">Usada pelo script de limpeza de dados.</p>
+            </div>
+            <div>
+              <label htmlFor="system-vapid-public" className="mb-1 block text-xs font-semibold text-[#533827]">Chave pública VAPID</label>
+              <input
+                id="system-vapid-public"
+                type="text"
+                className={`${input} w-full`}
+                value={values.vapidPublicKey}
+                placeholder="BEl62iUYgUivxIkv69yViEuiBIa..."
+                onChange={(event) => update("vapidPublicKey", event.target.value)}
+              />
+            </div>
+            <div>
+              <label htmlFor="system-vapid-subject" className="mb-1 block text-xs font-semibold text-[#533827]">Assunto VAPID</label>
+              <input
+                id="system-vapid-subject"
+                type="text"
+                className={`${input} w-full`}
+                value={values.vapidSubject}
+                placeholder="mailto:contato@seudominio.com.br"
+                onChange={(event) => update("vapidSubject", event.target.value)}
+              />
+            </div>
+          </div>
+
+          <label className="mt-3 flex items-start gap-2 text-sm text-[#533827]">
+            <input
+              type="checkbox"
+              className="mt-0.5 h-4 w-4"
+              checked={values.requirePaidSubscription}
+              onChange={(event) => update("requirePaidSubscription", event.target.checked)}
+            />
+            <span>
+              Exigir assinatura ativa para liberar o acesso ao clube.
+              <span className="block text-[11px] text-[#533827]/65">
+                Quando desligado, contas sem assinatura continuam com acesso pelo cadastro existente.
+              </span>
+            </span>
+          </label>
+        </div>
+
         <div className="flex flex-wrap items-center gap-2">
           <button type="submit" className="club-button club-button-primary" disabled={saving}>
             {saving ? "Salvando…" : "Salvar alterações"}
@@ -1163,7 +1301,14 @@ function Dashboard({ adminEmail }: { adminEmail: string }) {
   }
 
   async function unlinkSubscription(id: string) {
-    if (!window.confirm("Desvincular esta assinatura da conta atual?")) return;
+    if (
+      !(await confirmAction({
+        title: "Desvincular assinatura?",
+        description: "A assinatura deixará de liberar o acesso desta conta.",
+        confirmLabel: "Desvincular",
+        tone: "danger",
+      }))
+    ) return;
     setBusy(id);
     try {
       await requestJson(`/api/admin/billing/${encodeURIComponent(id)}`, { method: "DELETE" });

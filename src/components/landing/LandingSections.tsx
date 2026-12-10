@@ -9,6 +9,7 @@ import {
   IdCard,
   Leaf,
   LockKeyhole,
+  MapPin,
   QrCode,
   Smartphone,
   Sparkles,
@@ -44,7 +45,13 @@ const features = [
     icon: IdCard,
     title: "RG Oficial Pet",
     text: "Uma ficha bonita e completa com foto, tutor, vacinas, alergias e contatos. Gere o QR Code, baixe em PNG ou PDF e ative o modo perdido quando precisar.",
-    chips: ["QR Code", "Modo perdido", "PNG e PDF"],
+    chips: ["QR Code", "Modo perdido", "Localizações"],
+  },
+  {
+    icon: MapPin,
+    title: "Encontrou este pet?",
+    text: "Quem achar seu pet pode enviar a localização em um toque, sem cadastro. O tutor recebe no push e acompanha cada avistamento no RG, com controle de privacidade.",
+    chips: ["Geolocalização", "Push", "LGPD"],
   },
   {
     icon: HeartPulse,
@@ -153,7 +160,7 @@ export function LandingFeatures() {
           <div className="max-w-2xl">
             <p className="text-xs font-bold uppercase tracking-[0.18em] text-[#934620]">O que tem dentro</p>
             <h2 className="mt-2 font-heading text-3xl font-bold tracking-tight text-[#533827] sm:text-4xl">
-              Um clube, quatro cuidados.
+              Um clube, cuidado do começo ao fim.
             </h2>
             <p className="mt-3 text-base leading-relaxed text-[#533827]/80">
               Conteúdo organizado para consultar em segundos, na tela do celular, na hora em que a

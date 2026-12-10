@@ -45,6 +45,14 @@ model LegalSettings {
   affiliateFirstPercent     Int      @default(50)
   affiliateRecurringPercent Int      @default(20)
   affiliateAnnualPercent    Int      @default(20)
+  // Configurações operacionais editáveis pelo painel, sem precisar de rebuild.
+  siteUrl                   String   @default("")
+  storeUrl                  String   @default("")
+  alertEmail                String   @default("")
+  requirePaidSubscription   Boolean  @default(false)
+  sightingRetentionDays     Int      @default(365)
+  vapidPublicKey            String   @default("")
+  vapidSubject              String   @default("")
   updatedAt                 DateTime @updatedAt
   updatedBy                 String   @default("")
 }
@@ -129,6 +137,9 @@ model Pet {
   lastSeenNote   String           @default("")
   lastSeenMapUrl String           @default("")
   notes          String           @default("")
+  notifySightingViews     Boolean @default(false)
+  notifySightingLocations Boolean @default(true)
+  notifySightingLostMode  Boolean @default(true)
   createdAt      DateTime         @default(now())
   updatedAt      DateTime         @updatedAt
   reminders      HealthReminder[]
@@ -136,8 +147,32 @@ model Pet {
   emergencyInfo  PetEmergencyInfo?
   vaccinations   Vaccination[]
   weights        WeightEntry[]
+  sightings      PetSighting[]
 
   @@index([userId])
+}
+
+model PetSighting {
+  id                 String    @id @default(cuid())
+  petId              String
+  pet                Pet       @relation(fields: [petId], references: [id], onDelete: Cascade)
+  shareToken         String    @unique
+  dedupeKey          String    @default("")
+  latitude           Float?
+  longitude          Float?
+  accuracy           Float?
+  source             String    @default("link")
+  status             String    @default("viewed")
+  locationNote       String    @default("")
+  confirmedAt        DateTime?
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
+  locationSharedAt   DateTime?
+  notificationSentAt DateTime?
+
+  @@index([petId, createdAt])
+  @@index([petId, status])
+  @@index([dedupeKey])
 }
 
 model PetTutor {

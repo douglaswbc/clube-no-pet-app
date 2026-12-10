@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect, useCallback } from "react";
+import { confirmAction } from "@/components/ConfirmDialog";
 import {
   IdCard,
   HeartPulse,
@@ -35,6 +36,9 @@ type TabId = "rg" | "saude" | "passeio" | "petiscos" | "conta";
 interface ClubeNoPetAppProps {
   initialUser: SessionUser | null;
   initialTab?: string;
+  initialPetId?: string;
+  initialRgSection?: string;
+  storeUrl: string;
 }
 
 interface ReminderSummary {
@@ -45,6 +49,9 @@ interface ReminderSummary {
 export default function ClubeNoPetApp({
   initialUser,
   initialTab,
+  initialPetId,
+  initialRgSection,
+  storeUrl,
 }: ClubeNoPetAppProps) {
   const [user, setUser] = useState<SessionUser | null>(initialUser);
   const [activeTab, setActiveTab] = useState<TabId>(() => {
@@ -75,9 +82,6 @@ export default function ClubeNoPetApp({
   const [formDirty, setFormDirty] = useState(false);
   const [acceptingTerms, setAcceptingTerms] = useState(false);
 
-  const storeUrl =
-    process.env.NEXT_PUBLIC_STORE_URL || "https://atelienopet.com.br";
-
   // Register Service Worker proactively for PWA installability
   useEffect(() => {
     if (typeof window !== "undefined" && "serviceWorker" in navigator) {
@@ -104,9 +108,10 @@ export default function ClubeNoPetApp({
         const petsData = await petsRes.json();
         const loadedPets: Pet[] = petsData.pets || [];
         setPets(loadedPets);
-        setSelectedPetId((prev) =>
-          loadedPets.some((p) => p.id === prev) ? prev : loadedPets[0]?.id || ""
-        );
+        setSelectedPetId((prev) => {
+          const preferred = prev || initialPetId || "";
+          return loadedPets.some((p) => p.id === preferred) ? preferred : loadedPets[0]?.id || "";
+        });
       }
 
       if (checklistRes.ok) {
@@ -123,7 +128,7 @@ export default function ClubeNoPetApp({
     } finally {
       setLoadingData(false);
     }
-  }, []);
+  }, [initialPetId]);
 
   useEffect(() => {
     if (user && user.membership?.allowed !== false) {
@@ -163,9 +168,15 @@ export default function ClubeNoPetApp({
     return () => window.removeEventListener("beforeunload", warn);
   }, [formDirty]);
 
-  const confirmLeaveEditor = () =>
-    !formDirty ||
-    window.confirm("Você tem alterações não salvas no RG do pet. Sair mesmo assim?");
+  const confirmLeaveEditor = async () => {
+    if (!formDirty) return true;
+    return confirmAction({
+      title: "Sair do editor?",
+      description: "Você tem alterações não salvas no RG do pet. Sair mesmo assim?",
+      confirmLabel: "Sair sem salvar",
+      tone: "danger",
+    });
+  };
 
   const acceptTerms = async () => {
     setAcceptingTerms(true);
@@ -227,7 +238,7 @@ export default function ClubeNoPetApp({
   };
 
   const handleLogout = async () => {
-    if (!confirmLeaveEditor()) return;
+    if (!(await confirmLeaveEditor())) return;
     await fetch("/api/auth/logout", { method: "POST" });
     window.location.href = "/";
   };
@@ -380,6 +391,7 @@ export default function ClubeNoPetApp({
                   openTab("saude");
                 }}
                 onEditingChange={(editing, dirty) => setFormDirty(Boolean(editing && dirty))}
+                initialSection={initialRgSection}
               />
             )}
 
@@ -461,9 +473,9 @@ export default function ClubeNoPetApp({
                 <button
                   key={tab.id}
                   type="button"
-                  onClick={() => {
+                  onClick={async () => {
                     if (tab.id === activeTab) return;
-                    if (!confirmLeaveEditor()) return;
+                    if (!(await confirmLeaveEditor())) return;
                     if (tab.id !== "rg") setHealthFilterPetId("");
                     openTab(tab.id);
                   }}

@@ -15,6 +15,7 @@ export interface PushStatusResult {
   status: PushState;
   deviceCount: number;
   configured: boolean;
+  publicKey: string;
   refresh: () => Promise<void>;
   setStatus: (status: PushState) => void;
 }
@@ -22,7 +23,8 @@ export interface PushStatusResult {
 export function usePushStatus(): PushStatusResult {
   const [status, setStatus] = useState<PushState>("checking");
   const [deviceCount, setDeviceCount] = useState(0);
-  const configured = Boolean(process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY);
+  const [publicKey, setPublicKey] = useState("");
+  const configured = Boolean(publicKey);
 
   const refresh = useCallback(async () => {
     if (!pushSupported()) {
@@ -41,9 +43,10 @@ export function usePushStatus(): PushStatusResult {
         headers: subscription ? { "x-push-endpoint": subscription.endpoint } : undefined,
       });
       if (!response.ok) throw new Error("Falha ao consultar a inscrição");
-      const data = await response.json() as { subscribed?: boolean; total?: number };
+      const data = await response.json() as { subscribed?: boolean; total?: number; publicKey?: string };
       const total = typeof data.total === "number" ? data.total : data.subscribed ? 1 : 0;
       setDeviceCount(total);
+      if (typeof data.publicKey === "string") setPublicKey(data.publicKey);
 
       if (!subscription || Notification.permission !== "granted") {
         setStatus("inactive");
@@ -64,5 +67,5 @@ export function usePushStatus(): PushStatusResult {
     return () => window.removeEventListener("focus", onFocus);
   }, [refresh]);
 
-  return { status, deviceCount, configured, refresh, setStatus };
+  return { status, deviceCount, configured, publicKey, refresh, setStatus };
 }

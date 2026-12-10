@@ -4,6 +4,7 @@ import { AlertTriangle, MapPin, PawPrint, Phone, Syringe } from "lucide-react";
 import { prisma } from "@/lib/prisma";
 import { formatCep } from "@/lib/pet-address";
 import { formatPetId, recoveryDialNumber } from "@/lib/pet-recovery";
+import PetSightingPanel from "@/components/tabs/PetSightingPanel";
 
 export const dynamic = "force-dynamic";
 
@@ -129,7 +130,7 @@ export default async function FoundPetPage({ params }: { params: Promise<{ token
         <div className="mb-5 flex h-12 w-12 items-center justify-center rounded-2xl bg-[#F8ECE3] text-[#934620]">
           <PawPrint aria-hidden="true" className="h-6 w-6" />
         </div>
-        <p className="text-sm font-semibold text-[#934620]">Encontrou este pet?</p>
+        <p className="text-sm font-semibold text-[#934620]">Identificação do pet</p>
         <h1 className="mt-1 break-words font-heading text-3xl font-bold">{pet.name}</h1>
         <p className="mt-2 text-sm text-[#533827]/80">
           {pet.species}
@@ -173,6 +174,8 @@ export default async function FoundPetPage({ params }: { params: Promise<{ token
             </div>
           </section>
         )}
+
+        <PetSightingPanel token={token} petName={pet.name} lostMode={pet.lostMode} />
 
         {hasEmergency && (
           <section aria-labelledby="found-pet-emergency" className="mt-6 rounded-2xl bg-[#FAF7F2] p-4">

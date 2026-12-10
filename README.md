@@ -29,29 +29,32 @@ Edite o `.env` antes de iniciar. Para gerar um segredo, execute `node -p "requir
 | `JWT_SECRET` | Segredo usado nos tokens de sessão e na geração dos códigos de e-mail. Em produção o app exige pelo menos 32 caracteres e não inicia sem ele. |
 | `ADMIN_EMAIL` e `ADMIN_PASSWORD` | Login exclusivo do painel `/admin`. |
 | `ADMIN_SESSION_SECRET` | Segredo independente para a sessão administrativa. |
-| `ALERT_EMAIL` | Destino dos avisos de falha nos lembretes. Vazio usa `ADMIN_EMAIL`. |
+| `ALERT_EMAIL` | Destino dos avisos de falha nos lembretes. O painel administrativo tem prioridade; vazio usa `ADMIN_EMAIL`. |
 | `ERROR_WEBHOOK_URL` | Webhook opcional que recebe os erros de servidor em JSON. |
 | `HOTMART_HOTTOK` | Token da aba **Autenticação** do webhook da Hotmart. |
 | `HOTMART_PRODUCT_ID` | ID numérico do produto de assinatura do Clube na Hotmart. |
 | `HOTMART_ALLOW_TRIAL` | Use `true` somente se a oferta for teste grátis com compra de valor zero. |
 | `RESEND_API_KEY` | Chave do servidor com permissão de envio no Resend. |
 | `RESEND_FROM_EMAIL` | Remetente em domínio verificado, por exemplo `Clube Nó Pet <acesso@seudominio.com.br>`. |
-| `REQUIRE_PAID_SUBSCRIPTION` | Use `true` para exigir assinatura vigente também dos cadastros sem vínculo de cobrança. |
-| `NEXT_PUBLIC_STORE_URL` | Endereço da loja exibido no rodapé. |
-| `NEXT_PUBLIC_SITE_URL` | Endereço público do site, usado em metadados, `robots.txt` e `sitemap.xml`. Defina antes do build, pois as rotas estáticas usam o valor compilado. |
+| `REQUIRE_PAID_SUBSCRIPTION` | Use `true` para exigir assinatura vigente também dos cadastros sem vínculo de cobrança. O painel administrativo tem prioridade. |
+| `NEXT_PUBLIC_STORE_URL` | Fallback do endereço da loja exibido no rodapé. O painel administrativo tem prioridade. |
+| `NEXT_PUBLIC_SITE_URL` | Fallback do endereço público do site, usado em metadados, `robots.txt` e `sitemap.xml`. O painel administrativo tem prioridade e a alteração vale sem novo build. |
 | `NEXT_PUBLIC_CHECKOUT_URL` | Link genérico de checkout da Hotmart, usado como fallback dos botões de compra. Vazio usa `SUBSCRIPTION_RENEWAL_URL` e, por último, `NEXT_PUBLIC_STORE_URL`. |
 | `NEXT_PUBLIC_CHECKOUT_MONTHLY_URL` | Checkout do plano mensal. O painel administrativo tem prioridade sobre esta variável. |
 | `NEXT_PUBLIC_CHECKOUT_ANNUAL_URL` | Checkout do plano anual. O painel administrativo tem prioridade; vazio usa o link do mensal. |
 | `NEXT_PUBLIC_AFFILIATE_URL` | Link do programa de afiliados. O painel administrativo tem prioridade; vazio esconde a chamada de afiliados. |
 | `SUBSCRIPTION_RENEWAL_URL` | URL HTTPS do checkout ou portal de renovação que abre na aba Conta. Vazio usa `NEXT_PUBLIC_CHECKOUT_MONTHLY_URL` e `NEXT_PUBLIC_CHECKOUT_URL`. |
-| `NEXT_PUBLIC_VAPID_PUBLIC_KEY` | Chave pública para ativar notificações no navegador. |
-| `VAPID_PRIVATE_KEY` | Chave privada para envio de notificações pelo servidor. |
-| `VAPID_SUBJECT` | Contato do remetente, por exemplo `mailto:contato@atelienopet.com.br`. |
+| `NEXT_PUBLIC_VAPID_PUBLIC_KEY` | Fallback da chave pública para ativar notificações no navegador. O painel administrativo tem prioridade. |
+| `VAPID_PRIVATE_KEY` | Chave privada para envio de notificações pelo servidor. Permanece exclusivamente no servidor. |
+| `VAPID_SUBJECT` | Fallback do contato do remetente, por exemplo `mailto:contato@atelienopet.com.br`. O painel administrativo tem prioridade. |
 | `VACCINATION_UPLOAD_DIR` | Pasta dos anexos de vacinas. Vazio usa `prisma/uploads/vaccinations`. |
 | `BACKUP_DIR` | Pasta das cópias do banco e dos anexos. Padrão: `backups`. |
 | `BACKUP_KEEP` | Quantidade de cópias mantidas pelo script de backup. Padrão: `14`. |
 | `BACKUP_INCLUDE_UPLOADS` | Use `false` para copiar apenas o banco. Padrão: `true`. |
 | `CRON_SECRET` | Segredo exigido pela rota de verificação dos lembretes. |
+| `SIGHTING_RETENTION_DAYS` | Fallback dos dias de retenção dos acessos e avistamentos do QR Code. O painel administrativo tem prioridade. Padrão: `365`. |
+
+As configurações operacionais que mudam com frequência — URL pública do site, URL da loja, e-mail de alertas, exigência de assinatura, retenção de localizações, chave pública e assunto VAPID — podem ser definidas em **Admin → Documentos legais e oferta → Configurações do sistema**. Elas são lidas do banco a cada requisição e passam a valer imediatamente, sem novo build na VPS. As variáveis de ambiente acima continuam como fallback para instalações existentes. Segredos como `JWT_SECRET`, `VAPID_PRIVATE_KEY`, `ADMIN_PASSWORD`, `CRON_SECRET` e `DATABASE_URL` permanecem apenas no ambiente do servidor.
 
 Inicialize o banco e inicie o servidor:
 
@@ -76,7 +79,7 @@ Abra `/admin` e use o e-mail e a senha administrativos do `.env`. O painel organ
 - **Visão geral** — indicadores de usuários, assinaturas, pets, lembretes, dispositivos push e sessões ativas, com alertas de vencimentos, lembretes atrasados e contas sem senha.
 - **Usuários** — busca por nome ou e-mail e filtros de acesso, contas sem senha, sem pets e sem notificações. Cada cadastro mostra último acesso, pets e dispositivos push. **Detalhes** abre a ficha completa e permite alterar o acesso, encerrar sessões, enviar redefinição de senha ou gerar um código de primeiro acesso. A lista pode ser exportada em CSV.
 - **Assinaturas** — filtros por e-mail, status e vencimento em sete dias, além dos vínculos com contas do Clube. É possível vincular, desvincular e exportar as assinaturas em CSV.
-- **Documentos legais e oferta** — dados cadastrais exibidos nos Termos de Uso, na Política de Privacidade e na Política de Cancelamento e Reembolso, além dos preços, checkouts mensal e anual, link do programa de afiliados e percentuais de comissão. Tudo o que é salvo aqui vale imediatamente no site, sem novo build. A lista mostra o que ainda falta preencher e há links para conferir as páginas.
+- **Documentos legais e oferta** — dados cadastrais exibidos nos Termos de Uso, na Política de Privacidade e na Política de Cancelamento e Reembolso, além dos preços, checkouts mensal e anual, link do programa de afiliados e percentuais de comissão. Também reúne as **Configurações do sistema**: URL pública do site, URL da loja, e-mail de alertas, exigência de assinatura, retenção de localizações e chave pública/assunto VAPID. Tudo o que é salvo aqui vale imediatamente no site, sem novo build. A lista mostra o que ainda falta preencher e há links para conferir as páginas.
 - **Operações** — execução manual da verificação de lembretes, resultado da última execução do cron, teste de entrega de e-mail e a auditoria das ações administrativas.
 
 O login administrativo limita tentativas por IP e por e-mail e registra entrada, saída e ações sensíveis na auditoria. O limite fica em memória e é reiniciado com o processo. Cadastros sem assinatura vinculada mantêm o acesso existente por padrão. Uma suspensão permite que o titular abra a aba **Conta** para renovar a assinatura e gerenciar seus dados. Após atualizar o código, execute `npm run db:push` para criar as tabelas de auditoria e de execuções de lembretes.
@@ -117,6 +120,19 @@ O app inclui um `robots.txt` que libera as páginas públicas e bloqueia `/admin
 
 Em **Identificação por QR Code**, o tutor pode ativar uma página pública do pet e escolher se o endereço cadastrado deve aparecer nela. O código faz parte do RG exportado em PNG. Use o app no endereço público onde ele ficará hospedado antes de gerar o PNG para que a leitura funcione fora da sua rede. Ao desativar o QR Code, o link anterior expira.
 
+### Acessos e localizações compartilhadas
+
+Cada abertura real da página pública do QR Code registra um acesso com data e horário. A página ganhou a seção **Encontrou este pet?**, que explica a finalidade e só pede a localização depois de um toque em **Enviar minha localização ao tutor**. O navegador pede a permissão nativa, usa `navigator.geolocation.getCurrentPosition()` e envia latitude, longitude e precisão ao servidor. Quem encontrou o pet também pode informar um endereço ou ponto de referência sem compartilhar coordenadas. Em caso de permissão negada, localização indisponível, tempo esgotado, navegador incompatível ou falha de conexão, a página mostra uma mensagem clara, permite tentar novamente e mantém os contatos do tutor visíveis.
+
+O visitante não precisa de conta, instalação ou login. Nenhum nome, telefone, e-mail ou identificador de dispositivo do visitante é armazenado. A localização compartilhada aparece apenas para os tutores autenticados, nunca na página pública, e é diferente do endereço residencial cadastrado no RG Pet.
+
+No **RG Pet**, a aba **Localizações** mostra o total de acessos, o total de localizações compartilhadas, o último acesso, a última localização e o indicador do modo pet perdido. O histórico é paginado, diferencia acesso, localização compartilhada e localização manual, abre cada coordenada no Google Maps e permite confirmar um avistamento como último local visto ou excluir o registro. A confirmação é sempre uma ação explícita do tutor e não altera os campos automaticamente.
+
+Os avisos reutilizam as notificações Web Push já configuradas. Localizações compartilhadas são notificadas por padrão; avisos de simples acessos são opcionais e ficam desligados. Com o modo pet perdido ativo, a mensagem passa a ser **Possível avistamento de [nome do pet]!**. Uma falha no envio não desfaz o registro da localização. A preferência fica na própria aba **Localizações** e o toque na notificação abre a seção do pet correspondente.
+
+Os QR Codes já emitidos continuam válidos. Como o mesmo endereço pode ser aberto por link compartilhado, NFC ou digitação, o acesso não é classificado como leitura comprovada do QR Code. Para etiquetas NFC novas, o link pode incluir `?origem=nfc`; para QR Codes impressos sem esse parâmetro, a origem fica registrada como link público. Registros de acesso e avistamentos são removidos junto com o pet e pela rotina `npm run db:prune` após o prazo de retenção configurado em **Admin → Documentos legais e oferta** (ou `SIGHTING_RETENTION_DAYS` como fallback). A estrutura `PetSighting` permite adicionar fontes futuras, como rastreadores GPS físicos, sem alterar o fluxo atual.
+
+
 Para uma placa de identificação, baixe o QR Code avulso em **PNG** ou **SVG**. Para NFC, copie o link público e grave-o como URL na etiqueta. O tutor pode compartilhar o nome e o telefone de emergência. Na página pública, **Abrir no mapa** envia ao Google Maps os campos necessários para buscar o endereço publicado.
 
 ### Tutores e ficha de saúde
@@ -125,7 +141,7 @@ No formulário do **RG Pet**, o tutor principal já vem preenchido com os dados 
 
 O RG pode ser baixado em **PNG**, impresso ou salvo em **PDF** pela caixa de impressão do navegador e compartilhado pelo menu do sistema ou pela cópia do link público.
 
-O RG do pet organiza o conteúdo em abas horizontais: **RG** (cartão, próximo cuidado e ações), **Emergência**, **Vacinas**, **Peso** e **Identificação** (QR Code, modo pet perdido e endereço). As abas podem ser percorridas pelo teclado com as setas, Home e End. Os registros de saúde ficam em:
+O RG do pet organiza o conteúdo em abas horizontais: **RG** (cartão, próximo cuidado e ações), **Emergência**, **Vacinas**, **Peso**, **Identificação** (QR Code, modo pet perdido e endereço) e **Localizações** (acessos e avistamentos). As abas podem ser percorridas pelo teclado com as setas, Home e End. Os registros de saúde ficam em:
 
 - **Ficha de emergência** — veterinário, clínica, telefone, microchip, tipo sanguíneo, alergias e plano de saúde. Os dados essenciais também aparecem na página pública do QR Code.
 - **Carteira de vacinas** — histórico com data aplicada, próxima dose, veterinário, observações e anexo opcional em PDF ou imagem (até 5 MB).
@@ -141,7 +157,7 @@ No **RG Pet**, ative **Modo pet perdido** enquanto estiver procurando o pet. Inf
 
 ### Privacidade, sessões e uso offline
 
-Na aba **Conta**, **Baixar meus dados (JSON)** exporta uma cópia dos dados pessoais do titular, incluindo pets, tutores, lembretes, vacinas, pesos, checklist, favoritos e dispositivos de notificação. A exportação não inclui senhas nem códigos de acesso. **Sessões ativas** lista os dispositivos conectados e permite sair de todos os outros, mantendo apenas a sessão atual.
+Na aba **Conta**, **Baixar meus dados (JSON)** exporta uma cópia dos dados pessoais do titular, incluindo pets, tutores, lembretes, vacinas, pesos, checklist, favoritos, acessos e localizações do QR Code e dispositivos de notificação. A exportação não inclui senhas, códigos de acesso nem os tokens internos de compartilhamento. **Sessões ativas** lista os dispositivos conectados e permite sair de todos os outros, mantendo apenas a sessão atual.
 
 O aplicativo registra um service worker que guarda os arquivos estáticos e a página `offline.html`. Sem conexão, o app mostra a página de aviso; as páginas já visitadas podem continuar disponíveis pelo cache do navegador. Os dados são recarregados quando a conexão volta.
 
@@ -165,9 +181,9 @@ Remove-Item Env:DATABASE_URL
 
 ## Notificações push
 
-As chaves VAPID podem ficar vazias se você quiser usar o aplicativo sem notificações. Para configurá-las, gere um par com `npx web-push generate-vapid-keys`, preencha as variáveis VAPID e reinicie o servidor. Na aba **Saúde**, em **Notificações de saúde**, use **Ativar Lembretes** e depois **Enviar teste** em um navegador compatível, no localhost ou em HTTPS. Use **Desativar** para parar de receber notificações neste dispositivo.
+As chaves VAPID podem ficar vazias se você quiser usar o aplicativo sem notificações. Para configurá-las, gere um par com `npx web-push generate-vapid-keys` e informe a chave pública e o assunto em **Admin → Documentos legais e oferta → Configurações do sistema**. A chave privada continua em `VAPID_PRIVATE_KEY`. A chave pública também pode ser lida de `NEXT_PUBLIC_VAPID_PUBLIC_KEY` como fallback. Na aba **Saúde**, em **Notificações de saúde**, use **Ativar Lembretes** e depois **Enviar teste** em um navegador compatível, no localhost ou em HTTPS. Use **Desativar** para parar de receber notificações neste dispositivo.
 
-Para enviar lembretes automaticamente, configure um agendador externo para chamar `GET /api/cron/check-reminders` com o cabeçalho `Authorization: Bearer <CRON_SECRET>` (ou `x-cron-secret`). O segredo não é aceito na URL. Cada execução fica registrada e pode ser acompanhada em **Operações** no painel administrativo. Quando uma execução falha, o app envia um aviso para `ALERT_EMAIL` (ou `ADMIN_EMAIL`).
+Para enviar lembretes automaticamente, configure um agendador externo para chamar `GET /api/cron/check-reminders` com o cabeçalho `Authorization: Bearer <CRON_SECRET>` (ou `x-cron-secret`). O segredo não é aceito na URL. Cada execução fica registrada e pode ser acompanhada em **Operações** no painel administrativo. Quando uma execução falha, o app envia um aviso para o e-mail configurado no painel administrativo ou, como fallback, para `ALERT_EMAIL`/`ADMIN_EMAIL`.
 
 ## Monitoramento, backup e manutenção
 
@@ -189,11 +205,11 @@ Quando a verificação de lembretes falha, ou quando todos os envios de uma exec
 
 ### Limpeza e retenção
 
-`npm run db:prune` remove sessões expiradas ou revogadas há mais de 30 dias, códigos de e-mail vencidos há mais de 7 dias, auditoria com mais de 180 dias, execuções de lembretes com mais de 90 dias e eventos de cobrança com mais de 5 anos. O comando também apaga anexos de vacina sem registro correspondente, preservando arquivos das últimas 24 horas. A retenção está descrita na Política de Privacidade.
+`npm run db:prune` remove sessões expiradas ou revogadas há mais de 30 dias, códigos de e-mail vencidos há mais de 7 dias, auditoria com mais de 180 dias, execuções de lembretes com mais de 90 dias, eventos de cobrança com mais de 5 anos e acessos/avistamentos do QR Code além de `SIGHTING_RETENTION_DAYS` (365 dias por padrão). O comando também apaga anexos de vacina sem registro correspondente, preservando arquivos das últimas 24 horas. A retenção está descrita na Política de Privacidade.
 
 ### Testes automatizados
 
-`npm test` executa os testes do cálculo de assinatura, do webhook da Hotmart e das regras de acesso. Eles não usam o banco de produção e rodam em segundos.
+`npm test` executa os testes do cálculo de assinatura, do webhook da Hotmart, das regras de acesso e das validações de acessos/localizações do QR Code. Eles não usam o banco de produção e rodam em segundos.
 
 ## Publicação em VPS
 
@@ -347,6 +363,6 @@ Em uma atualização feita no mesmo diretório, faça backup e pare o serviço c
 | `npm run db:generate` | Regenera o Prisma Client em `src/generated/prisma`. |
 | `npm run db:backup` | Copia o banco SQLite e os anexos, valida a cópia e aplica a retenção. |
 | `npm run db:prune` | Remove dados vencidos, auditoria antiga e anexos órfãos. |
-| `npm test` | Executa os testes de assinatura, webhook e regras de acesso. |
+| `npm test` | Executa os testes de assinatura, webhook, regras de acesso e acessos/localizações do QR Code. |
 | `npm run build` | Gera o Prisma Client, compila e verifica o projeto para produção. O build baixa fontes do Google Fonts. |
 | `npm run start` | Inicia o servidor de produção após um build bem-sucedido. |

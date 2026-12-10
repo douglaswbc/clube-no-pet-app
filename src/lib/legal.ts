@@ -42,6 +42,13 @@ export interface LegalSettings extends OfferSettings {
   supportEmail: string;
   dpoEmail: string;
   jurisdiction: string;
+  siteUrl: string;
+  storeUrl: string;
+  alertEmail: string;
+  requirePaidSubscription: boolean;
+  sightingRetentionDays: number;
+  vapidPublicKey: string;
+  vapidSubject: string;
   updatedAt: string | null;
   updatedBy: string;
 }
@@ -61,6 +68,13 @@ export const emptyLegalSettings: LegalSettings = {
   affiliateFirstPercent: 50,
   affiliateRecurringPercent: 20,
   affiliateAnnualPercent: 20,
+  siteUrl: "",
+  storeUrl: "",
+  alertEmail: "",
+  requirePaidSubscription: false,
+  sightingRetentionDays: 365,
+  vapidPublicKey: "",
+  vapidSubject: "",
   updatedAt: null,
   updatedBy: "",
 };
@@ -80,6 +94,13 @@ export function legalSettingsFromRow(row: {
   affiliateFirstPercent: number;
   affiliateRecurringPercent: number;
   affiliateAnnualPercent: number;
+  siteUrl: string;
+  storeUrl: string;
+  alertEmail: string;
+  requirePaidSubscription: boolean;
+  sightingRetentionDays: number;
+  vapidPublicKey: string;
+  vapidSubject: string;
   updatedAt: Date;
   updatedBy: string;
 }): LegalSettings {
@@ -98,6 +119,13 @@ export function legalSettingsFromRow(row: {
     affiliateFirstPercent: row.affiliateFirstPercent,
     affiliateRecurringPercent: row.affiliateRecurringPercent,
     affiliateAnnualPercent: row.affiliateAnnualPercent,
+    siteUrl: row.siteUrl,
+    storeUrl: row.storeUrl,
+    alertEmail: row.alertEmail,
+    requirePaidSubscription: row.requirePaidSubscription,
+    sightingRetentionDays: row.sightingRetentionDays,
+    vapidPublicKey: row.vapidPublicKey,
+    vapidSubject: row.vapidSubject,
     updatedAt: row.updatedAt.toISOString(),
     updatedBy: row.updatedBy,
   };
@@ -112,6 +140,20 @@ export async function getLegalSettings(): Promise<LegalSettings> {
     console.error("Falha ao carregar os dados dos documentos legais.", error);
     return emptyLegalSettings;
   }
+}
+
+/** Retenção dos registros de localização: banco primeiro, depois ambiente. */
+export async function getSightingRetentionDays(): Promise<number> {
+  try {
+    const row = await prisma.legalSettings.findUnique({
+      where: { id: "default" },
+      select: { sightingRetentionDays: true },
+    });
+    if (row && row.sightingRetentionDays > 0) return row.sightingRetentionDays;
+  } catch {
+    // Sem banco disponível, usa o fallback do ambiente.
+  }
+  return Math.max(1, Number(process.env.SIGHTING_RETENTION_DAYS || 365) || 365);
 }
 
 export function missingLegalFields(settings: LegalSettings): LegalField[] {

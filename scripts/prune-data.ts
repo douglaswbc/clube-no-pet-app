@@ -1,5 +1,6 @@
 import "dotenv/config";
 import { prisma } from "../src/lib/prisma";
+import { getSightingRetentionDays } from "../src/lib/legal";
 import { cleanupOrphanVaccinationFiles } from "../src/lib/vaccination-storage";
 
 const day = 86_400_000;
@@ -11,8 +12,10 @@ async function main() {
   const auditCutoff = new Date(now - 180 * day);
   const runCutoff = new Date(now - 90 * day);
   const billingCutoff = new Date(now - 5 * 365 * day);
+  const retentionDays = await getSightingRetentionDays();
+  const sightingCutoff = new Date(now - retentionDays * day);
 
-  const [sessions, codes, audit, runs, events] = await Promise.all([
+  const [sessions, codes, audit, runs, events, sightings] = await Promise.all([
     prisma.userSession.deleteMany({
       where: {
         OR: [
@@ -33,6 +36,9 @@ async function main() {
     prisma.billingEvent.deleteMany({
       where: { eventAt: { lt: billingCutoff } },
     }),
+    prisma.petSighting.deleteMany({
+      where: { createdAt: { lt: sightingCutoff } },
+    }),
   ]);
 
   const storage = await cleanupOrphanVaccinationFiles();
@@ -43,6 +49,7 @@ async function main() {
   console.log(`- Registros de auditoria (180 dias): ${audit.count}`);
   console.log(`- Execuções de lembretes (90 dias): ${runs.count}`);
   console.log(`- Eventos de cobrança (5 anos): ${events.count}`);
+  console.log(`- Avistamentos (${retentionDays} dias): ${sightings.count}`);
   console.log(`- Anexos órfãos removidos: ${storage.removed} (${storage.kept} em uso)`);
 }
 

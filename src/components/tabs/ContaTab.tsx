@@ -1,6 +1,7 @@
 "use client";
 
 import { notify } from "@/lib/toast";
+import { confirmAction } from "@/components/ConfirmDialog";
 import { useEffect, useState, type FormEvent } from "react";
 import { CreditCard, Download, ExternalLink, FileText, KeyRound, MonitorSmartphone, Trash2 } from "lucide-react";
 import { changePasswordSchema, deleteAccountSchema, setupPasswordSchema } from "@/lib/account-form";
@@ -72,7 +73,14 @@ export default function ContaTab({ email, onAccountDeleted }: { email: string; o
   }, []);
 
   async function endOtherSessions() {
-    if (!window.confirm("Encerrar as outras sessões? Os outros dispositivos precisarão entrar novamente.")) return;
+    if (
+      !(await confirmAction({
+        title: "Encerrar as outras sessões?",
+        description: "Os outros dispositivos precisarão entrar novamente.",
+        confirmLabel: "Encerrar sessões",
+        tone: "danger",
+      }))
+    ) return;
     setEndingSessions(true);
     try {
       const response = await fetch("/api/account/sessions", { method: "DELETE" });

@@ -1,11 +1,16 @@
 import { resendConfig } from "@/lib/account-email-code";
+import { getLegalSettings } from "@/lib/legal";
 
 /**
  * Envia um aviso operacional para a equipe. Falhas de e-mail nunca derrubam a
  * operação principal: o erro fica apenas no log do servidor.
  */
 export async function sendAdminAlert(subject: string, text: string, to?: string) {
-  const recipient = to?.trim() || process.env.ALERT_EMAIL?.trim() || process.env.ADMIN_EMAIL?.trim();
+  let recipient = to?.trim() || process.env.ALERT_EMAIL?.trim() || process.env.ADMIN_EMAIL?.trim();
+  if (!recipient) {
+    const settings = await getLegalSettings();
+    recipient = settings.alertEmail.trim();
+  }
   if (!recipient) {
     console.warn(`Aviso não enviado (ALERT_EMAIL ausente): ${subject}`);
     return false;

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getSessionUser } from "@/lib/auth";
+import { getPublicVapidKey } from "@/lib/push";
 
 export async function GET(request: NextRequest) {
   const user = await getSessionUser();
@@ -9,17 +10,19 @@ export async function GET(request: NextRequest) {
   }
 
   const endpoint = request.headers.get("x-push-endpoint");
-  const [count, total] = await Promise.all([
+  const [count, total, publicKey] = await Promise.all([
     prisma.pushSubscription.count({
       where: { userId: user.id, ...(endpoint ? { endpoint } : {}) },
     }),
     prisma.pushSubscription.count({ where: { userId: user.id } }),
+    getPublicVapidKey(),
   ]);
 
   return NextResponse.json({
     subscribed: count > 0,
     count,
     total,
+    publicKey,
   }, { headers: { "Cache-Control": "no-store" } });
 }
 

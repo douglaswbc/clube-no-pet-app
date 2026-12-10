@@ -55,6 +55,12 @@ export default async function PrivacyPage() {
         <li>
           <strong>Notificações:</strong> endpoint e chaves públicas do dispositivo inscrito para Web Push.
         </li>
+        <li>
+          <strong>Acessos e localizações do QR Code:</strong> data e horário da abertura da página pública,
+          origem quando identificável, coordenadas e precisão compartilhadas voluntariamente pelo visitante
+          ou o ponto de referência informado. Não coletamos nome, telefone, e-mail, endereço IP persistente
+          ou identificador do dispositivo de quem encontra o pet, e não fazemos rastreamento contínuo.
+        </li>
       </ul>
       <p>
         Não solicitamos dados sensíveis de saúde do tutor. As informações de saúde do pet são fornecidas por
@@ -66,7 +72,7 @@ export default async function PrivacyPage() {
         <li><strong>Executar o contrato:</strong> criar a conta, liberar o acesso, manter o RG do pet, enviar lembretes e processar a assinatura.</li>
         <li><strong>Cumprir obrigações legais:</strong> registros fiscais, contábeis e de segurança da informação.</li>
         <li><strong>Legítimo interesse:</strong> prevenir fraude, abuso e acessos indevidos, além de manter a segurança do aplicativo.</li>
-        <li><strong>Consentimento:</strong> notificações push e publicação opcional de contatos e endereço na página pública do QR Code. Você pode revogar a qualquer momento.</li>
+        <li><strong>Consentimento:</strong> notificações push, publicação opcional de contatos e endereço na página pública do QR Code e compartilhamento voluntário da localização atual por quem encontra o pet. Você pode revogar a qualquer momento.</li>
         <li><strong>Exercício regular de direitos:</strong> defesa em processos administrativos ou judiciais.</li>
       </ul>
 
@@ -90,6 +96,14 @@ export default async function PrivacyPage() {
         dados de saúde essenciais, nome e telefone dos tutores marcados para compartilhar e, se você permitir,
         o endereço. Você pode desativar o QR Code a qualquer momento, e o link anterior deixa de funcionar.
       </p>
+      <p>
+        A página também permite que quem encontrou o pet compartilhe voluntariamente a localização atual do
+        celular, sempre após uma ação explícita e da autorização do navegador. As coordenadas, a precisão e o
+        horário ficam visíveis apenas para os tutores autenticados daquele pet e nunca são publicados na página
+        pública. O visitante pode informar um ponto de referência em vez de coordenadas; não pedimos nome,
+        telefone ou e-mail a ele. A localização compartilhada não é rastreamento contínuo e pode ser excluída
+        pelo tutor na aba <strong>Localizações</strong>.
+      </p>
 
       <h2>6. Por quanto tempo guardamos</h2>
       <ul>
@@ -99,6 +113,7 @@ export default async function PrivacyPage() {
         <li>Sessões: até a expiração, o encerramento ou a revogação.</li>
         <li>Auditoria administrativa: até 180 dias, salvo necessidade de investigação.</li>
         <li>Eventos de cobrança: até 5 anos, para cumprir obrigações fiscais e defender direitos.</li>
+        <li>Acessos e localizações do QR Code: até 365 dias, removidos antes desse prazo quando o pet ou o registro é excluído.</li>
         <li>Backups: até 14 dias, com substituição automática.</li>
       </ul>
 
@@ -130,7 +145,8 @@ export default async function PrivacyPage() {
       <p>
         Usamos apenas cookies essenciais de sessão. Não usamos cookies de publicidade nem rastreadores de
         terceiros. O service worker guarda arquivos estáticos para o funcionamento offline e não armazena
-        dados pessoais em cache.
+        dados pessoais em cache. A página pública usa um armazenamento de sessão efêmero, sem dados pessoais,
+        apenas para evitar registros duplicados da mesma abertura.
       </p>
 
       <h2>10. Alterações desta política</h2>

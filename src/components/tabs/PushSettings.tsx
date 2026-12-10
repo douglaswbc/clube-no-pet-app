@@ -22,8 +22,6 @@ import {
 } from "@/lib/push-client";
 import type { PushState, PushStatusResult } from "@/lib/use-push-status";
 
-const publicKey = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY;
-
 const statusCopy: Record<
   PushState,
   { label: string; description: string; tone: string }
@@ -61,7 +59,7 @@ const statusCopy: Record<
 };
 
 export default function PushSettings({ pushStatus }: { pushStatus: PushStatusResult }) {
-  const { status, deviceCount, refresh, setStatus } = pushStatus;
+  const { status, deviceCount, publicKey, refresh, setStatus } = pushStatus;
   const [pending, setPending] = useState<"enable" | "test" | "disable" | "refresh">();
   const [lastTestAt, setLastTestAt] = useState<Date | null>(null);
 

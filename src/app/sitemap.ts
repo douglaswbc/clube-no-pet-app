@@ -1,8 +1,12 @@
 import type { MetadataRoute } from "next";
-import { siteUrl } from "@/lib/site";
+import { getLegalSettings } from "@/lib/legal";
+import { resolveSiteUrl } from "@/lib/site";
 import { legalPaths } from "@/lib/terms";
 
-export default function sitemap(): MetadataRoute.Sitemap {
+export const dynamic = "force-dynamic";
+
+export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
+  const siteUrl = resolveSiteUrl(await getLegalSettings());
   const lastModified = new Date();
 
   return [

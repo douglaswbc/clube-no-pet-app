@@ -1,6 +1,7 @@
 "use client";
 
 import { notify } from "@/lib/toast";
+import { confirmAction } from "@/components/ConfirmDialog";
 import { useRef, useState } from "react";
 import { Paperclip, Plus, Syringe, Trash2 } from "lucide-react";
 import type { PetData, VaccinationData } from "@/types/app";
@@ -75,7 +76,14 @@ export default function PetVaccinations({ pet, onPetSaved }: { pet: PetData; onP
   }
 
   async function remove(item: VaccinationData) {
-    if (!window.confirm(`Excluir a vacina “${item.name}”?`)) return;
+    if (
+      !(await confirmAction({
+        title: "Excluir vacina?",
+        description: `A vacina “${item.name}” será removida do histórico.`,
+        confirmLabel: "Excluir",
+        tone: "danger",
+      }))
+    ) return;
     setPendingId(item.id);
     try {
       const res = await fetch(`/api/pets/${pet.id}/vaccinations/${item.id}`, { method: "DELETE" });

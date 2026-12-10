@@ -1,6 +1,7 @@
 "use client";
 
 import { notify } from "@/lib/toast";
+import { confirmAction } from "@/components/ConfirmDialog";
 import { useRef, useState, useEffect } from "react";
 import html2canvas from "html2canvas-pro";
 import {
@@ -23,6 +24,7 @@ import {
   Syringe,
   IdCard,
   Mail,
+  MapPin,
 } from "lucide-react";
 import SectionTabs from "@/components/SectionTabs";
 import type { HealthReminderData, PetData, PetTutorData } from "@/types/app";
@@ -34,6 +36,7 @@ import LostPetSettings from "@/components/tabs/LostPetSettings";
 import PetEmergencyCard from "@/components/tabs/PetEmergencyCard";
 import PetVaccinations from "@/components/tabs/PetVaccinations";
 import PetWeights from "@/components/tabs/PetWeights";
+import PetSightings from "@/components/tabs/PetSightings";
 import { emptyPetAddress, formatCep, type PetAddress } from "@/lib/pet-address";
 import { formatPetId, petRecoveryPath } from "@/lib/pet-recovery";
 import {
@@ -62,7 +65,10 @@ interface RgPetTabProps {
   onCreateReminder?: (id: string) => void;
   onViewHealth?: (id: string) => void;
   onEditingChange?: (editing: boolean, dirty: boolean) => void;
+  initialSection?: string;
 }
+
+const rgSections = new Set(["rg", "emergencia", "vacinas", "peso", "identificacao", "localizacoes"]);
 
 function formatBirthDate(dateStr: string): string {
   if (!dateStr) return "Não informado";
@@ -151,6 +157,7 @@ export default function RgPetTab({
   onCreateReminder,
   onViewHealth,
   onEditingChange,
+  initialSection,
 }: RgPetTabProps) {
   const activePet = pets.find((p) => p.id === selectedPetId) || pets[0] || null;
   const activePetId = activePet?.id;
@@ -174,7 +181,12 @@ export default function RgPetTab({
 
   const [isEditing, setIsEditing] = useState(false);
   const [formDirty, setFormDirty] = useState(false);
-  const [activeSection, setActiveSection] = useState("rg");
+  const [activeSection, setActiveSection] = useState(() =>
+    initialSection && rgSections.has(initialSection) ? initialSection : "rg"
+  );
+  const pendingInitialSection = useRef(
+    initialSection && rgSections.has(initialSection) ? initialSection : ""
+  );
   const [editingPetId, setEditingPetId] = useState<string | null>(null);
   const [name, setName] = useState("");
   const [species, setSpecies] = useState<"Cão" | "Gato">("Cão");
@@ -220,6 +232,11 @@ export default function RgPetTab({
   }, [recoveryToken]);
 
   useEffect(() => {
+    if (pendingInitialSection.current) {
+      setActiveSection(pendingInitialSection.current);
+      pendingInitialSection.current = "";
+      return;
+    }
     setActiveSection("rg");
   }, [activePetId, isEditing]);
 
@@ -227,12 +244,18 @@ export default function RgPetTab({
     onEditingChange?.(isEditing, isEditing && formDirty);
   }, [isEditing, formDirty, onEditingChange]);
 
-  const confirmDiscard = () =>
-    !formDirty ||
-    window.confirm("Descartar as alterações não salvas deste pet?");
+  const confirmDiscard = async () => {
+    if (!formDirty) return true;
+    return confirmAction({
+      title: "Descartar alterações?",
+      description: "As alterações não salvas deste pet serão perdidas.",
+      confirmLabel: "Descartar",
+      tone: "danger",
+    });
+  };
 
-  const closeEditor = () => {
-    if (!confirmDiscard()) return;
+  const closeEditor = async () => {
+    if (!(await confirmDiscard())) return;
     setIsEditing(false);
     setFormDirty(false);
   };
@@ -282,8 +305,8 @@ export default function RgPetTab({
     return () => controller.abort();
   }, [activePetId]);
 
-  const startNewPet = () => {
-    if (!confirmDiscard()) return;
+  const startNewPet = async () => {
+    if (!(await confirmDiscard())) return;
     setEditingPetId(null);
     setName("");
     setSpecies("Cão");
@@ -300,8 +323,8 @@ export default function RgPetTab({
     setIsEditing(true);
   };
 
-  const startEditPet = (pet: Pet) => {
-    if (!confirmDiscard()) return;
+  const startEditPet = async (pet: Pet) => {
+    if (!(await confirmDiscard())) return;
     setEditingPetId(pet.id);
     setName(pet.name);
     setSpecies(pet.species === "Gato" ? "Gato" : "Cão");
@@ -420,9 +443,12 @@ export default function RgPetTab({
 
   const handleDeletePet = async (pet: Pet) => {
     if (
-      !window.confirm(
-        `Tem certeza que deseja excluir ${pet.name}? Os lembretes de saúde deste pet também serão removidos.`
-      )
+      !(await confirmAction({
+        title: `Excluir ${pet.name}?`,
+        description: "Os lembretes de saúde e os registros de localização deste pet também serão removidos.",
+        confirmLabel: "Excluir pet",
+        tone: "danger",
+      }))
     ) {
       return;
     }
@@ -514,6 +540,11 @@ export default function RgPetTab({
           icon: QrCode,
           alert: activePet.lostMode,
         },
+        {
+          id: "localizacoes",
+          label: "Localizações",
+          icon: MapPin,
+        },
       ]
     : [];
 
@@ -534,8 +565,8 @@ export default function RgPetTab({
                 type="button"
                 aria-pressed={selected}
                 disabled={saving || photoLoading}
-                onClick={() => {
-                  if (!confirmDiscard()) return;
+                onClick={async () => {
+                  if (!(await confirmDiscard())) return;
                   setFormDirty(false);
                   onSelectPet(pet.id);
                   setIsEditing(false);
@@ -1013,6 +1044,15 @@ export default function RgPetTab({
                 </p>
               </section>
             )}
+          </div>
+
+          <div
+            role="tabpanel"
+            id="pet-panel-localizacoes"
+            aria-labelledby="pet-tab-localizacoes"
+            hidden={activeSection !== "localizacoes"}
+          >
+            <PetSightings key={`sightings-${activePet.id}`} pet={activePet} onPetSaved={onPetSaved} />
           </div>
         </div>
       ) : (

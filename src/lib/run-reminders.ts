@@ -102,7 +102,7 @@ export async function runReminders(trigger: "cron" | "admin"): Promise<ReminderR
     return final;
   };
 
-  if (!ensureVapidConfigured()) {
+  if (!(await ensureVapidConfigured())) {
     return finish({
       ok: false,
       error: "Chaves VAPID não configuradas.",

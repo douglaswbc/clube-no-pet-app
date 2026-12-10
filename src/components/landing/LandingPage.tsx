@@ -11,11 +11,12 @@ import {
   LandingHowItWorks,
   LandingPains,
 } from "@/components/landing/LandingSections";
-import { siteUrl, type Offer } from "@/lib/site";
+import type { Offer } from "@/lib/site";
 
 interface LandingPageProps {
   loggedIn: boolean;
   offer: Offer;
+  siteUrl: string;
   storeUrl: string;
   companyName: string;
   cnpj: string;
@@ -25,6 +26,7 @@ interface LandingPageProps {
 export default function LandingPage({
   loggedIn,
   offer,
+  siteUrl,
   storeUrl,
   companyName,
   cnpj,

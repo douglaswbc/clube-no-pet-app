@@ -15,26 +15,31 @@ import {
 } from "lucide-react";
 import { getLegalSettings, legalValue } from "@/lib/legal";
 import { formatBRL, hotmartFeeCents } from "@/lib/money";
-import { buildOffer, isExternalUrl, siteUrl } from "@/lib/site";
+import { buildOffer, isExternalUrl, resolveSiteUrl } from "@/lib/site";
 
 export const dynamic = "force-dynamic";
 
-export const metadata: Metadata = {
-  title: "Programa de afiliados — Clube Nó Pet",
-  description:
-    "Indique o Clube Nó Pet para tutores de cães e gatos e receba comissão na primeira cobrança e em cada renovação. Materiais prontos, cookie eterno e aprovação em até 48 horas.",
-  alternates: { canonical: `${siteUrl}/afiliados` },
-  openGraph: {
-    type: "website",
-    locale: "pt_BR",
-    url: `${siteUrl}/afiliados`,
-    siteName: "Clube Nó Pet",
+export async function generateMetadata(): Promise<Metadata> {
+  const settings = await getLegalSettings();
+  const siteUrl = resolveSiteUrl(settings);
+
+  return {
     title: "Programa de afiliados — Clube Nó Pet",
     description:
-      "Comissão recorrente para quem fala com tutores de cães e gatos. Indique o clube e ganhe em cada renovação.",
-    images: [{ url: "/icons/icon-512x512.png", width: 512, height: 512, alt: "Clube Nó Pet" }],
-  },
-};
+      "Indique o Clube Nó Pet para tutores de cães e gatos e receba comissão na primeira cobrança e em cada renovação. Materiais prontos, cookie eterno e aprovação em até 48 horas.",
+    alternates: { canonical: `${siteUrl}/afiliados` },
+    openGraph: {
+      type: "website",
+      locale: "pt_BR",
+      url: `${siteUrl}/afiliados`,
+      siteName: "Clube Nó Pet",
+      title: "Programa de afiliados — Clube Nó Pet",
+      description:
+        "Comissão recorrente para quem fala com tutores de cães e gatos. Indique o clube e ganhe em cada renovação.",
+      images: [{ url: "/icons/icon-512x512.png", width: 512, height: 512, alt: "Clube Nó Pet" }],
+    },
+  };
+}
 
 const benefits = [
   {

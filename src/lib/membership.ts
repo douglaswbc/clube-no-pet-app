@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/prisma";
+import { getLegalSettings } from "@/lib/legal";
 import { hotmartProvider } from "@/lib/hotmart";
 import type { Prisma } from "@/generated/prisma/client";
 
@@ -11,7 +12,12 @@ interface MembershipSubscription {
   paidUntil: Date | null;
 }
 
-export function resolveMembership(accessOverride: string, subscriptions: MembershipSubscription[], now = new Date()) {
+export function resolveMembership(
+  accessOverride: string,
+  subscriptions: MembershipSubscription[],
+  now = new Date(),
+  requirePaid = process.env.REQUIRE_PAID_SUBSCRIPTION === "true"
+) {
   if (accessOverride === "blocked") return { allowed: false, label: "Acesso suspenso" };
   if (accessOverride === "allowed") return { allowed: true, label: "Acesso liberado manualmente" };
 
@@ -19,10 +25,20 @@ export function resolveMembership(accessOverride: string, subscriptions: Members
     paidStatuses.includes(status) && Boolean(paidUntil && paidUntil > now)
   );
   if (active) return { allowed: true, label: "Assinatura ativa" };
-  if (subscriptions.length || process.env.REQUIRE_PAID_SUBSCRIPTION === "true") {
+  if (subscriptions.length || requirePaid) {
     return { allowed: false, label: "Assinatura pendente ou vencida" };
   }
   return { allowed: true, label: "Acesso pelo cadastro existente" };
+}
+
+/**
+ * A exigência de assinatura pode ser ligada no painel administrativo (banco).
+ * A variável de ambiente continua valendo como fallback para instalações antigas.
+ */
+export async function requiresPaidSubscription() {
+  if (process.env.REQUIRE_PAID_SUBSCRIPTION === "true") return true;
+  const settings = await getLegalSettings();
+  return settings.requirePaidSubscription;
 }
 
 export async function hasPaidSubscription(email: string, db: Pick<Prisma.TransactionClient, "billingSubscription"> = prisma) {
@@ -34,9 +50,12 @@ export async function hasPaidSubscription(email: string, db: Pick<Prisma.Transac
 }
 
 export async function getMembership(email: string, accessOverride: string) {
-  const subscriptions = await prisma.billingSubscription.findMany({
-    where: { email, provider: hotmartProvider },
-    select: { status: true, paidUntil: true },
-  });
-  return resolveMembership(accessOverride, subscriptions);
+  const [subscriptions, requirePaid] = await Promise.all([
+    prisma.billingSubscription.findMany({
+      where: { email, provider: hotmartProvider },
+      select: { status: true, paidUntil: true },
+    }),
+    requiresPaidSubscription(),
+  ]);
+  return resolveMembership(accessOverride, subscriptions, new Date(), requirePaid);
 }
