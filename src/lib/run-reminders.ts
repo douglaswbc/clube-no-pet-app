@@ -1,6 +1,7 @@
 import { prisma } from "@/lib/prisma";
+import { getUserEntitlements, hasFeature } from "@/lib/entitlements";
 import { sendAdminAlert } from "@/lib/alerts";
-import { ensureVapidConfigured, webpush } from "@/lib/push";
+import { dispatchNotification } from "@/lib/notifications";
 import { parseDateAsUtcMidnight, todayInSaoPaulo } from "@/lib/sao-paulo-date";
 
 export interface ReminderRunResult {
@@ -102,21 +103,8 @@ export async function runReminders(trigger: "cron" | "admin"): Promise<ReminderR
     return final;
   };
 
-  if (!(await ensureVapidConfigured())) {
-    return finish({
-      ok: false,
-      error: "Chaves VAPID não configuradas.",
-      checkedDate,
-      checked: 0,
-      eligible: 0,
-      sentNotifications: 0,
-      failedSubscriptions: 0,
-      remindersMarkedNotified: 0,
-    });
-  }
-
   const todayUtc = parseDateAsUtcMidnight(checkedDate);
-  if (todayUtc === null) {
+  if (!todayUtc) {
     return finish({
       ok: false,
       error: "Erro ao calcular a data atual.",
@@ -135,7 +123,11 @@ export async function runReminders(trigger: "cron" | "admin"): Promise<ReminderR
       include: {
         pet: {
           include: {
-            user: { include: { pushSubscriptions: true } },
+            user: {
+              include: {
+                notificationPreferences: true,
+              },
+            },
           },
         },
       },
@@ -145,6 +137,7 @@ export async function runReminders(trigger: "cron" | "admin"): Promise<ReminderR
     let sentNotifications = 0;
     let failedSubscriptions = 0;
     let remindersMarkedNotified = 0;
+    const eligibleUsers = new Map<string, boolean>();
 
     for (const reminder of pendingReminders) {
       const dueUtc = parseDateAsUtcMidnight(reminder.nextDueDate);
@@ -153,50 +146,48 @@ export async function runReminders(trigger: "cron" | "admin"): Promise<ReminderR
       const diffDays = Math.round((dueUtc - todayUtc) / 86_400_000);
       if (diffDays > reminder.notifyDaysBefore || diffDays < -7) continue;
 
-      eligible += 1;
-      const subscriptions = reminder.pet.user.pushSubscriptions;
-      if (subscriptions.length === 0) continue;
-
-      const payload = JSON.stringify({
-        title: "🐾 Clube Nó Pet — Lembrete de Saúde",
-        body: buildReminderMessage(
-          reminder.pet.name,
-          reminder.category,
-          reminder.title,
-          diffDays
-        ),
-        url: "/app?tab=saude",
-        tag: `reminder-${reminder.id}`,
-      });
-
-      let deliveredToAtLeastOne = false;
-
-      for (const subscription of subscriptions) {
-        try {
-          await webpush.sendNotification(
-            {
-              endpoint: subscription.endpoint,
-              keys: { p256dh: subscription.p256dh, auth: subscription.auth },
-            },
-            payload
-          );
-          sentNotifications += 1;
-          deliveredToAtLeastOne = true;
-        } catch (error: unknown) {
-          failedSubscriptions += 1;
-          const statusCode =
-            typeof error === "object" && error !== null && "statusCode" in error
-              ? (error as { statusCode?: number }).statusCode
-              : undefined;
-          if (statusCode === 404 || statusCode === 410) {
-            await prisma.pushSubscription.delete({ where: { id: subscription.id } });
-          } else {
-            console.error("Erro ao enviar notificação de lembrete.", error);
-          }
+      const { user } = reminder.pet;
+      if (!user.legacyMember) {
+        let allowed = eligibleUsers.get(user.id);
+        if (allowed === undefined) {
+          const entitlements = await getUserEntitlements(user);
+          allowed = hasFeature(entitlements, "pet.reminders") && hasFeature(entitlements, "notification.push");
+          eligibleUsers.set(user.id, allowed);
         }
+        if (!allowed) continue;
       }
+      eligible += 1;
 
-      if (deliveredToAtLeastOne) {
+      const detail = buildReminderMessage(
+        reminder.pet.name,
+        reminder.category,
+        reminder.title,
+        diffDays
+      );
+      const link = "/app?tab=saude";
+      const result = await dispatchNotification({
+        userId: user.id,
+        category: "health",
+        kind: "transactional",
+        templateKey: "health_reminder",
+        title: "🐾 Clube Nó Pet — Lembrete de Saúde",
+        body: detail,
+        url: link,
+        dedupeKey: `health-reminder:${reminder.id}`,
+        pushTag: `reminder-${reminder.id}`,
+        source: "health_reminder",
+        variables: {
+          nome: user.nome,
+          email: user.email,
+          pet: reminder.pet.name,
+          detalhe: detail,
+          link,
+        },
+      });
+      sentNotifications += result.delivered.length;
+      failedSubscriptions += result.failed.length;
+
+      if (result.delivered.length > 0) {
         await prisma.healthReminder.update({
           where: { id: reminder.id },
           data: { notified: true },

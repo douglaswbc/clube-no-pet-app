@@ -2,7 +2,8 @@ export function toCsv(rows: Array<Array<string | number | null | undefined>>): s
   return rows
     .map((row) => row
       .map((cell) => {
-        const text = cell === null || cell === undefined ? "" : String(cell);
+        const original = cell === null || cell === undefined ? "" : String(cell);
+        const text = typeof cell === "string" && /^(?:\s*[=+@-]|[\t\r\n])/.test(original) ? `'${original}` : original;
         return `"${text.replace(/"/g, '""')}"`;
       })
       .join(","))

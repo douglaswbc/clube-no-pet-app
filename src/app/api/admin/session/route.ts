@@ -2,11 +2,12 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { recordAdminAction } from "@/lib/admin-audit";
 import { closeAdminSession, getAdminSession, isAdminConfigured, openAdminSession } from "@/lib/admin-auth";
-import { rateLimit, resetRateLimit } from "@/lib/rate-limit";
+import { persistentRateLimit, resetPersistentRateLimit } from "@/lib/rate-limit";
 
 const login = z.object({
   email: z.string().trim().email().max(254),
   password: z.string().min(1).max(160),
+  factor: z.string().trim().max(100).default(""),
 });
 
 function clientIp(request: NextRequest) {
@@ -23,9 +24,9 @@ export async function POST(request: NextRequest) {
   const credentials = login.safeParse(await request.json().catch(() => null));
   const ip = clientIp(request);
   const email = credentials.success ? credentials.data.email.toLowerCase() : "desconhecido";
-  const ipLimit = rateLimit(`admin-login-ip:${ip}`, 20, 15 * 60_000);
+  const ipLimit = await persistentRateLimit(`admin-login-ip:${ip}`, 20, 15 * 60_000);
   const key = `admin-login:${ip}:${email}`;
-  const attemptLimit = rateLimit(key, 5, 15 * 60_000);
+  const attemptLimit = await persistentRateLimit(key, 5, 15 * 60_000);
 
   if (!ipLimit.allowed || !attemptLimit.allowed) {
     const retryAfter = Math.max(ipLimit.retryAfter, attemptLimit.retryAfter);
@@ -35,18 +36,20 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  if (!credentials.success || !(await openAdminSession(credentials.data.email, credentials.data.password))) {
+  const result = credentials.success && await openAdminSession(credentials.data.email, credentials.data.password, credentials.data.factor);
+  if (!result) {
+    await recordAdminAction({ adminEmail: "não autenticado", action: "login_failed", targetType: "admin", summary: "Tentativa de autenticação administrativa recusada." });
     return NextResponse.json({ error: "Credenciais administrativas inválidas." }, { status: 401 });
   }
 
-  resetRateLimit(key);
+  await resetPersistentRateLimit(key);
   await recordAdminAction({
     adminEmail: credentials.data.email.toLowerCase(),
-    action: "login",
+    action: result === "enroll" ? "admin_enrollment_login" : "login",
     targetType: "admin",
     summary: "Entrou no painel administrativo.",
   });
-  return NextResponse.json({ ok: true });
+  return NextResponse.json({ ok: true, enrollmentRequired: result === "enroll" }, { headers: { "Cache-Control": "no-store" } });
 }
 
 export async function DELETE() {

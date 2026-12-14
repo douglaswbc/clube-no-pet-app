@@ -15,5 +15,5 @@ export default async function LoginPage() {
   const user = await getSessionUser({ allowRestricted: true });
   if (user) redirect("/app");
 
-  return <LoginScreen />;
+  return <LoginScreen freeSignup={process.env.FREEMIUM_PREVIEW_ENABLED === "true"} />;
 }

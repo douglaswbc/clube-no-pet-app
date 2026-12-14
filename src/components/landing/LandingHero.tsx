@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArrowRight, Check, CreditCard, Leaf, Sparkles, Star } from "lucide-react";
+import { ArrowRight, Check, CreditCard, Leaf, ShieldCheck, Sparkles, Star } from "lucide-react";
 import RgPetMockup from "@/components/landing/RgPetMockup";
 import { formatBRL } from "@/lib/money";
 import { isExternalUrl, type Offer } from "@/lib/site";
@@ -7,12 +7,14 @@ import { isExternalUrl, type Offer } from "@/lib/site";
 export default function LandingHero({
   loggedIn,
   offer,
+  freeSignup = false,
 }: {
   loggedIn: boolean;
   offer: Offer;
+  freeSignup?: boolean;
 }) {
-  const primaryHref = loggedIn ? "/app" : offer.monthlyUrl;
-  const external = !loggedIn && isExternalUrl(primaryHref);
+  const primaryHref = loggedIn ? "/app" : "/cadastro";
+  const external = !loggedIn && !freeSignup && isExternalUrl(primaryHref);
   const monthlyLabel = formatBRL(offer.monthlyCents);
   const annualLabel = formatBRL(offer.annualCents);
 
@@ -29,9 +31,9 @@ export default function LandingHero({
           </span>
 
           <h1 className="mt-5 font-heading text-4xl font-bold leading-[1.08] tracking-tight text-[#533827] sm:text-5xl lg:text-[3.4rem]">
-            O cuidado do seu pet,
+            Seu pet protegido.
             <span className="relative mt-1 block text-[#9D4825]">
-              sem se perder na correria.
+              Sua tranquilidade em dia.
               <RopeUnderline />
             </span>
           </h1>
@@ -49,27 +51,28 @@ export default function LandingHero({
                 rel="noopener noreferrer"
                 className="club-button club-button-primary min-h-13 px-6 text-base shadow-card"
               >
-                {loggedIn ? "Abrir meu clube" : `Quero assinar por ${monthlyLabel}`}
+                {loggedIn ? "Abrir meu clube" : freeSignup ? "Cadastrar meu pet grátis" : `Quero assinar por ${monthlyLabel}`}
                 <ArrowRight aria-hidden="true" className="h-5 w-5" />
               </a>
             ) : (
               <Link href={primaryHref} className="club-button club-button-primary min-h-13 px-6 text-base shadow-card">
-                {loggedIn ? "Abrir meu clube" : `Quero assinar por ${monthlyLabel}`}
+                {loggedIn ? "Abrir meu clube" : freeSignup ? "Cadastrar meu pet grátis" : `Quero assinar por ${monthlyLabel}`}
                 <ArrowRight aria-hidden="true" className="h-5 w-5" />
               </Link>
             )}
 
-            <a href="#preco" className="club-button club-button-secondary min-h-13 px-5 text-base">
-              Ver os planos
+            <a href="#como-funciona" className="club-button club-button-secondary min-h-13 px-5 text-base">
+              Conhecer como funciona
             </a>
           </div>
 
           <ul className="mt-6 flex flex-wrap gap-x-5 gap-y-2 text-xs font-semibold text-[#533827]/80">
             <li className="inline-flex items-center gap-1.5">
-              <Check aria-hidden="true" className="h-4 w-4 text-[#4D6840]" /> {monthlyLabel}/mês ou {annualLabel}/ano
+              <Check aria-hidden="true" className="h-4 w-4 text-[#4D6840]" />
+              {freeSignup ? "Conta grátis sem cartão" : `${monthlyLabel}/mês ou ${annualLabel}/ano`}
             </li>
             <li className="inline-flex items-center gap-1.5">
-              <Check aria-hidden="true" className="h-4 w-4 text-[#4D6840]" /> Sem fidelidade
+              <Check aria-hidden="true" className="h-4 w-4 text-[#4D6840]" /> Sem precisar baixar aplicativo
             </li>
             <li className="inline-flex items-center gap-1.5">
               <Check aria-hidden="true" className="h-4 w-4 text-[#4D6840]" /> 7 dias de garantia

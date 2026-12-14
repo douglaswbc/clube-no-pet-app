@@ -4,13 +4,13 @@ import { hasPaidSubscription } from "@/lib/membership";
 import { prisma } from "@/lib/prisma";
 import { jwtSecret } from "@/lib/secrets";
 
-export const accountEmailPurposes = ["activation", "recovery"] as const;
+export const accountEmailPurposes = ["activation", "recovery", "signup"] as const;
 export type AccountEmailPurpose = (typeof accountEmailPurposes)[number];
 type AccountVersion = { id: string; sessionVersion: number };
 
 const minute = 60_000;
 const hour = 60 * minute;
-const lifetimes = { activation: 24 * hour, recovery: 15 * minute };
+const lifetimes = { activation: 24 * hour, recovery: 15 * minute, signup: 30 * minute };
 const maxAttempts = 5;
 const messages = {
   activation: {
@@ -22,6 +22,11 @@ const messages = {
     subject: "Seu código para redefinir a senha do Clube Nó Pet",
     instruction: "Volte à tela de recuperação de senha do Clube Nó Pet para preencher o código.",
     validity: "15 minutos",
+  },
+  signup: {
+    subject: "Confirme seu e-mail no Clube Nó Pet",
+    instruction: "Volte à tela de cadastro do Clube Nó Pet e informe o código para ativar sua conta gratuita.",
+    validity: "30 minutos",
   },
 };
 
@@ -48,14 +53,28 @@ export async function deliverAccountCode(
   email: string,
   purpose: AccountEmailPurpose,
   source: "purchase" | "request"
-): Promise<"sent" | "skipped"> {
-  const config = resendConfig();
-  if (!config) return "skipped";
+): Promise<{ status: "sent" | "skipped" | "dev"; code?: string }> {
+  const secret = codeSecret();
+  const apiKey = process.env.RESEND_API_KEY?.trim();
+  const from = process.env.RESEND_FROM_EMAIL?.trim();
+  const config = apiKey && from && secret ? { apiKey, from, secret } : null;
+  if (!secret) return { status: "skipped" };
+  if (!config && process.env.NODE_ENV === "production") return { status: "skipped" };
 
   const now = new Date();
-  const id = digest(config.secret, ["recipient", purpose, email]);
-  const account = await prisma.user.findUnique({ where: { email }, select: { id: true, sessionVersion: true } });
-  if (purpose === "activation" ? account || !(await hasPaidSubscription(email)) : !account) return "skipped";
+  const id = digest(secret, ["recipient", purpose, email]);
+  const account = await prisma.user.findUnique({
+    where: { email },
+    select: { id: true, sessionVersion: true, emailVerifiedAt: true },
+  });
+
+  if (purpose === "activation") {
+    if (account || !(await hasPaidSubscription(email))) return { status: "skipped" };
+  } else if (purpose === "signup") {
+    if (!account || account.emailVerifiedAt) return { status: "skipped" };
+  } else if (!account) {
+    return { status: "skipped" };
+  }
 
   const current = await prisma.accountEmailCode.findUnique({ where: { id } });
   const accountId = account?.id ?? null;
@@ -64,15 +83,15 @@ export async function deliverAccountCode(
   const awaitingDelivery = current && sameAccount && !current.sentAt && !current.consumedAt &&
     current.expiresAt > now && current.attempts < maxAttempts;
 
-  if (source === "purchase" && current && !awaitingDelivery) return "skipped";
-  if (source === "request" && current && now.getTime() - current.issuedAt.getTime() < minute) return "skipped";
+  if (source === "purchase" && current && !awaitingDelivery) return { status: "skipped" };
+  if (source === "request" && current && now.getTime() - current.issuedAt.getTime() < minute) return { status: "skipped" };
 
   let code = current;
   if (!awaitingDelivery) {
     const windowStartedAt = current && now.getTime() - current.windowStartedAt.getTime() < hour
       ? current.windowStartedAt : now;
     const issuedInWindow = windowStartedAt === now ? 1 : (current?.issuedInWindow ?? 0) + 1;
-    if (issuedInWindow > 5) return "skipped";
+    if (issuedInWindow > 5) return { status: "skipped" };
 
     const data = {
       nonce: randomUUID(), issuedAt: now, expiresAt: new Date(now.getTime() + lifetimes[purpose]),
@@ -83,20 +102,31 @@ export async function deliverAccountCode(
         where: { id, nonce: current.nonce },
         data,
       });
-      if (!changed.count) return "skipped";
+      if (!changed.count) return { status: "skipped" };
       code = { id, ...data };
     } else {
       try {
         code = await prisma.accountEmailCode.create({ data: { id, ...data } });
       } catch (error) {
-        if (typeof error === "object" && error !== null && "code" in error && error.code === "P2002") return "skipped";
+        if (typeof error === "object" && error !== null && "code" in error && error.code === "P2002") {
+          return { status: "skipped" };
+        }
         throw error;
       }
     }
   }
-  if (!code) return "skipped";
+  if (!code) return { status: "skipped" };
 
+  const deliveredCode = makeCode(secret, id, code.nonce);
   const { subject, instruction, validity } = messages[purpose];
+
+  // Em desenvolvimento sem Resend configurado, o código é devolvido à rota
+  // para permitir testar o fluxo localmente. Em produção ele nunca sai do servidor.
+  if (!config) {
+    await prisma.accountEmailCode.updateMany({ where: { id, nonce: code.nonce }, data: { sentAt: new Date() } });
+    return { status: "dev", code: deliveredCode };
+  }
+
   const response = await fetch("https://api.resend.com/emails", {
     method: "POST",
     headers: {
@@ -108,14 +138,14 @@ export async function deliverAccountCode(
       from: config.from,
       to: [email],
       subject,
-      text: `${instruction}\n\nSeu código é: ${makeCode(config.secret, id, code.nonce)}\n\nO código expira em ${validity} e só pode ser usado uma vez. Se você não reconhece este e-mail, pode ignorá-lo.`,
+      text: `${instruction}\n\nSeu código é: ${deliveredCode}\n\nO código expira em ${validity} e só pode ser usado uma vez. Se você não reconhece este e-mail, pode ignorá-lo.`,
     }),
     redirect: "error",
     signal: AbortSignal.timeout(6000),
   });
   if (!response.ok) throw new Error("Falha no envio pelo Resend.");
   await prisma.accountEmailCode.updateMany({ where: { id, nonce: code.nonce }, data: { sentAt: new Date() } });
-  return "sent";
+  return { status: "sent" };
 }
 
 export async function consumeAccountCode(

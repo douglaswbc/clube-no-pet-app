@@ -65,6 +65,9 @@ export interface PetData extends PetAddress {
   recoveryToken: string | null;
   recoveryShareAddress: boolean;
   recoveryShareContact: boolean;
+  recoveryShareEmergency: boolean;
+  recoveryShareVaccines: boolean;
+  recoveryShareNotes: boolean;
   lostMode: boolean;
   lostSince: string;
   lostMessage: string;

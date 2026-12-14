@@ -41,6 +41,23 @@ test("compra aprovada libera o período até a próxima cobrança", () => {
   assert.equal(snapshot.email, "tutor@example.com");
 });
 
+test("extrai a oferta e o preço observado em centavos apenas para BRL", () => {
+  const base = approvedNotice();
+  for (const currency of ["BRL", "USD"]) {
+    const notice = approvedNotice({
+      purchase: {
+        ...base.data.purchase as object,
+        offer: { code: "familia-anual" },
+        price: { value: 197.19, currency_value: currency },
+      },
+    });
+    const snapshot = hotmartBillingSnapshot(notice);
+    assert.equal(snapshot?.productId, productId);
+    assert.equal(snapshot?.offerCode, "familia-anual");
+    assert.equal(snapshot?.offerAmountCents, currency === "BRL" ? 19719 : undefined);
+  }
+});
+
 test("reembolso revoga o período pago", () => {
   const snapshot = hotmartBillingSnapshot({ ...approvedNotice(), event: "PURCHASE_REFUNDED" }, productId);
   assert.ok(snapshot);

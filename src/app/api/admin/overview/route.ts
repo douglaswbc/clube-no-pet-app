@@ -5,7 +5,7 @@ import { prisma } from "@/lib/prisma";
 import { todayInSaoPaulo } from "@/lib/sao-paulo-date";
 
 export async function GET() {
-  if (!(await getAdminSession())) {
+  if (!(await getAdminSession("overview.read"))) {
     return NextResponse.json({ error: "Entre como administrador." }, { status: 401 });
   }
 

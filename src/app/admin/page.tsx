@@ -1,14 +1,10 @@
-import type { Metadata } from "next";
-import { getAdminSession, isAdminConfigured } from "@/lib/admin-auth";
-import AdminPanel from "@/components/admin/AdminPanel";
-
-export const dynamic = "force-dynamic";
-export const metadata: Metadata = {
-  title: "Administração | Clube Nó Pet",
-  robots: { index: false, follow: false },
-};
-
-export default async function AdminPage() {
+import { getAdminSession } from "@/lib/admin-auth";
+import Panel from "@/components/admin/OverviewPanel";
+import { redirect } from "next/navigation";
+import { canAdmin } from "@/lib/admin-permissions";
+export default async function Page() {
   const admin = await getAdminSession();
-  return <AdminPanel adminEmail={admin?.email} configured={isAdminConfigured()} />;
+  if (!admin) return null;
+  if (!canAdmin(admin.role,"overview.read")) redirect(admin.role === "marketing"?"/admin/analytics":"/admin/usuarios");
+  return <Panel />;
 }

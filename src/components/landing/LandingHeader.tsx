@@ -1,57 +1,37 @@
+"use client";
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 
 const navLinks = [
-  { href: "#recursos", label: "O que tem dentro" },
+  { href: "#beneficios", label: "Benefícios" },
   { href: "#como-funciona", label: "Como funciona" },
-  { href: "#preco", label: "Preço" },
-  { href: "#afiliados", label: "Afiliados" },
+  { href: "#demonstracao", label: "Demonstração" },
+  { href: "#planos", label: "Planos" },
   { href: "#duvidas", label: "Dúvidas" },
 ];
 
-export default function LandingHeader({ loggedIn }: { loggedIn: boolean }) {
-  const primaryHref = loggedIn ? "/app" : "#preco";
-  const primaryLabel = loggedIn ? "Abrir meu clube" : "Assinar";
-
+export default function LandingHeader({ loggedIn, freeSignup = false }: { loggedIn: boolean; freeSignup?: boolean }) {
+  const primaryHref = loggedIn ? "/app" : "/cadastro";
+  const primaryLabel = loggedIn ? "Abrir meu clube" : "Cadastrar meu pet grátis";
   return (
     <header className="sticky top-0 z-40 border-b border-[#533827]/10 bg-[#FAF7F2]/95 backdrop-blur-md">
       <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-3 px-4">
         <Link href="/" className="flex min-w-0 items-center gap-2.5" aria-label="Clube Nó Pet — página inicial">
-          <img
-            src="/images/logo.png"
-            alt=""
-            className="h-10 w-10 shrink-0 rounded-full border border-[#C86432]/50 bg-white object-cover"
-          />
+          <img src="/images/logo.png" alt="" width={40} height={40} className="h-10 w-10 shrink-0 rounded-full border border-[#C86432]/50 bg-white object-cover" />
           <span className="min-w-0 leading-tight">
             <span className="block truncate font-heading text-base font-bold text-[#533827]">Clube Nó Pet</span>
             <span className="block truncate text-[10px] font-semibold text-[#C86432]">por Ateliê Nó Pet</span>
           </span>
         </Link>
-
         <nav aria-label="Seções do site" className="hidden items-center gap-1 md:flex">
           {navLinks.map((link) => (
-            <a
-              key={link.href}
-              href={link.href}
-              className="inline-flex min-h-11 items-center rounded-full px-3 text-sm font-semibold text-[#533827]/80 transition-colors hover:bg-[#C86432]/10 hover:text-[#533827]"
-            >
-              {link.label}
-            </a>
+            <a key={link.href} href={link.href} className="inline-flex min-h-11 items-center rounded-full px-3 text-sm font-semibold text-[#533827]/80 transition-colors hover:bg-[#C86432]/10 hover:text-[#533827]">{link.label}</a>
           ))}
         </nav>
-
         <div className="flex shrink-0 items-center gap-2">
-          {!loggedIn && (
-            <Link
-              href="/login"
-              className="inline-flex min-h-11 items-center rounded-full px-2 text-sm font-semibold text-[#533827] underline decoration-[#C86432]/40 decoration-2 underline-offset-4 hover:text-[#934620] sm:px-3"
-            >
-              Entrar
-            </Link>
-          )}
-
+          {!loggedIn && <Link href="/login" className="inline-flex min-h-11 items-center rounded-full px-2 text-sm font-semibold text-[#533827] underline decoration-[#C86432]/40 decoration-2 underline-offset-4 hover:text-[#934620] sm:px-3">Entrar</Link>}
           <Link href={primaryHref} className="club-button club-button-primary">
-            <span className="sm:hidden">{loggedIn ? "Abrir" : "Assinar"}</span>
+            <span className="sm:hidden">{loggedIn ? "Abrir" : "Cadastrar grátis"}</span>
             <span className="hidden sm:inline">{primaryLabel}</span>
             <ArrowRight aria-hidden="true" className="hidden h-4 w-4 sm:block" />
           </Link>

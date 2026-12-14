@@ -13,12 +13,18 @@ import {
   UserRound,
   AlertTriangle,
   ArrowRight,
+  Home,
+  PawPrint,
+  BookOpen,
+  Gift,
 } from "lucide-react";
 import RgPetTab, { type Pet } from "@/components/tabs/RgPetTab";
 import SaudeTab from "@/components/tabs/SaudeTab";
 import PasseioTab from "@/components/tabs/PasseioTab";
 import PetiscosTab from "@/components/tabs/PetiscosTab";
+import BeneficiosTab from "@/components/tabs/BeneficiosTab";
 import ContaTab from "@/components/tabs/ContaTab";
+import AccountPlans from "@/components/AccountPlans";
 import { notify } from "@/lib/toast";
 import { needsTermsAcceptance } from "@/lib/terms";
 
@@ -31,7 +37,7 @@ export interface SessionUser {
   termsVersion?: string | null;
 }
 
-type TabId = "rg" | "saude" | "passeio" | "petiscos" | "conta";
+type TabId = "inicio" | "pets" | "saude" | "clube" | "conta" | "beneficios";
 
 interface ClubeNoPetAppProps {
   initialUser: SessionUser | null;
@@ -39,6 +45,7 @@ interface ClubeNoPetAppProps {
   initialPetId?: string;
   initialRgSection?: string;
   storeUrl: string;
+  showPlans?: boolean;
 }
 
 interface ReminderSummary {
@@ -52,21 +59,21 @@ export default function ClubeNoPetApp({
   initialPetId,
   initialRgSection,
   storeUrl,
+  showPlans,
 }: ClubeNoPetAppProps) {
   const [user, setUser] = useState<SessionUser | null>(initialUser);
   const [activeTab, setActiveTab] = useState<TabId>(() => {
     if (initialUser?.membership?.allowed === false) return "conta";
-    if (
-      initialTab === "saude" ||
-      initialTab === "passeio" ||
-      initialTab === "petiscos" ||
-      initialTab === "conta" ||
-      initialTab === "rg"
-    ) {
-      return initialTab;
-    }
-    return "rg";
+    if (initialTab === "saude" || initialTab === "conta") return initialTab;
+    if (initialTab === "rg" || initialTab === "pets") return "pets";
+    if (initialTab === "beneficios") return "beneficios";
+    if (initialTab === "passeio" || initialTab === "petiscos" || initialTab === "clube") return "clube";
+    if (initialTab === "inicio") return "inicio";
+    return "inicio";
   });
+  const [clubeSection, setClubeSection] = useState<"passeio" | "petiscos">(
+    initialTab === "petiscos" ? "petiscos" : "passeio"
+  );
 
   const [pets, setPets] = useState<Pet[]>([]);
   const [selectedPetId, setSelectedPetId] = useState<string>("");
@@ -82,13 +89,70 @@ export default function ClubeNoPetApp({
   const [formDirty, setFormDirty] = useState(false);
   const [acceptingTerms, setAcceptingTerms] = useState(false);
 
-  // Register Service Worker proactively for PWA installability
+  // Registra o Service Worker e avisa quando há uma versão nova. A troca só
+  // acontece depois da confirmação do usuário, evitando misturar o HTML antigo
+  // com os arquivos estáticos novos durante a sessão.
   useEffect(() => {
-    if (typeof window !== "undefined" && "serviceWorker" in navigator) {
-      navigator.serviceWorker.register("/sw.js").catch(() => {
-        // ignore SW registration failure in unsupported contexts
+    if (typeof window === "undefined" || !("serviceWorker" in navigator)) return;
+
+    let registration: ServiceWorkerRegistration | undefined;
+    let reloading = false;
+    let prompted = false;
+
+    const onControllerChange = () => {
+      if (reloading) return;
+      reloading = true;
+      window.location.reload();
+    };
+
+    const promptUpdate = async (worker: ServiceWorker) => {
+      if (prompted) return;
+      prompted = true;
+      const confirmed = await confirmAction({
+        title: "Nova versão disponível",
+        description: "Atualize para usar a versão mais recente do Clube Nó Pet. A página será recarregada.",
+        confirmLabel: "Atualizar agora",
+        cancelLabel: "Depois",
       });
-    }
+      if (confirmed) worker.postMessage({ type: "SKIP_WAITING" });
+      else prompted = false;
+    };
+
+    const watchWorker = (worker: ServiceWorker | null) => {
+      if (!worker) return;
+      worker.addEventListener("statechange", () => {
+        if (worker.state === "installed" && navigator.serviceWorker.controller) {
+          promptUpdate(worker);
+        }
+      });
+    };
+
+    navigator.serviceWorker.addEventListener("controllerchange", onControllerChange);
+
+    navigator.serviceWorker
+      .register("/sw.js")
+      .then((registered) => {
+        registration = registered;
+        watchWorker(registered.installing);
+        if (registered.waiting && navigator.serviceWorker.controller) promptUpdate(registered.waiting);
+        registered.addEventListener("updatefound", () => watchWorker(registered.installing));
+        registered.update().catch(() => undefined);
+      })
+      .catch(() => {
+        // Contextos sem suporte ou bloqueados pelo navegador.
+      });
+
+    const checkForUpdate = () => {
+      if (document.visibilityState === "visible") registration?.update().catch(() => undefined);
+    };
+    window.addEventListener("focus", checkForUpdate);
+    document.addEventListener("visibilitychange", checkForUpdate);
+
+    return () => {
+      navigator.serviceWorker.removeEventListener("controllerchange", onControllerChange);
+      window.removeEventListener("focus", checkForUpdate);
+      document.removeEventListener("visibilitychange", checkForUpdate);
+    };
   }, []);
 
   const loadUserData = useCallback(async () => {
@@ -226,7 +290,7 @@ export default function ClubeNoPetApp({
 
   const clearUserState = () => {
     setUser(null);
-    setActiveTab("rg");
+    setActiveTab("pets");
     setPets([]);
     setSelectedPetId("");
     setReminderDraftPetId("");
@@ -252,6 +316,11 @@ export default function ClubeNoPetApp({
     setActiveTab(tab);
     setFormDirty(false);
     window.scrollTo({ top: 0 });
+  };
+
+  const openClube = (section: "passeio" | "petiscos") => {
+    setClubeSection(section);
+    openTab("clube");
   };
 
   if (!user) return null;
@@ -333,13 +402,13 @@ export default function ClubeNoPetApp({
                 {lostPets.length === 1 ? "" : "s"}. A página pública do QR Code mostra o alerta e os contatos.
               </p>
             </div>
-            {activeTab !== "rg" && (
+            {activeTab !== "pets" && (
               <button
                 type="button"
                 className="club-button club-button-secondary"
                 onClick={() => {
                   setSelectedPetId(lostPets[0].id);
-                  openTab("rg");
+                  openTab("pets");
                 }}
               >
                 Ver ficha
@@ -349,24 +418,90 @@ export default function ClubeNoPetApp({
           </div>
         )}
         {activeTab === "conta" || user.membership?.allowed === false ? (
-          <ContaTab email={user.email} onAccountDeleted={handleAccountDeleted} />
+          <div className="space-y-4">
+            {showPlans && <AccountPlans />}
+            <ContaTab
+              email={user.email}
+              name={user.nome}
+              onNameChange={(nome) => setUser((current) => (current ? { ...current, nome } : current))}
+              onAccountDeleted={handleAccountDeleted}
+            />
+          </div>
         ) : loadingData ? (
           <div className="rounded-2xl bg-white p-8 text-center shadow-xs border border-[#533827]/10">
             <div className="mx-auto h-10 w-10 rounded-full border-2 border-[#C86432] border-t-transparent animate-spin mb-3" />
-            <p className="font-heading text-sm font-bold text-[#533827]">
-              Preparando seu Clube Nó Pet...
-            </p>
+            <p className="font-heading text-sm font-bold text-[#533827]">Preparando seu Clube Nó Pet...</p>
           </div>
         ) : dataError ? (
           <div className="rounded-2xl border border-[#533827]/10 bg-white p-6 text-center">
             <p role="alert" className="text-sm">{dataError}</p>
-            <button type="button" className="club-button club-button-secondary mt-3" onClick={loadUserData}>
-              Tentar novamente
-            </button>
+            <button type="button" className="club-button club-button-secondary mt-3" onClick={loadUserData}>Tentar novamente</button>
           </div>
         ) : (
           <>
-            {activeTab === "rg" && (
+            {activeTab === "inicio" && (
+              <div className="space-y-4">
+                <section className="rounded-3xl border border-[#533827]/10 bg-white p-5 shadow-card">
+                  <p className="text-xs font-bold uppercase tracking-[0.16em] text-[#934620]">Início</p>
+                  <h2 className="mt-2 font-heading text-2xl font-bold text-[#533827]">Olá, {user.nome.split(" ")[0] || "tutor"}.</h2>
+                  <p className="mt-2 text-sm leading-relaxed text-[#533827]/80">Seu espaço para proteger, cuidar e organizar a rotina do seu pet.</p>
+                  <div className="mt-4 flex flex-wrap gap-2">
+                    <button type="button" className="club-button club-button-primary" onClick={() => openTab("pets")}>
+                      <PawPrint aria-hidden="true" className="h-4 w-4" /> Ver meus pets
+                    </button>
+                    <button type="button" className="club-button club-button-secondary" onClick={() => openTab("saude")}>
+                      <HeartPulse aria-hidden="true" className="h-4 w-4" /> Ver saúde
+                    </button>
+                  </div>
+                </section>
+
+                <section className="grid gap-3 sm:grid-cols-3">
+                  <button type="button" onClick={() => openTab("pets")} className="rounded-2xl border border-[#533827]/10 bg-white p-4 text-left shadow-xs">
+                    <p className="text-xs font-semibold text-[#533827]/65">Meus pets</p>
+                    <p className="mt-1 font-heading text-2xl font-bold text-[#533827]">{pets.length}</p>
+                    <p className="mt-1 text-xs text-[#533827]/70">{lostPets.length > 0 ? lostPets.length + " em modo perdido" : "Nenhum alerta ativo"}</p>
+                  </button>
+                  <button type="button" onClick={() => openTab("saude")} className="rounded-2xl border border-[#533827]/10 bg-white p-4 text-left shadow-xs">
+                    <p className="text-xs font-semibold text-[#533827]/65">Saúde</p>
+                    <p className="mt-1 font-heading text-2xl font-bold text-[#533827]">{dueReminders}</p>
+                    <p className="mt-1 text-xs text-[#533827]/70">{overdueReminders > 0 ? overdueReminders + " atrasado(s)" : "Lembretes para atenção"}</p>
+                  </button>
+                  <button type="button" onClick={() => openTab("conta")} className="rounded-2xl border border-[#533827]/10 bg-white p-4 text-left shadow-xs">
+                    <p className="text-xs font-semibold text-[#533827]/65">Conta</p>
+                    <p className="mt-1 font-heading text-lg font-bold text-[#533827]">{user.membership?.label || "Plano"}</p>
+                    <p className="mt-1 text-xs text-[#533827]/70">Plano, privacidade e acesso</p>
+                  </button>
+                </section>
+
+                {lostPets.length > 0 && (
+                  <section className="rounded-2xl border border-[#C86432]/30 bg-[#F8ECE3] p-4">
+                    <p className="font-heading text-sm font-bold text-[#773719]">Recuperação em andamento</p>
+                    <p className="mt-1 text-sm text-[#533827]/80">A página pública e os contatos de {lostPets.map((p)=>p.name).join(", ")} continuam ativos. Você pode revisar os alertas de localização na ficha do pet.</p>
+                    <button type="button" className="club-button club-button-secondary mt-3" onClick={() => { setSelectedPetId(lostPets[0].id); openTab("pets"); }}>Abrir ficha do pet</button>
+                  </section>
+                )}
+
+                <section className="rounded-2xl border border-[#533827]/10 bg-white p-4 shadow-xs">
+                  <p className="font-heading text-sm font-bold text-[#533827]">Acesso rápido</p>
+                  <div className="mt-3 grid gap-2 sm:grid-cols-2">
+                    <button type="button" className="rounded-xl border border-[#533827]/10 bg-[#FAF7F2] p-3 text-left text-sm" onClick={() => openTab("pets")}><span className="font-semibold text-[#533827]">Identidade Digital Pet</span><span className="mt-1 block text-xs text-[#533827]/70">QR Code, contatos e modo perdido.</span></button>
+                    <button type="button" className="rounded-xl border border-[#533827]/10 bg-[#FAF7F2] p-3 text-left text-sm" onClick={() => openTab("saude")}><span className="font-semibold text-[#533827]">Saúde e lembretes</span><span className="mt-1 block text-xs text-[#533827]/70">Vacinas, consultas e cuidados.</span></button>
+                    <button type="button" className="rounded-xl border border-[#533827]/10 bg-[#FAF7F2] p-3 text-left text-sm" onClick={() => openClube("passeio")}><span className="font-semibold text-[#533827]">Passeio positivo</span><span className="mt-1 block text-xs text-[#533827]/70">Guia prático para o dia a dia.</span></button>
+                    <button type="button" className="rounded-xl border border-[#533827]/10 bg-[#FAF7F2] p-3 text-left text-sm" onClick={() => openClube("petiscos")}><span className="font-semibold text-[#533827]">Petiscos naturais</span><span className="mt-1 block text-xs text-[#533827]/70">Receitas simples para cães e gatos.</span></button>
+                  </div>
+                </section>
+
+                {showPlans && (
+                  <section className="rounded-2xl border border-[#C86432]/20 bg-[#FFF9F5] p-4">
+                    <p className="font-heading text-sm font-bold text-[#533827]">Conhecer planos</p>
+                    <p className="mt-1 text-sm text-[#533827]/80">Se quiser ampliar recursos, você pode conhecer os planos sem perder o acesso ao que já está usando.</p>
+                    <button type="button" className="club-button club-button-secondary mt-3" onClick={() => openTab("conta")}>Ver planos</button>
+                  </section>
+                )}
+              </div>
+            )}
+
+            {activeTab === "pets" && (
               <RgPetTab
                 tutorName={user.nome}
                 tutorEmail={user.email}
@@ -402,24 +537,26 @@ export default function ClubeNoPetApp({
                 initialFilterPetId={healthFilterPetId}
                 draftPetId={reminderDraftPetId}
                 onDraftOpened={() => setReminderDraftPetId("")}
-                onGoToPets={() => openTab("rg")}
+                onGoToPets={() => openTab("pets")}
                 checklistProgress={checklistProgress}
                 onToggleChecklist={handleToggleChecklist}
               />
             )}
 
-            {activeTab === "passeio" && (
-              <PasseioTab
-                checklistProgress={checklistProgress}
-                onToggleChecklist={handleToggleChecklist}
-              />
-            )}
-
-            {activeTab === "petiscos" && (
-              <PetiscosTab
-                favorites={favorites}
-                onToggleFavorite={handleToggleFavorite}
-              />
+            {activeTab === "clube" && (
+              <div className="space-y-4">
+                <div className="rounded-2xl border border-[#533827]/10 bg-white p-2 shadow-xs">
+                  <div className="grid grid-cols-2 gap-2">
+                    <button type="button" onClick={() => setClubeSection("passeio")} className={`min-h-11 rounded-xl px-3 text-sm font-semibold ${clubeSection === "passeio" ? "bg-[#F8ECE3] text-[#934620]" : "text-[#533827]/75 hover:bg-[#FAF7F2]"}`}>Passeio positivo</button>
+                    <button type="button" onClick={() => setClubeSection("petiscos")} className={`min-h-11 rounded-xl px-3 text-sm font-semibold ${clubeSection === "petiscos" ? "bg-[#F8ECE3] text-[#934620]" : "text-[#533827]/75 hover:bg-[#FAF7F2]"}`}>Petiscos naturais</button>
+                  </div>
+                </div>
+                {clubeSection === "passeio" ? (
+                  <PasseioTab checklistProgress={checklistProgress} onToggleChecklist={handleToggleChecklist} />
+                ) : (
+                  <PetiscosTab favorites={favorites} onToggleFavorite={handleToggleFavorite} />
+                )}
+              </div>
             )}
           </>
         )}
@@ -455,20 +592,21 @@ export default function ClubeNoPetApp({
           aria-label="Navegação principal"
           className="bg-white border-t border-[#533827]/10 pb-[env(safe-area-inset-bottom)] shadow-[0_-4px_16px_rgba(83,56,39,0.06)]"
         >
-          <div className={`mx-auto max-w-2xl grid h-16 ${user.membership?.allowed === false ? "grid-cols-1" : "grid-cols-5"}`}>
+          <div className={`mx-auto max-w-2xl grid h-16 ${user.membership?.allowed === false ? "grid-cols-1" : "grid-cols-6"}`}>
             {(
               [
-                { id: "rg", label: "RG Pet", icon: IdCard },
+                { id: "inicio", label: "Início", icon: Home },
+                { id: "pets", label: "Meus pets", icon: PawPrint },
                 { id: "saude", label: "Saúde", icon: HeartPulse },
-                { id: "passeio", label: "Passeio", icon: Footprints },
-                { id: "petiscos", label: "Petiscos", icon: Cookie },
+                { id: "clube", label: "Clube", icon: BookOpen },
+                { id: "beneficios", label: "Benefícios", icon: Gift },
                 { id: "conta", label: "Conta", icon: UserRound },
               ] as const
             ).filter((tab) => user.membership?.allowed !== false || tab.id === "conta").map((tab) => {
               const Icon = tab.icon;
               const isActive = activeTab === tab.id;
-              const badge = tab.id === "rg" ? lostPets.length : tab.id === "saude" ? dueReminders : 0;
-              const alert = tab.id === "rg" ? lostPets.length > 0 : overdueReminders > 0;
+              const badge = tab.id === "pets" ? lostPets.length : tab.id === "saude" ? dueReminders : 0;
+              const alert = tab.id === "pets" ? lostPets.length > 0 : overdueReminders > 0;
               return (
                 <button
                   key={tab.id}
@@ -476,7 +614,7 @@ export default function ClubeNoPetApp({
                   onClick={async () => {
                     if (tab.id === activeTab) return;
                     if (!(await confirmLeaveEditor())) return;
-                    if (tab.id !== "rg") setHealthFilterPetId("");
+                    if (tab.id !== "pets") setHealthFilterPetId("");
                     openTab(tab.id);
                   }}
                   aria-current={isActive ? "page" : undefined}

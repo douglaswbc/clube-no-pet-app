@@ -28,7 +28,11 @@ const petDetailsSchema = z.object({
     "Informe uma data de nascimento válida."
   ),
   weight: z.string("Informe o peso como texto.").trim(),
-  photoUrl: z.string("Envie uma foto válida.").trim().max(2_500_000, "A foto é muito grande. Tente uma imagem menor."),
+  photoUrl: z.string("Envie uma foto válida.").trim().max(2_500_000, "A foto é muito grande. Tente uma imagem menor.")
+    .refine(
+      (value) => !value || /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(value),
+      "Envie a foto como imagem JPG, PNG ou WebP do seu dispositivo."
+    ),
   emergencyPhone: emergencyPhoneSchema,
   notes: z.string("Informe as observações como texto.").trim(),
 }, "Dados do pet inválidos.");

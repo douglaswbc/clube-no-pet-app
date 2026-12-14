@@ -3,7 +3,6 @@
 import { notify } from "@/lib/toast";
 import { confirmAction } from "@/components/ConfirmDialog";
 import { useRef, useState, useEffect } from "react";
-import html2canvas from "html2canvas-pro";
 import {
   Camera,
   Download,
@@ -314,7 +313,7 @@ export default function RgPetTab({
     setBirthDate("");
     setWeight("");
     setPhotoUrl("");
-    setTutors(toTutorDrafts([], { name: tutorName, email: tutorEmail, phone: "", shareContact: true }));
+    setTutors(toTutorDrafts([], { name: tutorName, email: tutorEmail, phone: "", shareContact: false }));
     setNotes("");
     setAddress(emptyPetAddress);
     setFieldErrors({});
@@ -472,7 +471,7 @@ export default function RgPetTab({
   const handleShare = async () => {
     if (!activePet) return;
     const url = currentQr?.url ?? (recoveryToken ? new URL(petRecoveryPath(recoveryToken), window.location.origin).href : "");
-    const text = `RG Oficial Pet de ${activePet.name} • Clube Nó Pet${url ? ` — ${url}` : ""}`;
+    const text = `Identidade Digital Pet de ${activePet.name} • Clube Nó Pet${url ? ` — ${url}` : ""}`;
     try {
       if (navigator.share) {
         await navigator.share({ title: `RG de ${activePet.name}`, text, url: url || undefined });
@@ -489,6 +488,8 @@ export default function RgPetTab({
     if (!cardRef.current || !activePet || (recoveryToken && !qrImage)) return;
     setDownloading(true);
     try {
+      // Carregado sob demanda: a biblioteca de captura só é necessária ao baixar o RG.
+      const { default: html2canvas } = await import("html2canvas-pro");
       const canvas = await html2canvas(cardRef.current, {
         scale: 2,
         backgroundColor: "#FAF7F2",
@@ -680,7 +681,7 @@ export default function RgPetTab({
                 />
                 <div>
                   <p className="font-heading text-sm font-bold leading-tight tracking-wide uppercase">
-                    RG Oficial Pet
+                    Identidade Digital Pet
                   </p>
                   <p className="text-[11px] opacity-90">
                     Clube Nó Pet • Ateliê Nó Pet

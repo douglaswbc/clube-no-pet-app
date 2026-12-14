@@ -1,0 +1,321 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "sqlite"
+}
+
+model User {
+  id                String              @id @default(cuid())
+  email             String              @unique
+  nome              String
+  accessCode        String
+  passwordHash      String?
+  sessionVersion    Int                 @default(0)
+  accessOverride    String              @default("automatic")
+  passwordSetupHash String?
+  passwordSetupExpiresAt DateTime?
+  termsAcceptedAt   DateTime?
+  termsVersion      String              @default("")
+  createdAt         DateTime            @default(now())
+  pushSubscriptions PushSubscription[]
+  pets              Pet[]
+  petTutors         PetTutor[]
+  sessions          UserSession[]
+  checklistProgress ChecklistProgress[]
+  favoriteRecipes   FavoriteRecipe[]
+}
+
+model LegalSettings {
+  id                        String   @id @default("default")
+  companyName               String   @default("")
+  cnpj                      String   @default("")
+  address                   String   @default("")
+  supportEmail              String   @default("")
+  dpoEmail                  String   @default("")
+  jurisdiction              String   @default("")
+  // Oferta e links editáveis pelo painel. Preços em centavos; zero usa o padrão do código.
+  priceMonthlyCents         Int      @default(0)
+  priceAnnualCents          Int      @default(0)
+  checkoutMonthlyUrl        String   @default("")
+  checkoutAnnualUrl         String   @default("")
+  affiliateUrl              String   @default("")
+  affiliateFirstPercent     Int      @default(50)
+  affiliateRecurringPercent Int      @default(20)
+  affiliateAnnualPercent    Int      @default(20)
+  // Configurações operacionais editáveis pelo painel, sem precisar de rebuild.
+  siteUrl                   String   @default("")
+  storeUrl                  String   @default("")
+  alertEmail                String   @default("")
+  requirePaidSubscription   Boolean  @default(false)
+  sightingRetentionDays     Int      @default(365)
+  vapidPublicKey            String   @default("")
+  vapidSubject              String   @default("")
+  updatedAt                 DateTime @updatedAt
+  updatedBy                 String   @default("")
+}
+
+model AccountEmailCode {
+  id              String    @id
+  nonce           String
+  issuedAt        DateTime
+  expiresAt       DateTime
+  sentAt          DateTime?
+  consumedAt      DateTime?
+  attempts        Int       @default(0)
+  windowStartedAt DateTime
+  issuedInWindow  Int
+  accountId       String?
+  sessionVersion  Int?
+}
+
+model BillingSubscription {
+  id          String    @id
+  provider    String
+  email       String?
+  status      String
+  paidUntil   DateTime?
+  providerStatus String
+  providerUpdatedAt DateTime
+  paymentId   String?
+  paymentStatus String?
+  paymentPeriodAt DateTime?
+  paymentUpdatedAt DateTime?
+  eventAt     DateTime
+  updatedAt   DateTime  @updatedAt
+
+  @@index([email])
+}
+
+model BillingEvent {
+  id          String    @id
+  provider    String
+  type        String
+  eventAt     DateTime
+  receivedAt  DateTime  @default(now())
+}
+
+model PushSubscription {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  endpoint  String   @unique
+  p256dh    String
+  auth      String
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+}
+
+model Pet {
+  id             String           @id @default(cuid())
+  userId         String
+  user           User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name           String
+  species        String
+  breed          String           @default("")
+  birthDate      String           @default("")
+  weight         String           @default("")
+  photoUrl       String           @default("")
+  emergencyPhone String           @default("")
+  cep                 String      @default("")
+  addressStreet       String      @default("")
+  addressNumber       String      @default("")
+  addressComplement   String      @default("")
+  addressNeighborhood String      @default("")
+  addressCity         String      @default("")
+  addressState        String      @default("")
+  recoveryToken       String?     @unique
+  recoveryShareAddress Boolean   @default(false)
+  recoveryShareContact Boolean   @default(false)
+  lostMode       Boolean          @default(false)
+  lostSince      String           @default("")
+  lostMessage    String           @default("")
+  lastSeenAt     String           @default("")
+  lastSeenNote   String           @default("")
+  lastSeenMapUrl String           @default("")
+  notes          String           @default("")
+  notifySightingViews     Boolean @default(false)
+  notifySightingLocations Boolean @default(true)
+  notifySightingLostMode  Boolean @default(true)
+  createdAt      DateTime         @default(now())
+  updatedAt      DateTime         @updatedAt
+  reminders      HealthReminder[]
+  tutors         PetTutor[]
+  emergencyInfo  PetEmergencyInfo?
+  vaccinations   Vaccination[]
+  weights        WeightEntry[]
+  sightings      PetSighting[]
+
+  @@index([userId])
+}
+
+model PetSighting {
+  id                 String    @id @default(cuid())
+  petId              String
+  pet                Pet       @relation(fields: [petId], references: [id], onDelete: Cascade)
+  shareToken         String    @unique
+  dedupeKey          String    @default("")
+  latitude           Float?
+  longitude          Float?
+  accuracy           Float?
+  source             String    @default("link")
+  status             String    @default("viewed")
+  locationNote       String    @default("")
+  confirmedAt        DateTime?
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
+  locationSharedAt   DateTime?
+  notificationSentAt DateTime?
+
+  @@index([petId, createdAt])
+  @@index([petId, status])
+  @@index([dedupeKey])
+}
+
+model PetTutor {
+  id           String   @id @default(cuid())
+  petId        String
+  pet          Pet      @relation(fields: [petId], references: [id], onDelete: Cascade)
+  userId       String?
+  user         User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  name         String
+  phone        String   @default("")
+  email        String   @default("")
+  role         String   @default("Tutor")
+  isPrimary    Boolean  @default(false)
+  shareContact Boolean  @default(true)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  @@index([petId])
+  @@index([userId])
+}
+
+model PetEmergencyInfo {
+  id         String   @id @default(cuid())
+  petId      String   @unique
+  pet        Pet      @relation(fields: [petId], references: [id], onDelete: Cascade)
+  vetName    String   @default("")
+  vetClinic  String   @default("")
+  vetPhone   String   @default("")
+  microchip  String   @default("")
+  bloodType  String   @default("")
+  allergies  String   @default("")
+  insurance  String   @default("")
+  updatedAt  DateTime @updatedAt
+}
+
+model Vaccination {
+  id             String   @id @default(cuid())
+  petId          String
+  pet            Pet      @relation(fields: [petId], references: [id], onDelete: Cascade)
+  name           String
+  date           String   @default("")
+  nextDueDate    String   @default("")
+  vetName        String   @default("")
+  notes          String   @default("")
+  attachmentPath String   @default("")
+  createdAt      DateTime @default(now())
+
+  @@index([petId])
+}
+
+model WeightEntry {
+  id        String   @id @default(cuid())
+  petId     String
+  pet       Pet      @relation(fields: [petId], references: [id], onDelete: Cascade)
+  date      String
+  weightKg  Float
+  note      String   @default("")
+  createdAt DateTime @default(now())
+
+  @@index([petId])
+}
+
+model UserSession {
+  id         String    @id @default(cuid())
+  userId     String
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userAgent  String    @default("")
+  createdAt  DateTime  @default(now())
+  lastSeenAt DateTime  @default(now())
+  expiresAt  DateTime
+  revokedAt  DateTime?
+
+  @@index([userId])
+}
+
+model HealthReminder {
+  id               String   @id @default(cuid())
+  petId            String
+  pet              Pet      @relation(fields: [petId], references: [id], onDelete: Cascade)
+  title            String
+  category         String
+  doneDate         String   @default("")
+  nextDueDate      String
+  notifyDaysBefore Int      @default(1)
+  notified         Boolean  @default(false)
+  completed        Boolean  @default(false)
+  recurrence       String   @default("none")
+  recurrenceDays   Int      @default(0)
+  seriesId         String?
+  notes            String   @default("")
+  createdAt        DateTime @default(now())
+
+  @@index([petId])
+  @@index([seriesId])
+}
+
+model ChecklistProgress {
+  id        String  @id @default(cuid())
+  userId    String
+  user      User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  itemKey   String
+  completed Boolean @default(false)
+
+  @@unique([userId, itemKey])
+  @@index([userId])
+}
+
+model FavoriteRecipe {
+  id         String @id @default(cuid())
+  userId     String
+  user       User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  recipeSlug String
+
+  @@unique([userId, recipeSlug])
+  @@index([userId])
+}
+
+model AdminAuditLog {
+  id         String   @id @default(cuid())
+  adminEmail String
+  action     String
+  targetType String
+  targetId   String   @default("")
+  summary    String   @default("")
+  createdAt  DateTime @default(now())
+
+  @@index([createdAt])
+  @@index([targetType, targetId])
+}
+
+model ReminderRun {
+  id                  String    @id @default(cuid())
+  trigger             String    @default("cron")
+  startedAt           DateTime  @default(now())
+  finishedAt          DateTime?
+  checkedDate         String    @default("")
+  checked             Int       @default(0)
+  eligible            Int       @default(0)
+  sentNotifications   Int       @default(0)
+  failedSubscriptions Int       @default(0)
+  remindersMarked     Int       @default(0)
+  ok                  Boolean   @default(true)
+  error               String    @default("")
+
+  @@index([startedAt])
+}

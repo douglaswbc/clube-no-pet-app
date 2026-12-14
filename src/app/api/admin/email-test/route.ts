@@ -5,7 +5,7 @@ import { resendConfig } from "@/lib/account-email-code";
 import { sendAdminAlert } from "@/lib/alerts";
 
 export async function POST() {
-  const admin = await getAdminSession();
+  const admin = await getAdminSession("communication.write");
   if (!admin) {
     return NextResponse.json({ error: "Entre como administrador." }, { status: 401 });
   }

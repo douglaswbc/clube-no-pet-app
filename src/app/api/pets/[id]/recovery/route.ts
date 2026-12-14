@@ -9,6 +9,9 @@ const recoverySettings = z.object({
   enabled: z.boolean(),
   shareAddress: z.boolean(),
   shareContact: z.boolean().optional(),
+  shareEmergency: z.boolean().optional(),
+  shareVaccines: z.boolean().optional(),
+  shareNotes: z.boolean().optional(),
 });
 
 export async function PUT(request: NextRequest, context: { params: Promise<{ id: string }> }) {
@@ -30,18 +33,21 @@ export async function PUT(request: NextRequest, context: { params: Promise<{ id:
         select: {
           recoveryToken: true,
           recoveryShareContact: true,
+          recoveryShareEmergency: true,
+          recoveryShareVaccines: true,
+          recoveryShareNotes: true,
           emergencyPhone: true,
           tutors: { select: { phone: true, shareContact: true } },
         },
       });
       if (!pet) return null;
 
-      const { enabled, shareAddress, shareContact } = settings.data;
+      const { enabled, shareAddress, shareContact, shareEmergency, shareVaccines, shareNotes } = settings.data;
       const hasShareablePhone = pet.tutors.length
         ? pet.tutors.some((tutor) => tutor.shareContact && recoveryDialNumber(tutor.phone))
         : Boolean(recoveryDialNumber(pet.emergencyPhone));
       if (enabled && shareContact && !hasShareablePhone) {
-        return { error: "Cadastre um telefone de emergência válido no RG Pet para compartilhar o contato." };
+        return { error: "Cadastre um telefone de emergência válido no Identidade Digital Pet para compartilhar o contato." };
       }
       const updated = await tx.pet.update({
         where: { id, userId: user.id },
@@ -49,6 +55,9 @@ export async function PUT(request: NextRequest, context: { params: Promise<{ id:
           recoveryToken: enabled ? pet.recoveryToken ?? randomUUID() : null,
           recoveryShareAddress: enabled && shareAddress,
           recoveryShareContact: enabled && (shareContact ?? pet.recoveryShareContact),
+          recoveryShareEmergency: enabled && (shareEmergency ?? pet.recoveryShareEmergency),
+          recoveryShareVaccines: enabled && (shareVaccines ?? pet.recoveryShareVaccines),
+          recoveryShareNotes: enabled && (shareNotes ?? pet.recoveryShareNotes),
         },
         include: {
           tutors: { orderBy: [{ isPrimary: "desc" }, { createdAt: "asc" }] },

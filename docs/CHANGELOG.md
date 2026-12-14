@@ -1,0 +1,90 @@
+# Changelog
+
+Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). O projeto ainda não teve lançamento público da versão 2.0; as entradas abaixo registram o trabalho local na branch `feature/clube-no-pet-v2`.
+
+## [Não lançado] — Clube Nó Pet 2.0
+
+### Fase 1 — Fundação, arquitetura e segurança
+- Diagnóstico técnico, roadmap e inventário da v1.
+- Backup e migração versionada com validação de integridade e contagens.
+- Segurança essencial: sessões, autorização server-side, cabeçalhos, cota transacional de pets e bloqueio de conta.
+
+### Fase 2 — Freemium e assinaturas
+- Cadastro gratuito com verificação de e-mail.
+- Catálogo dinâmico de planos, preços versionados, permissões e limites.
+- Webhook Hotmart com assinatura válida, idempotência e preservação de assinaturas existentes.
+- Retorno ao plano Essencial sem apagar dados.
+
+### Fase 3 — Painel administrativo
+- Shell modular responsivo, rotas e APIs por módulo.
+- Contas administrativas individuais, RBAC, TOTP, recuperação, reautenticação e auditoria.
+- Indicadores reais, filtros, paginação e monitoramento.
+- Área do tutor para acesso e sessões com justificativa.
+
+### Fase 4 — Landing page e área do tutor
+- Nova landing com a oferta do Clube.
+- Cadastro, login e app do tutor.
+- Acessibilidade, metadados e PWA.
+
+### Fase 5 — Tags e produtos
+- Lotes, tags, tokens públicos e códigos de ativação.
+- `/tag/[token]`, ativação/vinculação segura e operação administrativa.
+- Catálogo de produtos.
+
+### Fase 6 — Parceiros e benefícios
+- Parceiros, benefícios, resgates, campanhas e atribuição first-touch.
+- Preferências de notificação.
+- Área do parceiro desabilitada até ter autenticação própria.
+
+### Fase 7 — Comunicação, retenção e crescimento
+- Dispatch central de notificações (push, e-mail, WhatsApp oficial e caixa interna).
+- Preferências por categoria/canal, deduplicação, limite diário e orçamento de WhatsApp.
+- Modelos de e-mail editáveis, central administrativa e envio em massa controlado.
+- Rotina de retenção não manipulativa e atribuição de ativações.
+
+### Fase 8 — Segurança, privacidade e infraestrutura
+- Proteção de origem/CSRF nas APIs.
+- Rate limit persistente (`RateLimitBucket`) nas rotas de autenticação.
+- Endurecimento de uploads (magic bytes, limites, permissões, CSP e cota).
+- Exportação LGPD ampliada, atualização de perfil e controles explícitos de compartilhamento no QR público.
+- Atualização segura do service worker e cache restrito.
+- Expurgo centralizado e cron `/api/cron/prune`.
+- Retenção de backups por idade e limpeza de pastas `uploads-*`.
+- URL pública centralizada, canonical nas páginas legais, `robots.txt` revisado e guia de migração de domínio.
+
+### Fase 9 — Modelos de dados e APIs
+- `docs/DATA-MODEL.md` com relações, índices, exclusão e responsabilidades.
+- `docs/API.md` com convenções, permissões, erros e catálogo de rotas.
+- Nenhuma entidade redundante criada; entidades sem fluxo real documentadas como adiadas.
+
+### Fase 10 — Testes e critérios de aceitação
+- Novos testes unitários de planos, atribuição, sessão e formulário de pet.
+- Testes de integração em banco temporário para limite persistente, exclusão/cascata, tags, planos, resgate e expurgo.
+- Extração de regras reais para `tag-activation`, `benefit-redemption` e `session-token`, testadas pela rota.
+- E2E por HTTP (`npm run test:e2e`).
+- Total: 108 testes automatizados + E2E.
+
+### Fase 11 — Documentação e entrega
+- `ARCHITECTURE.md`, `PRIVACY.md`, `TAGS.md`, `PARTNERS.md`, `DEPLOYMENT.md`, `BACKUP-RESTORE.md`, `TESTING.md` e este changelog.
+- README, AGENTS.md, .env.example e controle de implementação atualizados.
+
+### Melhorias de UI/UX
+- `/admin/planos` passou a usar uma lista de abas acessível: cada plano abre em seu próprio painel, com nome e status visíveis, em vez de uma página longa com todos os formulários abertos.
+- Componente reutilizável `AdminTabs` com navegação por setas/Home/End, foco visível, área de toque adequada e painéis que permanecem montados para não perder dados digitados.
+- Após salvar, criar ou alterar uma oferta, o painel volta para a aba do plano correspondente.
+- O formulário de criação/duplicação de plano ficou recolhível e a pré-visualização de e-mail usa a origem atual em vez de um domínio fixo.
+
+### Segurança
+- Cookies `HttpOnly`, `Secure` em produção, `SameSite=Lax` (tutor) e `Strict` (admin).
+- JWT de sessão com versão e ID de sessão; senha com scrypt.
+- Autorização por titularidade em todas as rotas de dados pessoais.
+- Validação de origem, rate limit persistente, comparação timing-safe de segredos e webhook idempotente.
+- Anexos privados com nome UUID, tipo real, permissões restritas e leitura autenticada.
+
+### Pendências conhecidas
+- Envio real de e-mail/WhatsApp/push depende de provedor e autorização.
+- Validação manual em navegador/dispositivo físico.
+- Armazenamento externo/antivírus de anexos.
+- Troca de e-mail com verificação e histórico de consentimentos.
+- Área do parceiro, pedidos/estoque, chamados, CMS e analytics first-party.
+- Migração para o domínio definitivo e publicação em produção (sem autorização até o momento).

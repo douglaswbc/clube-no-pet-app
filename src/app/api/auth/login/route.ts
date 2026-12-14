@@ -5,7 +5,7 @@ import { accountEmailCodeSchema, accountEmailSchema, newPasswordSchema } from "@
 import { consumeAccountCode } from "@/lib/account-email-code";
 import { hashPassword, verifyPassword } from "@/lib/password";
 import { getMembership, hasPaidSubscription } from "@/lib/membership";
-import { rateLimit } from "@/lib/rate-limit";
+import { persistentRateLimit, resetPersistentRateLimit } from "@/lib/rate-limit";
 import { termsVersion } from "@/lib/terms";
 
 function invalidLogin() {
@@ -17,7 +17,7 @@ export async function POST(request: NextRequest) {
     const ip = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim()
       || request.headers.get("x-real-ip")
       || "local";
-    const limit = rateLimit(`login:${ip}`, 12, 10 * 60 * 1000);
+    const limit = await persistentRateLimit(`login:${ip}`, 12, 10 * 60 * 1000);
     if (!limit.allowed) {
       return NextResponse.json(
         { error: "Muitas tentativas. Aguarde alguns minutos e tente novamente." },
@@ -32,6 +32,13 @@ export async function POST(request: NextRequest) {
     }
 
     const email = parsedEmail.data;
+    const emailLimit = await persistentRateLimit(`login:email:${email}`, 10, 10 * 60 * 1000);
+    if (!emailLimit.allowed) {
+      return NextResponse.json(
+        { error: "Muitas tentativas. Aguarde alguns minutos e tente novamente." },
+        { status: 429, headers: { "Retry-After": String(emailLimit.retryAfter) } }
+      );
+    }
     const password = typeof body.password === "string" ? body.password : "";
     const isRegistration = body.mode === "register";
     let user;
@@ -69,13 +76,14 @@ export async function POST(request: NextRequest) {
       }
     } else {
       user = await prisma.user.findUnique({ where: { email } });
-      if (!user?.passwordHash || !password || password.length > 128 || !(await verifyPassword(password, user.passwordHash))) {
+      if (!user?.passwordHash || user.emailVerificationPending || !password || password.length > 128 || !(await verifyPassword(password, user.passwordHash))) {
         return invalidLogin();
       }
     }
 
     const { id, nome, sessionVersion, termsAcceptedAt } = user;
-    const membership = await getMembership(email, user.accessOverride);
+    await resetPersistentRateLimit(`login:email:${email}`);
+    const membership = await getMembership(email, user.accessOverride, user.legacyMember);
     const session = await startUserSession(id, request.headers.get("user-agent"));
     const token = await signSessionToken({ userId: id, email, nome, sessionVersion, sessionId: session.id });
     await setSessionCookie(token);

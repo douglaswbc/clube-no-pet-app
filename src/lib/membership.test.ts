@@ -32,3 +32,22 @@ test("liberação manual prevalece sobre assinatura vencida", () => {
 test("cadastro antigo sem cobrança continua liberado por padrão", () => {
   assert.equal(resolveMembership("automatic", []).allowed, true);
 });
+
+test("conta freemium mantém o Essencial após expiração, reembolso ou cancelamento", () => {
+  for (const status of ["active", "refunded", "canceled"]) {
+    assert.deepEqual(resolveMembership("automatic", [{ status, paidUntil: expired }], new Date(), true, false), {
+      allowed: true, label: "Plano Essencial",
+    });
+  }
+});
+
+test("suspensão administrativa também bloqueia contas freemium", () => {
+  assert.equal(resolveMembership("blocked", [], new Date(), false, false).allowed, false);
+});
+
+test("concessão vigente permite acesso legado vencido sem ignorar suspensão", () => {
+  const subscriptions = [{ status: "refunded", paidUntil: expired }];
+  assert.equal(resolveMembership("automatic", subscriptions, new Date(), true, true, true).allowed, true);
+  assert.equal(resolveMembership("blocked", subscriptions, new Date(), true, true, true).allowed, false);
+  assert.equal(resolveMembership("automatic", subscriptions, new Date(), true, true, false).allowed, false);
+});

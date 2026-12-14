@@ -1,12 +1,13 @@
 import { prisma } from "@/lib/prisma";
-import { ensureVapidConfigured, webpush } from "@/lib/push";
 import { sightingNotificationPayload } from "@/lib/pet-sighting";
+import { getUserEntitlements, hasFeature } from "@/lib/entitlements";
+import { dispatchNotification } from "@/lib/notifications";
 
-interface SubscriptionRow {
+interface RecipientUser {
   id: string;
-  endpoint: string;
-  p256dh: string;
-  auth: string;
+  nome: string;
+  email: string;
+  legacyMember: boolean;
 }
 
 export interface SightingNotificationResult {
@@ -18,8 +19,9 @@ export interface SightingNotificationResult {
 
 /**
  * Envia o aviso de avistamento para o tutor principal e para os tutores
- * vinculados a uma conta do Clube. Uma falha aqui nunca desfaz o registro da
- * localização: o chamador só usa o resultado para marcar notificationSentAt.
+ * vinculados a uma conta do Clube. O serviço central decide push, e-mail e
+ * aviso interno conforme as preferências e mantém o histórico de tentativas.
+ * Uma falha aqui nunca desfaz o registro da localização.
  */
 export async function sendSightingNotification({
   petId,
@@ -39,19 +41,11 @@ export async function sendSightingNotification({
       notifySightingViews: true,
       notifySightingLocations: true,
       notifySightingLostMode: true,
-      user: {
-        select: {
-          pushSubscriptions: { select: { id: true, endpoint: true, p256dh: true, auth: true } },
-        },
-      },
+      user: { select: { id: true, nome: true, email: true, legacyMember: true } },
       tutors: {
         where: { userId: { not: null } },
         select: {
-          user: {
-            select: {
-              pushSubscriptions: { select: { id: true, endpoint: true, p256dh: true, auth: true } },
-            },
-          },
+          user: { select: { id: true, nome: true, email: true, legacyMember: true } },
         },
       },
     },
@@ -71,50 +65,37 @@ export async function sendSightingNotification({
   });
   if (!payload) return { sent: false, delivered: 0, failed: 0, skipped: "no_preference" };
 
-  const subscriptions = new Map<string, SubscriptionRow>();
-  for (const subscription of pet.user.pushSubscriptions) {
-    subscriptions.set(subscription.endpoint, subscription);
-  }
-  for (const tutor of pet.tutors) {
-    for (const subscription of tutor.user?.pushSubscriptions ?? []) {
-      subscriptions.set(subscription.endpoint, subscription);
-    }
-  }
+  const recipients = new Map<string, RecipientUser>([[pet.user.id, pet.user]]);
+  for (const { user } of pet.tutors) if (user) recipients.set(user.id, user);
 
-  if (subscriptions.size === 0) {
-    return { sent: false, delivered: 0, failed: 0, skipped: "no_subscriptions" };
-  }
-  if (!(await ensureVapidConfigured())) {
-    return { sent: false, delivered: 0, failed: 0, skipped: "push_disabled" };
-  }
-
-  const message = JSON.stringify(payload);
   let delivered = 0;
   let failed = 0;
 
-  for (const subscription of subscriptions.values()) {
-    try {
-      await webpush.sendNotification(
-        {
-          endpoint: subscription.endpoint,
-          keys: { p256dh: subscription.p256dh, auth: subscription.auth },
-        },
-        message
-      );
-      delivered += 1;
-    } catch (error: unknown) {
-      failed += 1;
-      const statusCode =
-        typeof error === "object" && error !== null && "statusCode" in error
-          ? (error as { statusCode?: number }).statusCode
-          : undefined;
-      if (statusCode === 404 || statusCode === 410) {
-        await prisma.pushSubscription.delete({ where: { id: subscription.id } }).catch(() => undefined);
-      } else {
-        console.error("Erro ao enviar notificação de avistamento.", error);
-      }
-    }
+  for (const user of recipients.values()) {
+    if (!user.legacyMember && !hasFeature(await getUserEntitlements(user), "notification.push")) continue;
+    const result = await dispatchNotification({
+      userId: user.id,
+      category: "sighting",
+      kind: "transactional",
+      templateKey: "sighting",
+      title: payload.title,
+      body: payload.body,
+      url: payload.url,
+      dedupeKey: `sighting:${sightingId}:${kind}:${user.id}`,
+      pushTag: payload.tag,
+      source: `sighting_${kind}`,
+      variables: {
+        nome: user.nome,
+        email: user.email,
+        pet: pet.name,
+        detalhe: payload.body,
+        link: payload.url,
+      },
+    });
+    delivered += result.delivered.length;
+    failed += result.failed.length;
   }
 
-  return { sent: delivered > 0, delivered, failed };
+  if (delivered > 0) return { sent: true, delivered, failed };
+  return { sent: false, delivered, failed, skipped: "no_subscriptions" };
 }

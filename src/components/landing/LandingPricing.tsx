@@ -4,7 +4,7 @@ import { formatBRL, monthlyFromAnnual } from "@/lib/money";
 import { isExternalUrl, type Offer } from "@/lib/site";
 
 const included = [
-  "RG Oficial Pet com QR Code, PNG e PDF",
+  "Identidade Digital Pet com QR Code, PNG e PDF",
   "Modo pet perdido com página pública de contato",
   "Lembretes ilimitados por e-mail e notificação",
   "Histórico de vacinas com anexos e controle de peso",
@@ -29,7 +29,7 @@ export default function LandingPricing({
   const savings = offer.monthlyCents * 12 - offer.annualCents;
 
   return (
-    <section id="preco" className="scroll-mt-20 border-y border-[#533827]/10 bg-white">
+    <section id="planos" className="scroll-mt-20 border-y border-[#533827]/10 bg-white">
       <div className="mx-auto max-w-5xl px-4 py-16 sm:py-20">
         <div className="mx-auto max-w-2xl text-center">
           <p className="text-xs font-bold uppercase tracking-[0.18em] text-[#934620]">Planos e preço</p>

@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { getSessionUser } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { featureRequired, getUserEntitlements, hasFeature } from "@/lib/entitlements";
 
 const weightSchema = z.object({
   date: z.string("Informe a data.").trim().regex(/^\d{4}-\d{2}-\d{2}$/, "Informe uma data válida."),
@@ -33,6 +34,11 @@ export async function GET(_request: NextRequest, context: RouteContext) {
 export async function POST(request: NextRequest, context: RouteContext) {
   const user = await getSessionUser();
   if (!user) return NextResponse.json({ error: "Não autorizado." }, { status: 401 });
+
+  const entitlements = await getUserEntitlements(user);
+  if (!hasFeature(entitlements, "pet.weight")) {
+    return NextResponse.json(featureRequired("pet.weight", entitlements), { status: 403 });
+  }
 
   const parsed = weightSchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) {

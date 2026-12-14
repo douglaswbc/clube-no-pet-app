@@ -2,11 +2,16 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getSessionUser } from "@/lib/auth";
 import { ensureVapidConfigured, webpush } from "@/lib/push";
+import { featureRequired, getUserEntitlements, hasFeature } from "@/lib/entitlements";
 
 export async function POST(request: NextRequest) {
   const user = await getSessionUser();
   if (!user) {
     return NextResponse.json({ error: "Não autorizado." }, { status: 401 });
+  }
+  const entitlements = await getUserEntitlements(user);
+  if (!hasFeature(entitlements, "notification.push")) {
+    return NextResponse.json(featureRequired("notification.push", entitlements), { status: 403 });
   }
 
   if (!(await ensureVapidConfigured())) {

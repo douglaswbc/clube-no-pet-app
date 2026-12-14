@@ -59,7 +59,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="pt-BR" className={`${quicksand.variable} ${openSans.variable}`}>
+    <html lang="pt-BR" data-scroll-behavior="smooth" className={`${quicksand.variable} ${openSans.variable}`}>
       <body className="min-h-screen bg-[#FAF7F2] text-[#533827] antialiased selection:bg-[#DF8A58]/30">
         {children}
         <AppToasts />

@@ -35,6 +35,9 @@ export default async function FoundPetPage({ params }: { params: Promise<{ token
       notes: true,
       recoveryShareAddress: true,
       recoveryShareContact: true,
+      recoveryShareEmergency: true,
+      recoveryShareVaccines: true,
+      recoveryShareNotes: true,
       emergencyPhone: true,
       lostMode: true,
       lostSince: true,
@@ -177,7 +180,7 @@ export default async function FoundPetPage({ params }: { params: Promise<{ token
 
         <PetSightingPanel token={token} petName={pet.name} lostMode={pet.lostMode} />
 
-        {hasEmergency && (
+        {pet.recoveryShareEmergency && hasEmergency && (
           <section aria-labelledby="found-pet-emergency" className="mt-6 rounded-2xl bg-[#FAF7F2] p-4">
             <h2 id="found-pet-emergency" className="font-heading font-bold">Informações de emergência</h2>
             <dl className="mt-2 space-y-2 text-sm">
@@ -224,7 +227,7 @@ export default async function FoundPetPage({ params }: { params: Promise<{ token
           </section>
         )}
 
-        {pet.vaccinations.length > 0 && (
+        {pet.recoveryShareVaccines && pet.vaccinations.length > 0 && (
           <section aria-labelledby="found-pet-vaccines" className="mt-6 rounded-2xl bg-[#FAF7F2] p-4">
             <h2 id="found-pet-vaccines" className="flex items-center gap-2 font-heading font-bold">
               <Syringe aria-hidden="true" className="h-5 w-5 text-[#934620]" />
@@ -242,7 +245,7 @@ export default async function FoundPetPage({ params }: { params: Promise<{ token
           </section>
         )}
 
-        {pet.notes && (
+        {pet.recoveryShareNotes && pet.notes && (
           <section className="mt-6 rounded-2xl bg-[#FAF7F2] p-4">
             <h2 className="font-heading font-bold">Cuidados e observações</h2>
             <p className="mt-1 break-words text-sm leading-relaxed">{pet.notes}</p>

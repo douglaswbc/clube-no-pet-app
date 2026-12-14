@@ -8,7 +8,7 @@ import type { Prisma } from "@/generated/prisma/client";
 const statuses = ["pending", "active", "canceled", "past_due", "refunded"];
 
 export async function GET(request: NextRequest) {
-  if (!(await getAdminSession())) {
+  if (!(await getAdminSession("billing.read"))) {
     return NextResponse.json({ error: "Entre como administrador." }, { status: 401 });
   }
 

@@ -5,6 +5,7 @@ import { accountEmailCodeSchema, accountEmailSchema, newPasswordSchema, setupCod
 import { secretsMatch } from "@/lib/admin-auth";
 import { hashPassword, hashSetupCode } from "@/lib/password";
 import { prisma } from "@/lib/prisma";
+import { persistentRateLimit } from "@/lib/rate-limit";
 import { termsVersion } from "@/lib/terms";
 
 const resetPassword = z.object({
@@ -15,12 +16,31 @@ const resetPassword = z.object({
 });
 
 export async function POST(request: NextRequest) {
+  const ip =
+    request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
+    request.headers.get("x-real-ip")?.trim() ||
+    "local";
+  const ipLimit = await persistentRateLimit(`reset-password:ip:${ip}`, 10, 15 * 60 * 1000);
+  if (!ipLimit.allowed) {
+    return NextResponse.json(
+      { error: "Muitas tentativas. Aguarde alguns minutos e tente novamente." },
+      { status: 429, headers: { "Retry-After": String(ipLimit.retryAfter) } }
+    );
+  }
+
   const parsed = resetPassword.safeParse(await request.json().catch(() => null));
   if (!parsed.success) {
     return NextResponse.json({ error: parsed.error.issues[0].message }, { status: 400 });
   }
 
   const { email, code, password } = parsed.data;
+  const emailLimit = await persistentRateLimit(`reset-password:email:${email}`, 8, 15 * 60 * 1000);
+  if (!emailLimit.allowed) {
+    return NextResponse.json(
+      { error: "Muitas tentativas. Aguarde alguns minutos e tente novamente." },
+      { status: 429, headers: { "Retry-After": String(emailLimit.retryAfter) } }
+    );
+  }
   try {
     const changed = await prisma.$transaction(async (tx) => {
       const account = await tx.user.findUnique({

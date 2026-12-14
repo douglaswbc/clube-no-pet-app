@@ -4,7 +4,7 @@ import { getAdminSession } from "@/lib/admin-auth";
 import { runReminders } from "@/lib/run-reminders";
 
 export async function POST() {
-  const admin = await getAdminSession();
+  const admin = await getAdminSession("communication.write");
   if (!admin) {
     return NextResponse.json({ error: "Entre como administrador." }, { status: 401 });
   }

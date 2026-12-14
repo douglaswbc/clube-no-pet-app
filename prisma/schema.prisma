@@ -7,25 +7,135 @@ datasource db {
   provider = "sqlite"
 }
 
+// Registro operacional mantido pelo executor da migração versionada.
+model SchemaMigration {
+  id        String   @id
+  appliedAt DateTime @default(now())
+}
+
 model User {
-  id                String              @id @default(cuid())
-  email             String              @unique
-  nome              String
-  accessCode        String
-  passwordHash      String?
-  sessionVersion    Int                 @default(0)
-  accessOverride    String              @default("automatic")
-  passwordSetupHash String?
-  passwordSetupExpiresAt DateTime?
-  termsAcceptedAt   DateTime?
-  termsVersion      String              @default("")
-  createdAt         DateTime            @default(now())
-  pushSubscriptions PushSubscription[]
-  pets              Pet[]
-  petTutors         PetTutor[]
-  sessions          UserSession[]
-  checklistProgress ChecklistProgress[]
-  favoriteRecipes   FavoriteRecipe[]
+  id                       String              @id @default(cuid())
+  email                    String              @unique
+  nome                     String
+  accessCode               String
+  passwordHash             String?
+  sessionVersion           Int                 @default(0)
+  accessOverride           String              @default("automatic")
+  passwordSetupHash        String?
+  passwordSetupExpiresAt   DateTime?
+  termsAcceptedAt          DateTime?
+  termsVersion             String              @default("")
+  emailVerifiedAt          DateTime?
+  emailVerificationPending Boolean             @default(false)
+  // Contas anteriores ao Clube Nó Pet 2.0 mantêm os recursos atuais (Proteção Plus)
+  // para que a introdução do freemium não remova funcionalidades já contratadas.
+  legacyMember             Boolean             @default(true)
+  // WhatsApp exige opt-in explícito e telefone confirmado pelo tutor. O telefone
+  // não é usado em campanhas e pode ser removido a qualquer momento na Conta.
+  whatsappPhone            String              @default("")
+  whatsappOptInAt          DateTime?
+  whatsappOptOutAt         DateTime?
+  createdAt                DateTime            @default(now())
+  pushSubscriptions        PushSubscription[]
+  pets                     Pet[]
+  petTutors                PetTutor[]
+  sessions                 UserSession[]
+  checklistProgress        ChecklistProgress[]
+  favoriteRecipes          FavoriteRecipe[]
+  benefitRedemptions       BenefitRedemption[]
+  acquisitionLeads         AcquisitionLead[]
+  planGrants               PlanGrant[]
+  tags                     Tag[]
+  notificationPreferences  NotificationPreference[]
+  notifications            Notification[]
+  notificationLogs         NotificationLog[]
+}
+
+/// Preferências de notificação por categoria e canal. Categorias de segurança
+/// não podem ser desativadas; marketing exige opt-in explícito do tutor.
+model NotificationPreference {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  category  String
+  channel   String
+  enabled   Boolean  @default(true)
+  source    String   @default("user") // user|default|migration
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([userId, category, channel])
+  @@index([userId])
+  @@index([category, channel, enabled])
+}
+
+/// Caixa de entrada interna do tutor. É independente do Web Push e não contém
+/// coordenadas, senhas ou conteúdo de terceiros.
+model Notification {
+  id        String    @id @default(cuid())
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  category  String
+  kind      String    @default("transactional") // transactional|promotional|essential
+  title     String
+  body      String    @default("")
+  url       String    @default("")
+  readAt    DateTime?
+  createdAt DateTime  @default(now())
+  expiresAt DateTime?
+
+  @@index([userId, readAt, createdAt])
+  @@index([userId, category, createdAt])
+  @@index([createdAt])
+}
+
+/// Histórico de tentativas por canal. Guarda apenas conteúdo operacional
+/// renderizado, destinatário mascarado e metadados sem PII.
+model NotificationLog {
+  id                String    @id @default(cuid())
+  userId            String
+  user              User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  channel           String // push|email|whatsapp|inapp
+  category          String
+  kind              String    @default("transactional") // transactional|promotional|essential
+  template          String    @default("")
+  title             String    @default("")
+  body              String    @default("")
+  url               String    @default("")
+  status            String    @default("pending") // pending|sent|delivered|failed|skipped|suppressed|rate_limited|budget_exceeded
+  provider          String    @default("")
+  providerMessageId String    @default("")
+  recipient         String    @default("") // e-mail/telefone mascarado
+  attempts          Int       @default(1)
+  error             String    @default("")
+  costCents         Int       @default(0)
+  idempotencyKey    String?   @unique
+  metadata          String    @default("")
+  sentAt            DateTime?
+  deliveredAt       DateTime?
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+
+  @@index([userId, createdAt])
+  @@index([channel, status, createdAt])
+  @@index([category, createdAt])
+  @@index([status, createdAt])
+}
+
+/// Modelos transacionais editáveis pelo painel. O corpo é texto simples, com
+/// variáveis permitidas validadas no servidor; nunca executa HTML ou scripts.
+model EmailTemplate {
+  key       String   @id
+  name      String
+  subject   String
+  body      String
+  category  String   @default("transactional") // transactional|promotional|essential
+  active    Boolean  @default(true)
+  updatedBy String   @default("")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([category, active])
 }
 
 model LegalSettings {
@@ -51,6 +161,9 @@ model LegalSettings {
   alertEmail                String   @default("")
   requirePaidSubscription   Boolean  @default(false)
   sightingRetentionDays     Int      @default(365)
+  attributionRetentionDays  Int      @default(730)
+  whatsappCostCents         Int      @default(0)
+  whatsappMonthlyBudgetCents Int     @default(0)
   vapidPublicKey            String   @default("")
   vapidSubject              String   @default("")
   updatedAt                 DateTime @updatedAt
@@ -72,29 +185,42 @@ model AccountEmailCode {
 }
 
 model BillingSubscription {
-  id          String    @id
-  provider    String
-  email       String?
-  status      String
-  paidUntil   DateTime?
-  providerStatus String
-  providerUpdatedAt DateTime
-  paymentId   String?
-  paymentStatus String?
-  paymentPeriodAt DateTime?
-  paymentUpdatedAt DateTime?
-  eventAt     DateTime
-  updatedAt   DateTime  @updatedAt
+  id                     String    @id
+  provider               String
+  email                  String?
+  status                 String
+  paidUntil              DateTime?
+  providerStatus         String
+  providerUpdatedAt      DateTime
+  paymentId              String?
+  paymentStatus          String?
+  paymentPeriodAt        DateTime?
+  paymentUpdatedAt       DateTime?
+  eventAt                DateTime
+  // Condições contratadas no momento da ativação. Mudanças futuras de preço
+  // no painel não alteram estes valores.
+  planId                 String?
+  plan                   Plan?     @relation(fields: [planId], references: [id], onDelete: SetNull)
+  externalProductId      String    @default("")
+  planSnapshotName       String    @default("")
+  planSnapshotInterval   String    @default("")
+  planSnapshotPriceCents Int       @default(0)
+  updatedAt              DateTime  @updatedAt
 
   @@index([email])
+  @@index([planId])
+  @@index([provider, externalProductId])
 }
 
 model BillingEvent {
-  id          String    @id
-  provider    String
-  type        String
-  eventAt     DateTime
-  receivedAt  DateTime  @default(now())
+  id         String   @id
+  provider   String
+  type       String
+  eventAt    DateTime
+  receivedAt DateTime @default(now())
+  subscriptionId String?
+
+  @@index([subscriptionId, receivedAt])
 }
 
 model PushSubscription {
@@ -110,44 +236,48 @@ model PushSubscription {
 }
 
 model Pet {
-  id             String           @id @default(cuid())
-  userId         String
-  user           User             @relation(fields: [userId], references: [id], onDelete: Cascade)
-  name           String
-  species        String
-  breed          String           @default("")
-  birthDate      String           @default("")
-  weight         String           @default("")
-  photoUrl       String           @default("")
-  emergencyPhone String           @default("")
-  cep                 String      @default("")
-  addressStreet       String      @default("")
-  addressNumber       String      @default("")
-  addressComplement   String      @default("")
-  addressNeighborhood String      @default("")
-  addressCity         String      @default("")
-  addressState        String      @default("")
-  recoveryToken       String?     @unique
-  recoveryShareAddress Boolean   @default(false)
-  recoveryShareContact Boolean   @default(false)
-  lostMode       Boolean          @default(false)
-  lostSince      String           @default("")
-  lostMessage    String           @default("")
-  lastSeenAt     String           @default("")
-  lastSeenNote   String           @default("")
-  lastSeenMapUrl String           @default("")
-  notes          String           @default("")
-  notifySightingViews     Boolean @default(false)
-  notifySightingLocations Boolean @default(true)
-  notifySightingLostMode  Boolean @default(true)
-  createdAt      DateTime         @default(now())
-  updatedAt      DateTime         @updatedAt
-  reminders      HealthReminder[]
-  tutors         PetTutor[]
-  emergencyInfo  PetEmergencyInfo?
-  vaccinations   Vaccination[]
-  weights        WeightEntry[]
-  sightings      PetSighting[]
+  id                      String            @id @default(cuid())
+  userId                  String
+  user                    User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name                    String
+  species                 String
+  breed                   String            @default("")
+  birthDate               String            @default("")
+  weight                  String            @default("")
+  photoUrl                String            @default("")
+  emergencyPhone          String            @default("")
+  cep                     String            @default("")
+  addressStreet           String            @default("")
+  addressNumber           String            @default("")
+  addressComplement       String            @default("")
+  addressNeighborhood     String            @default("")
+  addressCity             String            @default("")
+  addressState            String            @default("")
+  recoveryToken           String?           @unique
+  recoveryShareAddress    Boolean           @default(false)
+  recoveryShareContact    Boolean           @default(false)
+  recoveryShareEmergency  Boolean           @default(false)
+  recoveryShareVaccines   Boolean           @default(false)
+  recoveryShareNotes      Boolean           @default(false)
+  lostMode                Boolean           @default(false)
+  lostSince               String            @default("")
+  lostMessage             String            @default("")
+  lastSeenAt              String            @default("")
+  lastSeenNote            String            @default("")
+  lastSeenMapUrl          String            @default("")
+  notes                   String            @default("")
+  notifySightingViews     Boolean           @default(false)
+  notifySightingLocations Boolean           @default(true)
+  notifySightingLostMode  Boolean           @default(true)
+  createdAt               DateTime          @default(now())
+  updatedAt               DateTime          @updatedAt
+  reminders               HealthReminder[]
+  tutors                  PetTutor[]
+  emergencyInfo           PetEmergencyInfo?
+  vaccinations            Vaccination[]
+  weights                 WeightEntry[]
+  sightings               PetSighting[]
+  tags                    Tag[]
 
   @@index([userId])
 }
@@ -195,17 +325,17 @@ model PetTutor {
 }
 
 model PetEmergencyInfo {
-  id         String   @id @default(cuid())
-  petId      String   @unique
-  pet        Pet      @relation(fields: [petId], references: [id], onDelete: Cascade)
-  vetName    String   @default("")
-  vetClinic  String   @default("")
-  vetPhone   String   @default("")
-  microchip  String   @default("")
-  bloodType  String   @default("")
-  allergies  String   @default("")
-  insurance  String   @default("")
-  updatedAt  DateTime @updatedAt
+  id        String   @id @default(cuid())
+  petId     String   @unique
+  pet       Pet      @relation(fields: [petId], references: [id], onDelete: Cascade)
+  vetName   String   @default("")
+  vetClinic String   @default("")
+  vetPhone  String   @default("")
+  microchip String   @default("")
+  bloodType String   @default("")
+  allergies String   @default("")
+  insurance String   @default("")
+  updatedAt DateTime @updatedAt
 }
 
 model Vaccination {
@@ -303,6 +433,43 @@ model AdminAuditLog {
   @@index([targetType, targetId])
 }
 
+model AdminUser {
+  id                 String   @id @default(cuid())
+  email              String   @unique
+  name               String
+  passwordHash       String
+  role               String   @default("support")
+  active             Boolean  @default(true)
+  totpSecret         String?
+  pendingTotpSecret  String?
+  lastTotpCounter    Int      @default(-1)
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+  sessions           AdminSession[]
+  recoveryCodes      AdminRecoveryCode[]
+}
+
+model AdminSession {
+  id              String    @id
+  userId          String
+  user            AdminUser @relation(fields: [userId], references: [id], onDelete: Cascade)
+  mfaVerified     Boolean   @default(false)
+  authenticatedAt DateTime  @default(now())
+  expiresAt       DateTime
+  revokedAt       DateTime?
+  @@index([userId, expiresAt])
+}
+
+model AdminRecoveryCode {
+  id        String    @id @default(cuid())
+  userId    String
+  user      AdminUser @relation(fields: [userId], references: [id], onDelete: Cascade)
+  codeHash  String    @unique
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+  @@index([userId])
+}
+
 model ReminderRun {
   id                  String    @id @default(cuid())
   trigger             String    @default("cron")
@@ -318,4 +485,282 @@ model ReminderRun {
   error               String    @default("")
 
   @@index([startedAt])
+}
+
+model Plan {
+  id          String   @id @default(cuid())
+  slug        String   @unique
+  name        String
+  description String   @default("")
+  status      String   @default("active") // active | draft | archived
+  visibility  String   @default("public") // public | hidden
+  sortOrder   Int      @default(0)
+  highlight   Boolean  @default(false)
+  isDefault   Boolean  @default(false)
+  petLimit    Int      @default(1)
+  tutorLimit  Int      @default(1)
+  storageMb   Int      @default(50)
+  version     Int      @default(1)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  prices        PlanPrice[]
+  features      PlanFeature[]
+  subscriptions BillingSubscription[]
+  grants        PlanGrant[]
+
+  @@index([status, sortOrder])
+}
+
+model PlanPrice {
+  id                     String    @id @default(cuid())
+  planId                 String
+  plan                   Plan      @relation(fields: [planId], references: [id], onDelete: Cascade)
+  interval               String // month | year
+  amountCents            Int
+  promotionalAmountCents Int?
+  promotionStartsAt      DateTime?
+  promotionEndsAt        DateTime?
+  checkoutUrl            String    @default("")
+  provider               String    @default("hotmart")
+  providerProductId      String    @default("")
+  providerOfferCode      String    @default("")
+  active                 Boolean   @default(true)
+  version                Int       @default(1)
+  createdAt              DateTime  @default(now())
+  updatedAt              DateTime  @updatedAt
+
+  @@index([planId, interval, active])
+  @@index([provider, providerProductId, providerOfferCode])
+}
+
+model PlanFeature {
+  id         String  @id @default(cuid())
+  planId     String
+  plan       Plan    @relation(fields: [planId], references: [id], onDelete: Cascade)
+  featureKey String
+  enabled    Boolean @default(true)
+  limitValue Int?
+
+  @@unique([planId, featureKey])
+  @@index([planId])
+}
+
+model PlanGrant {
+  id        String    @id @default(cuid())
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  planId    String
+  plan      Plan      @relation(fields: [planId], references: [id], onDelete: Cascade)
+  expiresAt DateTime
+  reason    String    @default("")
+  grantedBy String    @default("")
+  revokedAt DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([userId, expiresAt])
+  @@index([planId])
+}
+
+model TagBatch {
+  id          String   @id @default(cuid())
+  name        String
+  kind        String   @default("tag")
+  notes       String   @default("")
+  createdBy   String   @default("")
+  partnerId   String?
+  partner     Partner? @relation(fields: [partnerId], references: [id], onDelete: SetNull)
+  createdAt   DateTime @default(now())
+  tags        Tag[]
+
+  @@index([createdAt])
+  @@index([partnerId])
+}
+
+model Tag {
+  id               String    @id @default(cuid())
+  publicToken      String    @unique
+  activationCodeHash String
+  kind             String    @default("tag")
+  status           String    @default("generated") // generated|in_production|available|distributed|sold|activated|linked|blocked|replaced|revoked
+  batchId          String?
+  batch            TagBatch? @relation(fields: [batchId], references: [id], onDelete: SetNull)
+  petId            String?
+  pet              Pet?      @relation(fields: [petId], references: [id], onDelete: SetNull)
+  ownerUserId      String?
+  owner            User?     @relation(fields: [ownerUserId], references: [id], onDelete: SetNull)
+  partnerName      String    @default("")
+  activatedAt      DateTime?
+  linkedAt         DateTime?
+  blockedAt        DateTime?
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+  events           TagEvent[]
+
+  @@index([batchId, status])
+  @@index([ownerUserId])
+  @@index([petId])
+  @@index([status, createdAt])
+}
+
+model TagEvent {
+  id          String   @id @default(cuid())
+  tagId       String
+  tag         Tag      @relation(fields: [tagId], references: [id], onDelete: Cascade)
+  type        String
+  actorType   String   @default("system") // admin|user|system
+  actorId     String   @default("")
+  summary     String   @default("")
+  metadata    String   @default("")
+  createdAt   DateTime @default(now())
+
+  @@index([tagId, createdAt])
+  @@index([type, createdAt])
+}
+
+model Product {
+  id          String   @id @default(cuid())
+  slug        String   @unique
+  name        String
+  description String   @default("")
+  kind        String   @default("physical") // physical|digital|service
+  status      String   @default("draft") // draft|active|archived
+  priceCents  Int      @default(0)
+  compareAtCents Int?
+  currency    String   @default("BRL")
+  notes       String   @default("")
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([status, createdAt])
+}
+
+model Partner {
+  id             String   @id @default(cuid())
+  slug           String   @unique
+  name           String
+  legalName      String   @default("")
+  cnpj           String   @default("")
+  category       String   @default("")
+  logoUrl        String   @default("")
+  description    String   @default("")
+  city           String   @default("")
+  state          String   @default("")
+  address        String   @default("")
+  phone          String   @default("")
+  whatsapp       String   @default("")
+  website        String   @default("")
+  instagram      String   @default("")
+  openingHours   String   @default("")
+  status         String   @default("draft") // draft|active|suspended|archived
+  startedAt      DateTime?
+  contactName    String   @default("")
+  internalNotes  String   @default("")
+  referralCode   String   @unique
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+  benefits       Benefit[]
+  tagBatches     TagBatch[]
+  redemptions    BenefitRedemption[]
+  campaigns      Campaign[]
+  acquisitionLeads AcquisitionLead[]
+
+  @@index([status, city])
+  @@index([category])
+}
+
+model Benefit {
+  id             String   @id @default(cuid())
+  partnerId      String
+  partner        Partner  @relation(fields: [partnerId], references: [id], onDelete: Cascade)
+  title          String
+  description    String   @default("")
+  imageUrl       String   @default("")
+  rules          String   @default("")
+  benefitType    String   @default("discount_percent") // discount_percent|discount_fixed|coupon|special_offer|plan|regional
+  discountPercent Int?
+  discountValueCents Int?
+  promoCode      String   @default("")
+  eligiblePlans  String   @default("all") // all | comma-separated plan slugs
+  city           String   @default("")
+  state          String   @default("")
+  startsAt       DateTime?
+  endsAt         DateTime?
+  quantityTotal  Int?
+  quantityUsed   Int      @default(0)
+  limitPerUser   Int      @default(1)
+  status         String   @default("draft") // draft|active|inactive|expired|archived
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+  redemptions    BenefitRedemption[]
+
+  @@index([partnerId, status])
+  @@index([status, startsAt, endsAt])
+}
+
+model BenefitRedemption {
+  id          String   @id @default(cuid())
+  benefitId   String
+  benefit     Benefit  @relation(fields: [benefitId], references: [id], onDelete: Cascade)
+  partnerId   String
+  partner     Partner  @relation(fields: [partnerId], references: [id], onDelete: Cascade)
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  code        String   @unique
+  status      String   @default("confirmed") // confirmed|cancelled
+  redeemedAt  DateTime @default(now())
+  notes       String   @default("")
+
+  @@index([userId, redeemedAt])
+  @@index([benefitId, redeemedAt])
+  @@index([partnerId, redeemedAt])
+}
+
+model Campaign {
+  id          String   @id @default(cuid())
+  name        String
+  slug        String   @unique
+  kind        String   @default("affiliate") // affiliate|partner|user_referral|campaign
+  source      String   @default("") // utm/source label
+  medium      String   @default("")
+  status      String   @default("draft") // draft|active|paused|archived
+  partnerId   String?
+  partner     Partner? @relation(fields: [partnerId], references: [id], onDelete: SetNull)
+  notes       String   @default("")
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  leads       AcquisitionLead[]
+
+  @@index([status, kind])
+}
+
+/// Contadores de limite de tentativas compartilhados entre processos e
+/// reinicializações. A chave é um hash SHA-256: nenhum e-mail, IP ou telefone
+/// é gravado em texto claro. Linhas expiradas são removidas no db:prune.
+model RateLimitBucket {
+  key     String   @id
+  count   Int      @default(0)
+  resetAt DateTime
+
+  @@index([resetAt])
+}
+
+model AcquisitionLead {
+  id           String   @id @default(cuid())
+  userId       String?
+  user         User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  campaignId   String?
+  campaign     Campaign? @relation(fields: [campaignId], references: [id], onDelete: SetNull)
+  partnerId    String?
+  partner      Partner? @relation(fields: [partnerId], references: [id], onDelete: SetNull)
+  source       String   @default("")
+  medium       String   @default("")
+  code         String   @default("")
+  landingPath  String   @default("")
+  signupAt     DateTime @default(now())
+  metadata     String   @default("")
+
+  @@index([partnerId, signupAt])
+  @@index([campaignId, signupAt])
+  @@index([source, signupAt])
 }

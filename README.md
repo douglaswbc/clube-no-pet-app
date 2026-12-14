@@ -26,9 +26,11 @@ Edite o `.env` antes de iniciar. Para gerar um segredo, execute `node -p "requir
 | Variável | Uso |
 | --- | --- |
 | `DATABASE_URL` | Conexão SQLite. `file:./prisma/dev.db` aponta para `prisma/dev.db`. |
+| `FREEMIUM_PREVIEW_ENABLED` | Liberação experimental de servidor. O padrão `false` mantém o cadastro gratuito e a consulta ao catálogo novo indisponíveis. Use `true` em ambiente de validação. |
 | `JWT_SECRET` | Segredo usado nos tokens de sessão e na geração dos códigos de e-mail. Em produção o app exige pelo menos 32 caracteres e não inicia sem ele. |
 | `ADMIN_EMAIL` e `ADMIN_PASSWORD` | Login exclusivo do painel `/admin`. |
 | `ADMIN_SESSION_SECRET` | Segredo independente para a sessão administrativa. |
+| `ADMIN_LEGACY_LOGIN_ENABLED` | `true` preserva o login administrativo de ambiente durante a transição. Use `false` somente após validar contas individuais, TOTP e recuperação. O segredo administrativo também protege a cifra dos fatores TOTP. |
 | `ALERT_EMAIL` | Destino dos avisos de falha nos lembretes. O painel administrativo tem prioridade; vazio usa `ADMIN_EMAIL`. |
 | `ERROR_WEBHOOK_URL` | Webhook opcional que recebe os erros de servidor em JSON. |
 | `HOTMART_HOTTOK` | Token da aba **Autenticação** do webhook da Hotmart. |
@@ -47,12 +49,20 @@ Edite o `.env` antes de iniciar. Para gerar um segredo, execute `node -p "requir
 | `NEXT_PUBLIC_VAPID_PUBLIC_KEY` | Fallback da chave pública para ativar notificações no navegador. O painel administrativo tem prioridade. |
 | `VAPID_PRIVATE_KEY` | Chave privada para envio de notificações pelo servidor. Permanece exclusivamente no servidor. |
 | `VAPID_SUBJECT` | Fallback do contato do remetente, por exemplo `mailto:contato@atelienopet.com.br`. O painel administrativo tem prioridade. |
-| `VACCINATION_UPLOAD_DIR` | Pasta dos anexos de vacinas. Vazio usa `prisma/uploads/vaccinations`. |
+| `VACCINATION_UPLOAD_DIR` | Pasta dos anexos de vacinas. Vazio usa `prisma/uploads/vaccinations`. Em produção, aponte para um volume persistente fora do diretório do build. |
 | `BACKUP_DIR` | Pasta das cópias do banco e dos anexos. Padrão: `backups`. |
-| `BACKUP_KEEP` | Quantidade de cópias mantidas pelo script de backup. Padrão: `14`. |
+| `BACKUP_RETENTION_DAYS` | Idade máxima das cópias mantidas pelo script de backup. Padrão: `14` dias. |
 | `BACKUP_INCLUDE_UPLOADS` | Use `false` para copiar apenas o banco. Padrão: `true`. |
-| `CRON_SECRET` | Segredo exigido pela rota de verificação dos lembretes. |
+| `CRON_SECRET` | Segredo exigido pelas rotas de cron (lembretes, retenção e expurgo). |
 | `SIGHTING_RETENTION_DAYS` | Fallback dos dias de retenção dos acessos e avistamentos do QR Code. O painel administrativo tem prioridade. Padrão: `365`. |
+| `ATTRIBUTION_RETENTION_DAYS` | Fallback dos dias de retenção das origens de aquisição (UTMs e código de indicação). O painel administrativo tem prioridade. Padrão: `730`. |
+| `WHATSAPP_ENABLED` | Use `true` para permitir envio pela API oficial da Meta. Sem isso, o canal fica apenas registrado como preferência do tutor. |
+| `WHATSAPP_ACCESS_TOKEN` | Token da WhatsApp Business Platform. Segredo exclusivo do servidor, nunca gravado no banco. |
+| `WHATSAPP_PHONE_NUMBER_ID` | ID do número de telefone na WhatsApp Business Platform. |
+| `WHATSAPP_API_VERSION` | Versão da API da Meta usada nas chamadas. Padrão: `v21.0`. |
+| `WHATSAPP_API_URL` | Opcional; substitui a URL base da API oficial apenas em homologação controlada. Vazio usa o endereço oficial da Meta. |
+| `WHATSAPP_COST_CENTS` | Fallback do custo estimado por mensagem de WhatsApp, em centavos. O painel administrativo tem prioridade. |
+| `WHATSAPP_MONTHLY_BUDGET_CENTS` | Fallback do orçamento mensal de WhatsApp, em centavos. O painel administrativo tem prioridade; `0` significa sem limite. |
 
 As configurações operacionais que mudam com frequência — URL pública do site, URL da loja, e-mail de alertas, exigência de assinatura, retenção de localizações, chave pública e assunto VAPID — podem ser definidas em **Admin → Documentos legais e oferta → Configurações do sistema**. Elas são lidas do banco a cada requisição e passam a valer imediatamente, sem novo build na VPS. As variáveis de ambiente acima continuam como fallback para instalações existentes. Segredos como `JWT_SECRET`, `VAPID_PRIVATE_KEY`, `ADMIN_PASSWORD`, `CRON_SECRET` e `DATABASE_URL` permanecem apenas no ambiente do servidor.
 
@@ -74,15 +84,17 @@ Para contas antigas sem senha, o titular pode usar **Esqueci minha senha**. Como
 
 ## Administração e assinaturas
 
-Abra `/admin` e use o e-mail e a senha administrativos do `.env`. O painel organiza o trabalho em cinco abas:
+Para validar o catálogo da versão 2, siga o [guia de planos e permissões](docs/PLANS-AND-PERMISSIONS.md) e o [procedimento de cobrança](docs/BILLING.md). A migração `20261211_freemium_offers` complementa a migração inicial com os códigos de oferta e o vínculo dos eventos ao histórico de assinatura.
 
-- **Visão geral** — indicadores de usuários, assinaturas, pets, lembretes, dispositivos push e sessões ativas, com alertas de vencimentos, lembretes atrasados e contas sem senha.
-- **Usuários** — busca por nome ou e-mail e filtros de acesso, contas sem senha, sem pets e sem notificações. Cada cadastro mostra último acesso, pets e dispositivos push. **Detalhes** abre a ficha completa e permite alterar o acesso, encerrar sessões, enviar redefinição de senha ou gerar um código de primeiro acesso. A lista pode ser exportada em CSV.
-- **Assinaturas** — filtros por e-mail, status e vencimento em sete dias, além dos vínculos com contas do Clube. É possível vincular, desvincular e exportar as assinaturas em CSV.
-- **Documentos legais e oferta** — dados cadastrais exibidos nos Termos de Uso, na Política de Privacidade e na Política de Cancelamento e Reembolso, além dos preços, checkouts mensal e anual, link do programa de afiliados e percentuais de comissão. Também reúne as **Configurações do sistema**: URL pública do site, URL da loja, e-mail de alertas, exigência de assinatura, retenção de localizações e chave pública/assunto VAPID. Tudo o que é salvo aqui vale imediatamente no site, sem novo build. A lista mostra o que ainda falta preencher e há links para conferir as páginas.
-- **Operações** — execução manual da verificação de lembretes, resultado da última execução do cron, teste de entrega de e-mail e a auditoria das ações administrativas.
+Abra `/admin` e use o e-mail e a senha administrativos do ambiente. O painel tem menu lateral responsivo e rotas próprias para visão geral, usuários, pets, assinaturas, planos, tags, produtos, parceiros, benefícios, campanhas, notificações, e-mails, documentos, integrações, monitoramento e auditoria. Consulte o [guia administrativo](docs/ADMIN.md) para as operações disponíveis, a metodologia dos indicadores e as pendências da Fase 3. O esquema de dados está em [docs/DATA-MODEL.md](docs/DATA-MODEL.md) e os contratos das rotas em [docs/API.md](docs/API.md).
 
-O login administrativo limita tentativas por IP e por e-mail e registra entrada, saída e ações sensíveis na auditoria. O limite fica em memória e é reiniciado com o processo. Cadastros sem assinatura vinculada mantêm o acesso existente por padrão. Uma suspensão permite que o titular abra a aba **Conta** para renovar a assinatura e gerenciar seus dados. Após atualizar o código, execute `npm run db:push` para criar as tabelas de auditoria e de execuções de lembretes.
+**Parceiros e benefícios:** em `/admin/parceiros`, cadastre o parceiro, o código de indicação e o vínculo com lotes de tags; o botão **Relatório** mostra apenas contagens agregadas (cadastros atribuídos, origens, campanhas, resgates e tags) e **Baixar QR** gera o QR Code do link `/cadastro?ref=...`. Em `/admin/beneficios`, cadastre as ofertas e acompanhe os resgates. O tutor vê as ofertas na aba **Benefícios** e confirma o resgate antes de receber o código. Em `/admin/campanhas`, crie campanhas por `utm_campaign` e acompanhe os cadastros atribuídos. Nenhuma dessas telas entrega nome, e-mail, telefone ou localização de tutor ao parceiro. As regras de atribuição estão em [docs/ATRIBUICAO.md](docs/ATRIBUICAO.md).
+
+**Notificações:** o envio é centralizado em `dispatchNotification`: push, e-mail transacional, avisos internos e WhatsApp oficial compartilham preferências, histórico, deduplicação, limite diário e orçamento de WhatsApp. Na aba **Conta**, o tutor escolhe categoria e canal, registra o consentimento de WhatsApp e pode remover o telefone. Avisos de segurança e essenciais são sempre ativos; marketing é opt-in; canais sem provedor configurado ficam salvos como preferência, mas não são enviados. Em **Admin → Notificações**, consulte o histórico com filtros, reprocesse falhas e execute a rotina de retenção; envios em massa exigem segmento com opt-in e confirmação. Em **Admin → E-mails**, edite modelos em texto simples, valide as variáveis permitidas, pré-visualize e envie um teste. Os limites de segurança e LGPD estão em [docs/SEGURANCA-E-LGPD.md](docs/SEGURANCA-E-LGPD.md).
+
+Em **Usuários → Detalhes**, alterações de acesso e encerramento de sessões exigem justificativa e confirmação. As configurações operacionais continuam em **Documentos legais e oferta → Configurações do sistema**. A tela **Integrações** mostra os parâmetros presentes, e **Monitoramento e backups** permite consultar execuções e o inventário local de cópias.
+
+O login administrativo limita tentativas por IP e por e-mail e registra entrada, saída e ações sensíveis na auditoria. Os limites de autenticação são persistidos no banco (`RateLimitBucket`) e sobrevivem a reinícios; sem banco acessível, há fallback em memória. Cadastros sem assinatura vinculada mantêm o acesso existente por padrão. Uma suspensão permite que o titular abra a aba **Conta** para renovar a assinatura e gerenciar seus dados. Após atualizar o código, execute `npm run db:push` para criar as tabelas de auditoria e de execuções de lembretes.
 
 Para conceder acesso sem cobrança, use **Usuários → Cadastrar sem assinatura** e informe o nome e o e-mail do tutor. Entregue o código de 8 caracteres ao titular. Ele deve abrir **Primeiro acesso → Recebi um código do administrador**, informar o mesmo e-mail e usar o código para criar a senha. O código vale 24 horas. Enquanto a conta estiver sem senha, **Gerar novo código** permite substituir o anterior. Use **Suspender acesso** para encerrar o acesso ou **Automático** para voltar às regras de assinatura configuradas.
 
@@ -108,7 +120,7 @@ Quando a Hotmart aprova a compra de um novo assinante, o app envia um código de
 Antes de abrir as vendas, confirme a entrega de e-mail ponta a ponta:
 
 1. Verifique o domínio no Resend e publique os registros **SPF**, **DKIM** e **DMARC** indicados por ele.
-2. Envie um teste em **Admin → Operações → Entrega de e-mail** e confira a caixa de entrada, o spam e o remetente exibido.
+2. Envie um teste em **Admin → E-mails** e confira a caixa de entrada, o spam e o remetente exibido.
 3. Repita o teste para Gmail, Outlook/Hotmail e um e-mail corporativo, que costumam ter filtros diferentes.
 4. Faça uma compra real de baixo valor e confirme que o código chega antes de depender do fluxo em produção.
 
@@ -137,7 +149,7 @@ Para uma placa de identificação, baixe o QR Code avulso em **PNG** ou **SVG**.
 
 ### Tutores e ficha de saúde
 
-No formulário do **RG Pet**, o tutor principal já vem preenchido com os dados da conta. Use **Adicionar tutor** para incluir familiares ou cuidadores, com nome, telefone, e-mail opcional, papel e a opção de exibir o contato na página pública. O tutor principal é sincronizado com o telefone de emergência do RG. A página do QR Code mostra apenas nome e telefone dos tutores marcados para compartilhar; e-mails nunca são publicados.
+No formulário do **RG Pet**, o tutor principal já vem preenchido com os dados da conta. Use **Adicionar tutor** para incluir familiares ou cuidadores, com nome, telefone, e-mail opcional, papel e a opção de exibir o contato na página pública — desmarcada por padrão. O tutor principal é sincronizado com o telefone de emergência do RG. A página do QR Code mostra apenas nome e telefone dos tutores marcados para compartilhar; e-mails nunca são publicados. A ficha de emergência, as vacinas e as observações também só aparecem na página pública se o tutor ativar cada bloco em **Identidade Digital Pet**.
 
 O RG pode ser baixado em **PNG**, impresso ou salvo em **PDF** pela caixa de impressão do navegador e compartilhado pelo menu do sistema ou pela cópia do link público.
 
@@ -183,13 +195,29 @@ Remove-Item Env:DATABASE_URL
 
 As chaves VAPID podem ficar vazias se você quiser usar o aplicativo sem notificações. Para configurá-las, gere um par com `npx web-push generate-vapid-keys` e informe a chave pública e o assunto em **Admin → Documentos legais e oferta → Configurações do sistema**. A chave privada continua em `VAPID_PRIVATE_KEY`. A chave pública também pode ser lida de `NEXT_PUBLIC_VAPID_PUBLIC_KEY` como fallback. Na aba **Saúde**, em **Notificações de saúde**, use **Ativar Lembretes** e depois **Enviar teste** em um navegador compatível, no localhost ou em HTTPS. Use **Desativar** para parar de receber notificações neste dispositivo.
 
-Para enviar lembretes automaticamente, configure um agendador externo para chamar `GET /api/cron/check-reminders` com o cabeçalho `Authorization: Bearer <CRON_SECRET>` (ou `x-cron-secret`). O segredo não é aceito na URL. Cada execução fica registrada e pode ser acompanhada em **Operações** no painel administrativo. Quando uma execução falha, o app envia um aviso para o e-mail configurado no painel administrativo ou, como fallback, para `ALERT_EMAIL`/`ADMIN_EMAIL`.
+Para enviar lembretes automaticamente, configure um agendador externo para chamar `GET /api/cron/check-reminders` com o cabeçalho `Authorization: Bearer <CRON_SECRET>` (ou `x-cron-secret`). O segredo não é aceito na URL. Cada execução fica registrada e pode ser acompanhada em **Monitoramento e backups** no painel administrativo. Quando uma execução falha, o app envia um aviso para o e-mail configurado no painel administrativo ou, como fallback, para `ALERT_EMAIL`/`ADMIN_EMAIL`.
+
+## Comunicação e retenção
+
+A central de notificações registra cada tentativa em `NotificationLog`, com canal, categoria, tipo (transacional, promocional ou essencial), status, tentativas, erro, custo e destinatário mascarado. O reprocessamento é permitido apenas para falhas e bloqueios temporários, revalida as preferências e fica na auditoria.
+
+Comunicações em massa só são aceitas para contas com opt-in de marketing ou para uma lista explícita de até 50 contas, com a palavra `ENVIAR` como confirmação. WhatsApp não é usado em massa: mensagens promocionais exigem template aprovado e consentimento próprio. O limite diário e o orçamento mensal de WhatsApp são verificados antes de cada envio.
+
+A rotina de retenção usa apenas dados reais da conta e envia no máximo um lembrete por conta a cada mês, com prioridade para renovação próxima, identificação do pet, perfil incompleto, histórico de saúde vazio e benefícios sem resgate. Ela não usa gamificação, pontos ou pressão e não incentiva uso desnecessário de medicamentos ou consultas. Agende a execução diária:
+
+```cron
+20 9 * * * /usr/bin/node --env-file=/srv/clube-no-pet/app/.env --input-type=module -e "const r = await fetch('http://127.0.0.1:3000/api/cron/retention', {headers:{Authorization:'Bearer '+process.env.CRON_SECRET}, signal:AbortSignal.timeout(60000)}); if (!r.ok) throw new Error('HTTP '+r.status)"
+```
+
+O operador também pode executar a rotina manualmente em **Admin → Notificações → Executar retenção**.
+
+O expurgo de dados vencidos (sessões, códigos, logs, avistamentos, eventos, resgates e contadores de tentativas) roda em `npm run db:prune` ou pelo cron autenticado `GET/POST /api/cron/prune`, com o mesmo `CRON_SECRET`. Agende-o diariamente junto dos demais crons:
 
 ## Monitoramento, backup e manutenção
 
 ### Saúde do aplicativo
 
-`GET /api/health` responde `200` quando o banco está acessível e `503` em caso de falha. O JSON informa a latência, o total de contas e a última execução de lembretes, com um indicador `stale` quando ela tem mais de 3 horas. Use esse endereço em um monitor externo (UptimeRobot, Better Stack ou equivalente) apontado para `https://seu-dominio/api/health`; ele não expõe dados pessoais nem segredos.
+`GET /api/health` responde `200` quando o banco está acessível e `503` em caso de falha. O JSON informa a latência e a última execução de lembretes, com um indicador `stale` quando ela tem mais de 3 horas. Use esse endereço em um monitor externo (UptimeRobot, Better Stack ou equivalente) apontado para `https://seu-dominio/api/health`; ele não expõe dados pessoais, contagem de contas nem segredos.
 
 ### Erros de servidor
 
@@ -197,19 +225,19 @@ Erros de rotas e de renderização são registrados em JSON no stdout, que o sys
 
 ### Avisos por e-mail
 
-Quando a verificação de lembretes falha, ou quando todos os envios de uma execução dão erro, o app envia um aviso para `ALERT_EMAIL` (ou `ADMIN_EMAIL`) pelo Resend. Falhas repetidas em até 6 horas são agrupadas em uma única mensagem para não inundar a caixa de entrada. Em **Operações → Entrega de e-mail** é possível enviar um teste e confirmar a configuração.
+Quando a verificação de lembretes falha, ou quando todos os envios de uma execução dão erro, o app envia um aviso para `ALERT_EMAIL` (ou `ADMIN_EMAIL`) pelo Resend. Falhas repetidas em até 6 horas são agrupadas em uma única mensagem para não inundar a caixa de entrada. Em **E-mails** é possível enviar um teste e confirmar a configuração.
 
 ### Backup do banco e dos anexos
 
-`npm run db:backup` gera uma cópia consistente do SQLite com a API de backup do `better-sqlite3`, valida com `PRAGMA quick_check` e copia a pasta de anexos de vacinas. As cópias ficam em `BACKUP_DIR` (padrão `backups`), e as mais antigas são removidas para manter `BACKUP_KEEP` versões. Arquivos de backup contêm dados pessoais: mantenha a pasta com permissão restrita e fora do controle de versão. Faça também uma cópia externa à VPS.
+`npm run db:backup` gera uma cópia consistente do SQLite com a API de backup do `better-sqlite3`, valida com `PRAGMA quick_check` e copia a pasta de anexos de vacinas. As cópias ficam em `BACKUP_DIR` (padrão `backups`), e as mais antigas que `BACKUP_RETENTION_DAYS` (padrão: 14 dias) são removidas. Arquivos de backup contêm dados pessoais: mantenha a pasta com permissão restrita e fora do controle de versão. Faça também uma cópia externa à VPS.
 
 ### Limpeza e retenção
 
-`npm run db:prune` remove sessões expiradas ou revogadas há mais de 30 dias, códigos de e-mail vencidos há mais de 7 dias, auditoria com mais de 180 dias, execuções de lembretes com mais de 90 dias, eventos de cobrança com mais de 5 anos e acessos/avistamentos do QR Code além de `SIGHTING_RETENTION_DAYS` (365 dias por padrão). O comando também apaga anexos de vacina sem registro correspondente, preservando arquivos das últimas 24 horas. A retenção está descrita na Política de Privacidade.
+`npm run db:prune` remove sessões expiradas ou revogadas há mais de 30 dias, códigos de e-mail vencidos há mais de 7 dias, sessões administrativas antigas, códigos de recuperação usados, auditoria com mais de 180 dias, execuções de lembretes com mais de 90 dias, eventos de cobrança com mais de 5 anos, histórico de notificações com mais de 365 dias, caixa de avisos interna com mais de 180 dias, acessos/avistamentos do QR Code além de `SIGHTING_RETENTION_DAYS` (365 dias por padrão), origens de aquisição além de `ATTRIBUTION_RETENTION_DAYS` (730 dias por padrão), eventos de tag com mais de 2 anos, resgates de benefícios com mais de 5 anos e contadores de tentativas expirados. As duas retenções configuráveis podem ser ajustadas em **Admin → Documentos legais e oferta → Configurações do sistema**. O comando também apaga anexos de vacina sem registro correspondente, preservando arquivos das últimas 24 horas. A retenção está descrita na Política de Privacidade e em [docs/PRIVACY.md](docs/PRIVACY.md).
 
 ### Testes automatizados
 
-`npm test` executa os testes do cálculo de assinatura, do webhook da Hotmart, das regras de acesso e das validações de acessos/localizações do QR Code. Eles não usam o banco de produção e rodam em segundos.
+`npm test` executa testes unitários e de integração: assinatura, webhook da Hotmart, regras de acesso, planos e limites, QR Code/avistamentos, modelos de e-mail, retenção, origem/CSRF, tags, atribuição, token de sessão e formulário de pet. O teste de integração usa um banco SQLite temporário criado na hora, nunca o banco de desenvolvimento. `npm run test:e2e` sobe o build de produção em porta e banco temporários e valida login, pets, QR/NFC, CSRF, exportação, cron e logout. Detalhes em [docs/TESTING.md](docs/TESTING.md).
 
 ## Publicação em VPS
 
@@ -234,7 +262,7 @@ npm ci --include=dev
 test -f .env || install -m 0600 .env.example .env
 ```
 
-Edite o `.env` da VPS e use `DATABASE_URL="file:/var/lib/clube-no-pet/clube.db"`. O arquivo SQLite fica fora do diretório do código para persistir entre atualizações. Para levar os dados locais, faça a [transferência do banco](#transferir-um-banco-existente) antes de executar `npm run db:push` na VPS.
+Edite o `.env` da VPS e use `DATABASE_URL="file:/var/lib/clube-no-pet/clube.db"`. O arquivo SQLite fica fora do diretório do código para persistir entre atualizações. Para levar os dados locais, faça a [transferência do banco](#transferir-um-banco-existente) antes de inicializar o serviço.
 
 Os anexos de vacinas também devem ficar fora do código. Crie a pasta com permissão do usuário do serviço e aponte `VACCINATION_UPLOAD_DIR` no `.env`:
 
@@ -254,6 +282,8 @@ Preencha os segredos e o login administrativo com valores de produção. Configu
 npm run db:push
 npm run build
 ```
+
+Use `db:push` nesse passo para inicializar um banco vazio. Se o banco transferido já tiver o esquema da v1, aplique a migração versionada ensaiada em uma cópia, conforme o [diagnóstico da versão 2](docs/CLUBE-NO-PET-2.0-DIAGNOSTICO.md). Se o banco já estiver no esquema esperado, prossiga com o build.
 
 ### Transferir um banco existente
 
@@ -351,7 +381,31 @@ Com o `BACKUP_DIR` configurado no `.env`, agende o backup e a limpeza no mesmo c
 
 Copie os arquivos de backup para outro local com `rsync` ou `scp`. Uma cópia que fica apenas na mesma VPS não protege contra perda do servidor. [CLI do SQLite](https://www.sqlite.org/cli.html)
 
-Em uma atualização feita no mesmo diretório, faça backup e pare o serviço com `sudo systemctl stop clube-no-pet` antes de substituir o código e o build. Como usuário `clube`, atualize o código e execute `npm ci --include=dev`, depois `npm run db:push` se o esquema tiver mudado e `npm run build`. Após um build bem-sucedido, inicie com `sudo systemctl start clube-no-pet` na sessão administrativa. [Hospedagem do Next.js](https://nextjs.org/docs/app/guides/self-hosting)
+Em uma atualização feita no mesmo diretório, faça backup e pare o serviço com `sudo systemctl stop clube-no-pet` antes de substituir o código e o build. Como usuário `clube`, atualize o código e execute `npm ci --include=dev`. Para evoluir uma base existente da v1 para a v2, ensaie a migração versionada em uma cópia isolada com `npm run db:migrate -- 20261211_clube_no_pet_v2`. Em produção, pare também as rotinas que escrevem no banco e siga o procedimento de migração e rollback no [diagnóstico da versão 2](docs/CLUBE-NO-PET-2.0-DIAGNOSTICO.md). Execute `npm run build` e, após validar a aplicação, inicie com `sudo systemctl start clube-no-pet` na sessão administrativa. [Hospedagem do Next.js](https://nextjs.org/docs/app/guides/self-hosting)
+
+## Documentação
+
+| Documento | Conteúdo |
+| --- | --- |
+| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | Camadas, fluxo de requisição, módulos, integrações e decisões arquiteturais. |
+| [docs/DATA-MODEL.md](docs/DATA-MODEL.md) | Modelos, relações, índices, exclusão e retenção. |
+| [docs/API.md](docs/API.md) | Contratos, erros, permissões e catálogo de rotas. |
+| [docs/ADMIN.md](docs/ADMIN.md) | Guia do painel administrativo. |
+| [docs/PLANS-AND-PERMISSIONS.md](docs/PLANS-AND-PERMISSIONS.md) | Planos, preços e permissões. |
+| [docs/BILLING.md](docs/BILLING.md) | Cobrança, Hotmart e reconciliação. |
+| [docs/TAGS.md](docs/TAGS.md) | Tags, ativação, QR/NFC e produtos. |
+| [docs/PARTNERS.md](docs/PARTNERS.md) | Parceiros, benefícios, campanhas e atribuição. |
+| [docs/ATRIBUICAO.md](docs/ATRIBUICAO.md) | Regras de atribuição de aquisição. |
+| [docs/SEGURANCA-E-LGPD.md](docs/SEGURANCA-E-LGPD.md) | Segurança, LGPD e pendências operacionais. |
+| [docs/PRIVACY.md](docs/PRIVACY.md) | Fluxos de dados, bases legais e retenção. |
+| [docs/MIGRACAO-DE-DOMINIO.md](docs/MIGRACAO-DE-DOMINIO.md) | Migração para o domínio definitivo. |
+| [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) | Implantação, cron, webhooks, rollback. |
+| [docs/BACKUP-RESTORE.md](docs/BACKUP-RESTORE.md) | Backup e restauração. |
+| [docs/TESTING.md](docs/TESTING.md) | Comandos, cobertura e checklist manual. |
+| [docs/CHANGELOG.md](docs/CHANGELOG.md) | Histórico das fases. |
+| [docs/IMPLEMENTATION-STATUS.md](docs/IMPLEMENTATION-STATUS.md) | Controle de progresso e pendências por funcionalidade. |
+| [docs/CLUBE-NO-PET-2.0-DIAGNOSTICO.md](docs/CLUBE-NO-PET-2.0-DIAGNOSTICO.md) | Diagnóstico técnico da versão 2. |
+| [docs/CLUBE-NO-PET-2.0-ROADMAP.md](docs/CLUBE-NO-PET-2.0-ROADMAP.md) | Roadmap por fases. |
 
 ## Comandos
 
@@ -362,7 +416,8 @@ Em uma atualização feita no mesmo diretório, faça backup e pare o serviço c
 | `npm run db:backfill-tutors` | Cria o tutor principal dos pets existentes a partir da conta do titular. |
 | `npm run db:generate` | Regenera o Prisma Client em `src/generated/prisma`. |
 | `npm run db:backup` | Copia o banco SQLite e os anexos, valida a cópia e aplica a retenção. |
-| `npm run db:prune` | Remove dados vencidos, auditoria antiga e anexos órfãos. |
-| `npm test` | Executa os testes de assinatura, webhook, regras de acesso e acessos/localizações do QR Code. |
+| `npm run db:prune` | Remove dados vencidos (sessões, códigos, auditoria antiga, avistamentos, notificações, eventos, resgates, contadores de tentativas) e anexos órfãos. Também disponível pelo cron `/api/cron/prune`. |
+| `npm test` | Executa os testes unitários e de integração do projeto (incluindo o banco isolado temporário). |
+| `npm run test:e2e` | Executa o teste end-to-end por HTTP contra o build de produção, em banco temporário. Requer `npm run build` antes. |
 | `npm run build` | Gera o Prisma Client, compila e verifica o projeto para produção. O build baixa fontes do Google Fonts. |
 | `npm run start` | Inicia o servidor de produção após um build bem-sucedido. |

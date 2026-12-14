@@ -5,6 +5,7 @@ import { z } from "zod";
 import { updatePetSchema } from "@/lib/pet-form";
 import { normalizeTutors, primaryTutor, tutorsSchema } from "@/lib/pet-tutor";
 import { deleteVaccinationFiles, listPetAttachmentFiles } from "@/lib/vaccination-storage";
+import { getUserEntitlements } from "@/lib/entitlements";
 
 const updatePetWithTutorsSchema = updatePetSchema.extend({
   tutors: tutorsSchema.optional(),
@@ -56,6 +57,10 @@ export async function PATCH(
     const primary = normalizedTutors ? primaryTutor(normalizedTutors) : undefined;
 
     const pet = await prisma.$transaction(async (tx) => {
+      if (!user.legacyMember && normalizedTutors && normalizedTutors.length > existing.tutors.length) {
+        const { plan } = await getUserEntitlements(user, tx);
+        if (normalizedTutors.length > plan.tutorLimit) return null;
+      }
       await tx.pet.update({
         where: { id: existing.id },
         data: {
@@ -98,7 +103,9 @@ export async function PATCH(
       });
     });
 
-    return NextResponse.json({ pet });
+    return pet
+      ? NextResponse.json({ pet })
+      : NextResponse.json({ error: "Limite de responsáveis do seu plano atingido.", code: "tutor_limit_reached" }, { status: 403 });
   } catch (error) {
     console.error("Update pet error:", error);
     return NextResponse.json(

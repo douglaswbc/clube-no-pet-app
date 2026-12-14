@@ -17,7 +17,7 @@ export async function GET() {
     progressMap[item.itemKey] = item.completed;
   }
 
-  return NextResponse.json({ progress: progressMap });
+  return NextResponse.json({ progress: progressMap }, { headers: { "Cache-Control": "private, no-store" } });
 }
 
 export async function POST(request: NextRequest) {

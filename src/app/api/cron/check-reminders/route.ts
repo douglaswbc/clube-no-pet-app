@@ -1,16 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
+import { isAuthorizedCron } from "@/lib/cron-auth";
 import { runReminders } from "@/lib/run-reminders";
-
-function isAuthorizedCron(request: NextRequest): boolean {
-  const secret = process.env.CRON_SECRET;
-  if (!secret) return false;
-
-  const authHeader = request.headers.get("authorization");
-  if (authHeader === `Bearer ${secret}`) return true;
-
-  const headerSecret = request.headers.get("x-cron-secret");
-  return headerSecret === secret;
-}
 
 async function handleCheckReminders(request: NextRequest) {
   if (!isAuthorizedCron(request)) {

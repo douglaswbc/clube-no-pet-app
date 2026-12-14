@@ -17,15 +17,24 @@ function timestamp() {
   return new Date().toISOString().replace(/[-:]/g, "").replace(/\.\d{3}Z$/, "Z");
 }
 
-async function pruneOldBackups(directory: string, keep: number) {
+async function pruneOldBackups(directory: string, retentionDays: number, keepCount: number) {
   const entries = await readdir(directory).catch(() => [] as string[]);
-  const names = entries.filter((name) => name.startsWith("clube-")).sort();
+  const managed = entries.filter((name) => name.startsWith("clube-") || name.startsWith("uploads-"));
+  const cutoff = Date.now() - retentionDays * 86_400_000;
+  const withStats = await Promise.all(
+    managed.map(async (name) => {
+      const info = await stat(path.join(directory, name)).catch(() => null);
+      return info ? { name, mtimeMs: info.mtimeMs } : null;
+    })
+  );
+  const ordered = withStats.filter((item): item is { name: string; mtimeMs: number } => Boolean(item))
+    .sort((a, b) => a.mtimeMs - b.mtimeMs);
   const removed: string[] = [];
-  while (names.length > keep) {
-    const name = names.shift();
-    if (!name) break;
-    await rm(path.join(directory, name), { recursive: true, force: true });
-    removed.push(name);
+  const excess = keepCount > 0 ? Math.max(0, ordered.length - keepCount) : 0;
+  for (const [index, item] of ordered.entries()) {
+    if (item.mtimeMs >= cutoff && index >= excess) continue;
+    await rm(path.join(directory, item.name), { recursive: true, force: true });
+    removed.push(item.name);
   }
   return removed;
 }
@@ -76,10 +85,13 @@ async function main() {
     }
   }
 
-  const keep = Math.max(1, Number(process.env.BACKUP_KEEP ?? 14) || 14);
-  const removed = await pruneOldBackups(directory, keep);
+  const retentionDays = Math.max(1, Number(process.env.BACKUP_RETENTION_DAYS ?? 14) || 14);
+  // Compatibilidade: se BACKUP_KEEP estiver definido, também funciona como teto
+  // de cópias. A retenção principal passa a ser por idade (dias), como na política.
+  const keepCount = Math.max(0, Number(process.env.BACKUP_KEEP ?? 0) || 0);
+  const removed = await pruneOldBackups(directory, retentionDays, keepCount);
   if (removed.length) console.log(`Backups antigos removidos: ${removed.join(", ")}.`);
-  console.log(`Retenção aplicada: ${keep} cópias em ${directory}.`);
+  console.log(`Retenção aplicada: ${retentionDays} dia(s) em ${directory}.`);
 }
 
 main().catch((error) => {

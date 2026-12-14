@@ -21,7 +21,7 @@ export async function GET() {
       ...session,
       current: session.id === user.sessionId,
     })),
-  });
+  }, { headers: { "Cache-Control": "private, no-store" } });
 }
 
 export async function DELETE(request: NextRequest) {

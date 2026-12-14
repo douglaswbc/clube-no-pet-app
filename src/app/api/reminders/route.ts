@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getSessionUser } from "@/lib/auth";
 import { isRecurrenceUnit } from "@/lib/reminders";
+import { featureRequired, getUserEntitlements, hasFeature } from "@/lib/entitlements";
 
 const VALID_CATEGORIES = ["Vacinas", "Vermífugo", "Antipulgas", "Banho & Tosa"];
 
@@ -36,13 +37,18 @@ export async function GET(request: NextRequest) {
     orderBy: [{ completed: "asc" }, { nextDueDate: "asc" }],
   });
 
-  return NextResponse.json({ reminders });
+  return NextResponse.json({ reminders }, { headers: { "Cache-Control": "private, no-store" } });
 }
 
 export async function POST(request: NextRequest) {
   const user = await getSessionUser();
   if (!user) {
     return NextResponse.json({ error: "Não autorizado." }, { status: 401 });
+  }
+
+  const entitlements = await getUserEntitlements(user);
+  if (!hasFeature(entitlements, "pet.reminders")) {
+    return NextResponse.json(featureRequired("pet.reminders", entitlements), { status: 403 });
   }
 
   try {

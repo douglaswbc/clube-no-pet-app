@@ -16,15 +16,19 @@ export function resolveMembership(
   accessOverride: string,
   subscriptions: MembershipSubscription[],
   now = new Date(),
-  requirePaid = process.env.REQUIRE_PAID_SUBSCRIPTION === "true"
+  requirePaid = process.env.REQUIRE_PAID_SUBSCRIPTION === "true",
+  legacyMember = true,
+  promotionalAccess = false,
 ) {
   if (accessOverride === "blocked") return { allowed: false, label: "Acesso suspenso" };
   if (accessOverride === "allowed") return { allowed: true, label: "Acesso liberado manualmente" };
+  if (promotionalAccess) return { allowed: true, label: "Acesso promocional vigente" };
 
   const active = subscriptions.some(({ status, paidUntil }) =>
     paidStatuses.includes(status) && Boolean(paidUntil && paidUntil > now)
   );
   if (active) return { allowed: true, label: "Assinatura ativa" };
+  if (!legacyMember) return { allowed: true, label: "Plano Essencial" };
   if (subscriptions.length || requirePaid) {
     return { allowed: false, label: "Assinatura pendente ou vencida" };
   }
@@ -49,13 +53,14 @@ export async function hasPaidSubscription(email: string, db: Pick<Prisma.Transac
   return Boolean(paid);
 }
 
-export async function getMembership(email: string, accessOverride: string) {
-  const [subscriptions, requirePaid] = await Promise.all([
+export async function getMembership(email: string, accessOverride: string, legacyMember = true) {
+  const [subscriptions, requirePaid, grant] = await Promise.all([
     prisma.billingSubscription.findMany({
       where: { email, provider: hotmartProvider },
       select: { status: true, paidUntil: true },
     }),
     requiresPaidSubscription(),
+    prisma.planGrant.findFirst({where:{user:{email},revokedAt:null,expiresAt:{gt:new Date()}},select:{id:true}}),
   ]);
-  return resolveMembership(accessOverride, subscriptions, new Date(), requirePaid);
+  return resolveMembership(accessOverride, subscriptions, new Date(), requirePaid, legacyMember,Boolean(grant));
 }

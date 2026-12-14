@@ -6,6 +6,8 @@ import { useEffect, useState, type FormEvent } from "react";
 import { CreditCard, Download, ExternalLink, FileText, KeyRound, MonitorSmartphone, Trash2 } from "lucide-react";
 import { changePasswordSchema, deleteAccountSchema, setupPasswordSchema } from "@/lib/account-form";
 import InstallAppCard from "@/components/InstallAppCard";
+import NotificationPreferencesCard from "@/components/tabs/NotificationPreferencesCard";
+import NotificationsInboxCard from "@/components/tabs/NotificationsInboxCard";
 import { legalPaths } from "@/lib/terms";
 import type { ActiveSessionData } from "@/types/app";
 
@@ -21,7 +23,7 @@ const panel = "space-y-3 rounded-2xl border border-[#533827]/10 bg-white p-4 sha
 const field = "min-h-11 w-full rounded-xl border border-[#533827]/20 bg-[#FAF7F2]/60 px-3 text-sm";
 const label = "mb-1 block text-sm font-semibold";
 
-export default function ContaTab({ email, onAccountDeleted }: { email: string; onAccountDeleted: () => void }) {
+export default function ContaTab({ email, name, onNameChange, onAccountDeleted, pets = [] }: { email: string; name?: string; onNameChange?: (nome: string) => void; onAccountDeleted: () => void; pets?: {id:string;name:string}[] }) {
   const [settings, setSettings] = useState<AccountSettings>();
   const [loadError, setLoadError] = useState("");
   const [loadAttempt, setLoadAttempt] = useState(0);
@@ -38,6 +40,9 @@ export default function ContaTab({ email, onAccountDeleted }: { email: string; o
   const [sessions, setSessions] = useState<ActiveSessionData[]>();
   const [sessionsError, setSessionsError] = useState("");
   const [endingSessions, setEndingSessions] = useState(false);
+  const [profileName, setProfileName] = useState(name ?? "");
+  const [profileError, setProfileError] = useState("");
+  const [savingProfile, setSavingProfile] = useState(false);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -139,6 +144,40 @@ export default function ContaTab({ email, onAccountDeleted }: { email: string; o
     }
   }
 
+  async function saveProfile(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setProfileError("");
+    const nome = profileName.trim();
+    if (!nome) {
+      setProfileError("Informe seu nome.");
+      return;
+    }
+    if (nome.length > 120) {
+      setProfileError("Use no máximo 120 caracteres.");
+      return;
+    }
+    setSavingProfile(true);
+    try {
+      const response = await fetch("/api/account/profile", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ nome }),
+      });
+      const data = await response.json();
+      if (!response.ok) {
+        setProfileError(data.error || "Não foi possível atualizar seus dados.");
+        return;
+      }
+      setProfileName(data.nome);
+      onNameChange?.(data.nome);
+      notify.success("Dados atualizados.");
+    } catch {
+      setProfileError("Não foi possível conectar para atualizar seus dados. Tente novamente.");
+    } finally {
+      setSavingProfile(false);
+    }
+  }
+
   async function deleteAccount(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setDeleteError("");
@@ -177,6 +216,29 @@ export default function ContaTab({ email, onAccountDeleted }: { email: string; o
       </header>
 
       <InstallAppCard />
+
+      <section className={panel} aria-labelledby="account-profile-heading">
+        <h3 id="account-profile-heading" className="flex items-center gap-2 font-heading text-lg font-bold">
+          <FileText aria-hidden="true" className="h-5 w-5 text-[#934620]" />
+          Seus dados
+        </h3>
+        <form className="space-y-3" onSubmit={saveProfile} noValidate>
+          <div>
+            <label htmlFor="account-name" className={label}>Nome</label>
+            <input id="account-name" type="text" autoComplete="name" required maxLength={120}
+              className={field} value={profileName} onChange={(event) => setProfileName(event.target.value)} />
+          </div>
+          <div>
+            <span className={label}>E-mail</span>
+            <p className="break-words text-sm text-[#533827]/80">{email}</p>
+            <p className="mt-1 text-xs text-[#533827]/70">A troca de e-mail exige verificação do novo endereço e será habilitada em uma próxima atualização.</p>
+          </div>
+          {profileError && <p role="alert" className="text-sm text-[#934620]">{profileError}</p>}
+          <button type="submit" className="club-button club-button-primary" disabled={savingProfile}>
+            {savingProfile ? "Salvando…" : "Salvar dados"}
+          </button>
+        </form>
+      </section>
 
       {!settings && (
         <section className={panel}>
@@ -263,6 +325,10 @@ export default function ContaTab({ email, onAccountDeleted }: { email: string; o
               Baixar meus dados (JSON)
             </a>
           </section>
+
+          <NotificationsInboxCard />
+
+          <NotificationPreferencesCard />
 
           <section className={panel} aria-labelledby="account-documents-heading">
             <h3 id="account-documents-heading" className="flex items-center gap-2 font-heading text-lg font-bold">

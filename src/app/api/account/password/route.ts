@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { getSessionUser, setSessionCookie, signSessionToken, startUserSession } from "@/lib/auth";
 import { changePasswordSchema, setupPasswordSchema } from "@/lib/account-form";
+import { secretsMatch } from "@/lib/admin-auth";
 import { hashPassword, verifyPassword } from "@/lib/password";
 import { prisma } from "@/lib/prisma";
 
@@ -30,7 +31,7 @@ export async function PATCH(request: NextRequest) {
       const parsed = setupPasswordSchema.safeParse(body);
       if (!parsed.success) return NextResponse.json({ error: parsed.error.issues[0].message }, { status: 400 });
       setupHash = createHash("sha256").update(parsed.data.setupCode).digest("hex");
-      if (setupHash !== account.passwordSetupHash || !account.passwordSetupExpiresAt || account.passwordSetupExpiresAt <= new Date()) {
+      if (!account.passwordSetupHash || !secretsMatch(setupHash, account.passwordSetupHash) || !account.passwordSetupExpiresAt || account.passwordSetupExpiresAt <= new Date()) {
         return NextResponse.json({ error: "Código individual inválido ou expirado." }, { status: 401 });
       }
       password = parsed.data.newPassword;

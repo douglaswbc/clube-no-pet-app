@@ -1,78 +1,81 @@
-import { createHash, createHmac, timingSafeEqual } from "node:crypto";
+﻿import { randomBytes } from "node:crypto";
 import { cookies } from "next/headers";
-import { SignJWT, jwtVerify } from "jose";
+import { prisma } from "@/lib/prisma";
+import { verifyPassword } from "@/lib/password";
+import { adminTokenHash, adminTotpCounter, decryptAdminSecret } from "@/lib/admin-mfa";
+import { canAdmin, type AdminPermission, type AdminRole } from "@/lib/admin-permissions";
+import { openLegacyAdminSession, getLegacyAdminSession, closeLegacyAdminSession, isLegacyAdminConfigured } from "@/lib/admin-legacy-auth";
+export { secretsMatch } from "@/lib/admin-legacy-auth";
 
-const cookieName = "clube_no_pet_admin";
-const sessionSeconds = 60 * 60 * 4;
-const scope = "clube-no-pet-admin";
-
-function credentials() {
-  const email = process.env.ADMIN_EMAIL?.trim().toLowerCase();
-  const password = process.env.ADMIN_PASSWORD;
-  const secret = process.env.ADMIN_SESSION_SECRET;
-  return email && password && password.length >= 16 && secret && secret.length >= 32
-    ? { email, password, secret }
-    : null;
+const cookieName = "clube_no_pet_admin_v2";
+const durationMs = 4 * 60 * 60_000;
+export interface AdminIdentity {
+  email: string; role: AdminRole; kind: "legacy" | "individual";
+  userId: string | null; sessionId: string | null; authenticatedAt: Date; enrolled: boolean;
 }
-
-export function secretsMatch(value: string, expected: string) {
-  const digest = (text: string) => createHash("sha256").update(text).digest();
-  return timingSafeEqual(digest(value), digest(expected));
-}
-
-function sessionKey(config: NonNullable<ReturnType<typeof credentials>>) {
-  return createHmac("sha256", config.secret)
-    .update(JSON.stringify([scope, config.email, config.password]))
-    .digest();
-}
-
 export function isAdminConfigured() {
-  return Boolean(credentials());
+  return isLegacyAdminConfigured() || (process.env.ADMIN_SESSION_SECRET?.length ?? 0) >= 32;
 }
-
-export async function openAdminSession(email: string, password: string) {
-  const config = credentials();
-  if (!config || !secretsMatch(password, config.password) || !secretsMatch(email.toLowerCase().trim(), config.email)) {
-    return false;
-  }
-
-  const token = await new SignJWT({})
-    .setProtectedHeader({ alg: "HS256" })
-    .setIssuer(scope)
-    .setAudience(scope)
-    .setSubject(config.email)
-    .setIssuedAt()
-    .setExpirationTime(`${sessionSeconds}s`)
-    .sign(sessionKey(config));
-
-  (await cookies()).set(cookieName, token, {
-    httpOnly: true,
-    secure: process.env.NODE_ENV === "production",
-    sameSite: "strict",
-    path: "/",
-    maxAge: sessionSeconds,
-  });
-  return true;
-}
-
-export async function getAdminSession() {
-  const config = credentials();
-  if (!config) return null;
+export async function getAdminIdentity(): Promise<AdminIdentity | null> {
   const token = (await cookies()).get(cookieName)?.value;
-  if (!token) return null;
-  try {
-    const { payload } = await jwtVerify(token, sessionKey(config), {
-      algorithms: ["HS256"],
-      issuer: scope,
-      audience: scope,
-      subject: config.email,
-    });
-    return { email: payload.sub as string };
-  } catch {
-    return null;
+  if (token) {
+    if (!/^[A-Za-z0-9_-]{43}$/.test(token)) return null;
+    const session = await prisma.adminSession.findUnique({where:{id:adminTokenHash(token)},include:{user:true}});
+    if (!session || session.revokedAt || session.expiresAt <= new Date() || !session.user.active) return null;
+    return {email:session.user.email,role:session.user.role as AdminRole,kind:"individual",userId:session.userId,sessionId:session.id,authenticatedAt:session.authenticatedAt,enrolled:session.mfaVerified && Boolean(session.user.totpSecret)};
   }
+  const legacy = await getLegacyAdminSession();
+  return legacy ? {...legacy,role:"superadmin",kind:"legacy",userId:null,sessionId:null,enrolled:true} : null;
 }
-
+export async function getAdminSession(permission?: AdminPermission, recent = false) {
+  const session = await getAdminIdentity();
+  if (!session?.enrolled || (permission && !canAdmin(session.role,permission))) return null;
+  const sensitive = recent || permission?.endsWith(".write") || permission?.endsWith(".export");
+  if (sensitive && Date.now()-session.authenticatedAt.getTime() > 15*60_000) return null;
+  return session;
+}
+export async function openAdminSession(email: string, password: string, factor = "") {
+  email = email.trim().toLowerCase();
+  const jar = await cookies();
+  if (await openLegacyAdminSession(email,password)) {
+    const old = jar.get(cookieName)?.value;
+    if (old) await prisma.adminSession.updateMany({where:{id:adminTokenHash(old)},data:{revokedAt:new Date()}});
+    jar.delete(cookieName);
+    return "authenticated" as const;
+  }
+  const user = await prisma.adminUser.findUnique({where:{email}});
+  if (!user?.active || !(await verifyPassword(password,user.passwordHash))) return false;
+  const token = randomBytes(32).toString("base64url");
+  const now = new Date();
+  const sessionId = adminTokenHash(token);
+  const previousToken = jar.get(cookieName)?.value;
+  const authenticated = await prisma.$transaction(async tx => {
+    const current = await tx.adminUser.findUnique({where:{id:user.id}});
+    if (!current?.active || current.passwordHash !== user.passwordHash || current.totpSecret !== user.totpSecret) return false;
+    if (current.totpSecret) {
+      const counter = adminTotpCounter(decryptAdminSecret(current.totpSecret),factor,current.lastTotpCounter);
+      if (counter !== null) {
+        const updated = await tx.adminUser.updateMany({where:{id:current.id,lastTotpCounter:current.lastTotpCounter},data:{lastTotpCounter:counter}});
+        if (!updated.count) return false;
+      } else {
+        const used = await tx.adminRecoveryCode.updateMany({where:{userId:current.id,codeHash:adminTokenHash(factor.trim().toLowerCase()),usedAt:null},data:{usedAt:now}});
+        if (!used.count) return false;
+        await tx.adminAuditLog.create({data:{adminEmail:email,action:"admin_recovery_used",targetType:"admin",targetId:current.id,summary:"Utilizou um código de recuperação de uso único."}});
+      }
+    }
+    if (previousToken) await tx.adminSession.updateMany({where:{id:adminTokenHash(previousToken)},data:{revokedAt:now}});
+    await tx.adminSession.create({data:{id:sessionId,userId:current.id,mfaVerified:Boolean(current.totpSecret),authenticatedAt:now,expiresAt:new Date(now.getTime()+(current.totpSecret?durationMs:10*60_000))}});
+    return true;
+  });
+  if (!authenticated) return false;
+  await closeLegacyAdminSession();
+  jar.set(cookieName,token,{httpOnly:true,secure:process.env.NODE_ENV === "production",sameSite:"strict",path:"/",maxAge:user.totpSecret?durationMs/1000:600});
+  return user.totpSecret ? "authenticated" as const : "enroll" as const;
+}
 export async function closeAdminSession() {
-  (await cookies()).delete(cookieName);
+  const jar = await cookies();
+  const token = jar.get(cookieName)?.value;
+  if (token) await prisma.adminSession.updateMany({where:{id:adminTokenHash(token)},data:{revokedAt:new Date()}});
+  jar.delete(cookieName);
+  await closeLegacyAdminSession();
 }

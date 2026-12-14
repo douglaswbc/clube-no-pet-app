@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getSessionUser } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { SIGHTING_PAGE_SIZE, isSightingStatus } from "@/lib/pet-sighting";
+import { getFeatureLimit, getUserEntitlements, hasFeature } from "@/lib/entitlements";
 
 const noStore = { "Cache-Control": "no-store" } as const;
 
@@ -33,6 +34,10 @@ export async function GET(
   const safePage = Number.isSafeInteger(requestedPage) && requestedPage > 0 ? requestedPage : 1;
 
   const sharedStatuses = ["location_shared", "manual_location"];
+  const entitlements = user.legacyMember ? null : await getUserEntitlements(user);
+  const basicLimit = entitlements && !hasFeature(entitlements, "pet.sighting.history")
+    ? getFeatureLimit(entitlements, "pet.sighting.basic") ?? 10
+    : null;
   const [total, totalShared, lastAccess, lastLocation] = await Promise.all([
     prisma.petSighting.count({ where: { petId: pet.id } }),
     prisma.petSighting.count({ where: { petId: pet.id, status: { in: sharedStatuses } } }),
@@ -57,14 +62,16 @@ export async function GET(
     }),
   ]);
 
-  const totalPages = Math.max(1, Math.ceil(total / SIGHTING_PAGE_SIZE));
+  const visibleTotal = basicLimit === null ? total : Math.min(totalShared, basicLimit);
+  const totalPages = Math.max(1, Math.ceil(visibleTotal / SIGHTING_PAGE_SIZE));
   const page = Math.min(safePage, totalPages);
+  const skip = (page - 1) * SIGHTING_PAGE_SIZE;
 
   const rows = await prisma.petSighting.findMany({
-    where: { petId: pet.id },
-    orderBy: { createdAt: "desc" },
-    skip: (page - 1) * SIGHTING_PAGE_SIZE,
-    take: SIGHTING_PAGE_SIZE,
+    where: { petId: pet.id, ...(basicLimit === null ? {} : { status: { in: sharedStatuses } }) },
+    orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+    skip,
+    take: basicLimit === null ? SIGHTING_PAGE_SIZE : Math.min(SIGHTING_PAGE_SIZE, visibleTotal - skip),
     select: {
       id: true,
       status: true,
@@ -85,6 +92,7 @@ export async function GET(
       summary: {
         totalAccesses: total,
         totalShared,
+        limitedHistory: basicLimit !== null,
         lastAccessAt: lastAccess?.createdAt ?? null,
         lastLocation,
         lostMode: pet.lostMode,
@@ -101,7 +109,7 @@ export async function GET(
           ? true
           : Boolean(row.locationNote),
       })),
-      pagination: { page, pageSize: SIGHTING_PAGE_SIZE, total, totalPages },
+      pagination: { page, pageSize: SIGHTING_PAGE_SIZE, total: visibleTotal, totalPages },
     },
     { headers: noStore }
   );

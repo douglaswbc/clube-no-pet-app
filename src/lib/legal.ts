@@ -47,6 +47,9 @@ export interface LegalSettings extends OfferSettings {
   alertEmail: string;
   requirePaidSubscription: boolean;
   sightingRetentionDays: number;
+  attributionRetentionDays: number;
+  whatsappCostCents: number;
+  whatsappMonthlyBudgetCents: number;
   vapidPublicKey: string;
   vapidSubject: string;
   updatedAt: string | null;
@@ -73,6 +76,9 @@ export const emptyLegalSettings: LegalSettings = {
   alertEmail: "",
   requirePaidSubscription: false,
   sightingRetentionDays: 365,
+  attributionRetentionDays: 730,
+  whatsappCostCents: 0,
+  whatsappMonthlyBudgetCents: 0,
   vapidPublicKey: "",
   vapidSubject: "",
   updatedAt: null,
@@ -99,6 +105,9 @@ export function legalSettingsFromRow(row: {
   alertEmail: string;
   requirePaidSubscription: boolean;
   sightingRetentionDays: number;
+  attributionRetentionDays: number;
+  whatsappCostCents: number;
+  whatsappMonthlyBudgetCents: number;
   vapidPublicKey: string;
   vapidSubject: string;
   updatedAt: Date;
@@ -124,6 +133,9 @@ export function legalSettingsFromRow(row: {
     alertEmail: row.alertEmail,
     requirePaidSubscription: row.requirePaidSubscription,
     sightingRetentionDays: row.sightingRetentionDays,
+    attributionRetentionDays: row.attributionRetentionDays,
+    whatsappCostCents: row.whatsappCostCents,
+    whatsappMonthlyBudgetCents: row.whatsappMonthlyBudgetCents,
     vapidPublicKey: row.vapidPublicKey,
     vapidSubject: row.vapidSubject,
     updatedAt: row.updatedAt.toISOString(),
@@ -154,6 +166,20 @@ export async function getSightingRetentionDays(): Promise<number> {
     // Sem banco disponível, usa o fallback do ambiente.
   }
   return Math.max(1, Number(process.env.SIGHTING_RETENTION_DAYS || 365) || 365);
+}
+
+/** Retenção dos registros de atribuição: banco primeiro, depois ambiente. */
+export async function getAttributionRetentionDays(): Promise<number> {
+  try {
+    const row = await prisma.legalSettings.findUnique({
+      where: { id: "default" },
+      select: { attributionRetentionDays: true },
+    });
+    if (row && row.attributionRetentionDays > 0) return row.attributionRetentionDays;
+  } catch {
+    // Sem banco disponível, usa o fallback do ambiente.
+  }
+  return Math.max(1, Number(process.env.ATTRIBUTION_RETENTION_DAYS || 730) || 730);
 }
 
 export function missingLegalFields(settings: LegalSettings): LegalField[] {

@@ -43,6 +43,7 @@ interface SightingRow {
 interface SightingSummary {
   totalAccesses: number;
   totalShared: number;
+  limitedHistory?: boolean;
   lastAccessAt: string | null;
   lastLocation: {
     id: string;
@@ -300,7 +301,7 @@ export default function PetSightings({ pet, onPetSaved }: PetSightingsProps) {
                 <p className="font-semibold">Ponto de referência: {summary.lastLocation.locationNote}</p>
               )}
               <p className="text-xs text-[#533827]/70">
-                Local informado por um visitante. Não é o endereço residencial cadastrado no RG Pet.
+                Local informado por um visitante. Não é o endereço residencial cadastrado no Identidade Digital Pet.
               </p>
               {summary.lastLocation.latitude !== null && summary.lastLocation.longitude !== null && (
                 <a
@@ -375,7 +376,7 @@ export default function PetSightings({ pet, onPetSaved }: PetSightingsProps) {
       <section className="rounded-2xl border border-[#533827]/10 bg-white p-4" aria-labelledby="sightings-history">
         <h2 id="sightings-history" className="flex items-center gap-2 font-heading font-bold">
           <History aria-hidden="true" className="h-5 w-5 text-[#934620]" />
-          Histórico de atividades
+          {summary?.limitedHistory ? "Localizações compartilhadas recentes" : "Histórico de atividades"}
         </h2>
 
         {loading && data ? (

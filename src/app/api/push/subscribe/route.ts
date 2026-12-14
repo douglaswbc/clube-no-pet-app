@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getSessionUser } from "@/lib/auth";
 import { getPublicVapidKey } from "@/lib/push";
+import { featureRequired, getUserEntitlements, hasFeature } from "@/lib/entitlements";
 
 export async function GET(request: NextRequest) {
   const user = await getSessionUser();
@@ -32,6 +33,11 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Não autorizado." }, { status: 401 });
   }
 
+  const entitlements = await getUserEntitlements(user);
+  if (!hasFeature(entitlements, "notification.push")) {
+    return NextResponse.json(featureRequired("notification.push", entitlements), { status: 403 });
+  }
+
   try {
     const body = await request.json();
     const endpoint = typeof body.endpoint === "string" ? body.endpoint : "";
@@ -47,20 +53,28 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const subscription = await prisma.pushSubscription.upsert({
+    // O endpoint é único por navegador. Se ele já pertence a outra conta
+    // (dispositivo compartilhado ou endpoint reaproveitado), não transferimos a
+    // inscrição: o titular original manteria as notificações sem saber.
+    const existing = await prisma.pushSubscription.findUnique({
       where: { endpoint },
-      update: {
-        userId: user.id,
-        p256dh,
-        auth,
-      },
-      create: {
-        userId: user.id,
-        endpoint,
-        p256dh,
-        auth,
-      },
+      select: { id: true, userId: true },
     });
+    if (existing && existing.userId !== user.id) {
+      return NextResponse.json(
+        { error: "Este dispositivo já está inscrito em outra conta." },
+        { status: 409 }
+      );
+    }
+
+    const subscription = existing
+      ? await prisma.pushSubscription.update({
+          where: { id: existing.id },
+          data: { p256dh, auth },
+        })
+      : await prisma.pushSubscription.create({
+          data: { userId: user.id, endpoint, p256dh, auth },
+        });
 
     return NextResponse.json({ ok: true, id: subscription.id }, { status: 201 });
   } catch (error) {

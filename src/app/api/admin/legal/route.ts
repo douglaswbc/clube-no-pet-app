@@ -64,6 +64,12 @@ const legalSchema = z.object({
   requirePaidSubscription: z.boolean(),
   sightingRetentionDays: z.number("Informe a retenção em dias.").int()
     .min(1, "Use pelo menos 1 dia.").max(3650, "Use no máximo 3650 dias."),
+  attributionRetentionDays: z.number("Informe a retenção em dias.").int()
+    .min(30, "Use pelo menos 30 dias para manter a atribuição.").max(3650, "Use no máximo 3650 dias."),
+  whatsappCostCents: z.number("Informe o custo em centavos.").int()
+    .min(0, "O custo não pode ser negativo.").max(100_000, "Custo acima do limite."),
+  whatsappMonthlyBudgetCents: z.number("Informe o orçamento em centavos.").int()
+    .min(0, "O orçamento não pode ser negativo.").max(100_000_000, "Orçamento acima do limite."),
   vapidPublicKey: z.string("Informe a chave pública como texto.").trim().max(200, "Use até 200 caracteres."),
   vapidSubject: z.string("Informe o assunto VAPID como texto.").trim().max(300, "Use até 300 caracteres."),
 });
@@ -111,13 +117,26 @@ function describeSettingsChanges(before: LegalSettings, after: LegalSettings): s
   if (before.sightingRetentionDays !== after.sightingRetentionDays) {
     changes.push(`retenção de localizações para ${after.sightingRetentionDays} dias`);
   }
+  if (before.attributionRetentionDays !== after.attributionRetentionDays) {
+    changes.push(`retenção de atribuição para ${after.attributionRetentionDays} dias`);
+  }
+  if (before.whatsappCostCents !== after.whatsappCostCents) {
+    changes.push(`custo de WhatsApp para ${formatBRL(after.whatsappCostCents, { decimals: 2 })}`);
+  }
+  if (before.whatsappMonthlyBudgetCents !== after.whatsappMonthlyBudgetCents) {
+    changes.push(
+      after.whatsappMonthlyBudgetCents > 0
+        ? `orçamento mensal de WhatsApp para ${formatBRL(after.whatsappMonthlyBudgetCents, { decimals: 2 })}`
+        : "orçamento mensal de WhatsApp sem limite"
+    );
+  }
   if (before.vapidPublicKey !== after.vapidPublicKey) changes.push("chave pública VAPID");
   if (before.vapidSubject !== after.vapidSubject) changes.push("assunto VAPID");
   return changes;
 }
 
 export async function GET() {
-  const admin = await getAdminSession();
+  const admin = await getAdminSession("legal.read");
   if (!admin) {
     return NextResponse.json({ error: "Entre como administrador." }, { status: 401 });
   }
@@ -130,7 +149,7 @@ export async function GET() {
 }
 
 export async function PUT(request: NextRequest) {
-  const admin = await getAdminSession();
+  const admin = await getAdminSession("legal.write");
   if (!admin) {
     return NextResponse.json({ error: "Entre como administrador." }, { status: 401 });
   }

@@ -38,7 +38,7 @@ export async function GET() {
     membership: user.membership,
     termsAcceptedAt: user.termsAcceptedAt,
     termsVersion: user.termsVersion,
-  });
+  }, { headers: { "Cache-Control": "private, no-store" } });
 }
 
 export async function DELETE(request: NextRequest) {

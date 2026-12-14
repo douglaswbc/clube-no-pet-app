@@ -18,7 +18,7 @@ const formatDateTime = new Intl.DateTimeFormat("pt-BR", {
 });
 
 export async function GET() {
-  if (!(await getAdminSession())) {
+  if (!(await getAdminSession("billing.export"))) {
     return NextResponse.json({ error: "Entre como administrador." }, { status: 401 });
   }
 

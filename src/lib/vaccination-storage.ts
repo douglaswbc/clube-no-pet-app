@@ -1,4 +1,4 @@
-import { readdir, stat, unlink } from "node:fs/promises";
+import { lstat, readdir, unlink } from "node:fs/promises";
 import { prisma } from "@/lib/prisma";
 import { vaccinationAttachmentPath, vaccinationUploadDir } from "@/lib/vaccination-attachment";
 
@@ -73,8 +73,10 @@ export async function cleanupOrphanVaccinationFiles(graceMs = 24 * 60 * 60 * 100
       continue;
     }
     try {
-      const info = await stat(vaccinationAttachmentPath(entry));
-      if (!info.isFile() || now - info.mtimeMs < graceMs) continue;
+      const info = await lstat(vaccinationAttachmentPath(entry));
+      // Não segue links simbólicos: a limpeza só remove arquivos regulares
+      // dentro do diretório de anexos.
+      if (info.isSymbolicLink() || !info.isFile() || now - info.mtimeMs < graceMs) continue;
       await unlink(vaccinationAttachmentPath(entry));
       removed += 1;
     } catch {

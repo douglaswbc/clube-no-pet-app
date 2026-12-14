@@ -48,6 +48,17 @@ test("reembolso da cobrança vigente revoga o período", () => {
   assert.equal(refunded.paidUntil, null);
 });
 
+test("reembolso prevalece sobre aprovação da mesma cobrança no mesmo instante", () => {
+  const approved = snapshot();
+  const reversal = snapshot({
+    providerStatus: null,
+    payment: { ...approved.payment!, status: "refunded", paidUntil: null },
+  });
+  const refunded = nextBillingState(nextBillingState(null, reversal), approved);
+  assert.equal(refunded.status, "refunded");
+  assert.equal(refunded.paidUntil, null);
+});
+
 test("cancelamento mantém o período já pago", () => {
   const active = nextBillingState(null, snapshot());
   const canceled = nextBillingState(

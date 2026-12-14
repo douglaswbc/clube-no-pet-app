@@ -4,6 +4,7 @@ import { getSessionUser } from "@/lib/auth";
 import { z } from "zod";
 import { createPetSchema } from "@/lib/pet-form";
 import { normalizeTutors, primaryTutor, tutorsSchema } from "@/lib/pet-tutor";
+import { getUserEntitlements, petLimitReached } from "@/lib/entitlements";
 
 const createPetWithTutorsSchema = createPetSchema.extend({
   tutors: tutorsSchema.optional(),
@@ -28,7 +29,7 @@ export async function GET() {
     },
   });
 
-  return NextResponse.json({ pets });
+  return NextResponse.json({ pets }, { headers: { "Cache-Control": "private, no-store" } });
 }
 
 export async function POST(request: NextRequest) {
@@ -59,7 +60,7 @@ export async function POST(request: NextRequest) {
     });
     const primary = primaryTutor(normalizedTutors);
 
-    const pet = await prisma.pet.create({
+    const createPet = (db: Pick<typeof prisma, "pet">) => db.pet.create({
       data: {
         userId: user.id,
         ...petData,
@@ -79,7 +80,23 @@ export async function POST(request: NextRequest) {
       },
     });
 
-    return NextResponse.json({ pet }, { status: 201 });
+    if (user.legacyMember) {
+      const pet = await createPet(prisma);
+      return NextResponse.json({ pet }, { status: 201 });
+    }
+
+    const result = await prisma.$transaction(async (tx) => {
+      const entitlements = await getUserEntitlements(user, tx);
+      if (!entitlements.canCreatePet) return { error: petLimitReached(entitlements) };
+      if (normalizedTutors.length > entitlements.plan.tutorLimit) {
+        return { error: { error: `Seu plano permite até ${entitlements.plan.tutorLimit} responsáveis por pet.`, code: "tutor_limit_reached" } };
+      }
+      return { pet: await createPet(tx) };
+    });
+
+    return result.error
+      ? NextResponse.json(result.error, { status: 403 })
+      : NextResponse.json({ pet: result.pet }, { status: 201 });
   } catch (error) {
     console.error("Create pet error:", error);
     return NextResponse.json(

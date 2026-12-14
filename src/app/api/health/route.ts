@@ -6,19 +6,17 @@ export const dynamic = "force-dynamic";
 const reminderStaleAfterMs = 3 * 60 * 60 * 1000;
 
 /**
- * Verificação de saúde para monitoramento externo. Não expõe dados pessoais
- * nem segredos: apenas banco, versão e idade da última execução de lembretes.
+ * Verificação de saúde para monitoramento externo. Não expõe dados pessoais,
+ * métricas de negócio nem segredos: apenas estado do banco e horário da última
+ * execução de lembretes.
  */
 export async function GET() {
   const startedAt = Date.now();
   try {
-    const [users, lastRun] = await Promise.all([
-      prisma.user.count(),
-      prisma.reminderRun.findFirst({
-        orderBy: { startedAt: "desc" },
-        select: { startedAt: true, ok: true, error: true },
-      }),
-    ]);
+    const lastRun = await prisma.reminderRun.findFirst({
+      orderBy: { startedAt: "desc" },
+      select: { startedAt: true, ok: true },
+    });
 
     const reminders = {
       lastRunAt: lastRun?.startedAt ?? null,
@@ -31,7 +29,6 @@ export async function GET() {
       time: new Date().toISOString(),
       latencyMs: Date.now() - startedAt,
       database: "ok",
-      accounts: users,
       reminders,
     }, { headers: { "Cache-Control": "no-store" } });
   } catch {

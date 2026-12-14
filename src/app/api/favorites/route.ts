@@ -16,7 +16,7 @@ export async function GET() {
 
   return NextResponse.json({
     favorites: rows.map((r) => r.recipeSlug),
-  });
+  }, { headers: { "Cache-Control": "private, no-store" } });
 }
 
 export async function POST(request: NextRequest) {

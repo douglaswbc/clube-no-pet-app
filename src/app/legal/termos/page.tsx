@@ -3,15 +3,32 @@ import Link from "next/link";
 import LegalValue from "@/components/LegalValue";
 import { formatCnpj, getLegalSettings, legalValue } from "@/lib/legal";
 import { formatBRL, monthlyFromAnnual } from "@/lib/money";
-import { buildOffer } from "@/lib/site";
+import { buildOffer, resolveSiteUrl } from "@/lib/site";
 import { legalPaths, termsVersion } from "@/lib/terms";
 
 export const dynamic = "force-dynamic";
 
-export const metadata: Metadata = {
-  title: "Termos de Uso | Clube Nó Pet",
-  description: "Condições de uso e assinatura do aplicativo Clube Nó Pet.",
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const settings = await getLegalSettings();
+  const siteUrl = resolveSiteUrl(settings);
+  const canonical = `${siteUrl}${legalPaths.terms}`;
+  const title = "Termos de Uso | Clube Nó Pet";
+  const description = "Condições de uso e assinatura do aplicativo Clube Nó Pet.";
+  return {
+    title,
+    description,
+    alternates: { canonical },
+    openGraph: {
+      type: "article",
+      locale: "pt_BR",
+      url: canonical,
+      siteName: "Clube Nó Pet",
+      title,
+      description,
+      images: [{ url: "/icons/icon-512x512.png", width: 512, height: 512, alt: "Clube Nó Pet" }],
+    },
+  };
+}
 
 export default async function TermsPage() {
   const settings = await getLegalSettings();

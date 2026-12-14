@@ -23,7 +23,7 @@ const benefits = [
   },
 ];
 
-export default function LoginScreen() {
+export default function LoginScreen({ freeSignup = false }: { freeSignup?: boolean }) {
   const router = useRouter();
 
   return (
@@ -68,9 +68,9 @@ export default function LoginScreen() {
           />
 
           <p className="mt-4 text-center text-xs text-[#533827]/75">
-            Ainda não é assinante?{" "}
-            <Link href="/#preco" className="font-semibold text-[#934620] underline">
-              Conheça o Clube Nó Pet
+            Ainda não tem conta?{" "}
+            <Link href={freeSignup ? "/cadastro" : "/#preco"} className="font-semibold text-[#934620] underline">
+              {freeSignup ? "Cadastre seu pet grátis" : "Conheça o Clube Nó Pet"}
             </Link>
           </p>
         </div>

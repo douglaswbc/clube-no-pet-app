@@ -7,6 +7,9 @@
 - `src/components/tabs/` contém as telas de RG Pet, Saúde, Passeio, Petiscos e a aba **Localizações**. Os tipos compartilhados ficam em `src/types/app.ts` e os conteúdos estáticos em `src/data/`.
 - `src/components/ConfirmDialog.tsx` é o diálogo padrão de confirmação. Use `confirmAction({...})` em vez de `window.confirm`/`alert`; `src/components/AppToasts.tsx` é montado no layout raiz e exibe os avisos de `src/lib/toast.ts`.
 - `src/lib/` centraliza o Prisma Client, a sessão, as notificações e os dados de localização (`pet-sighting.ts`, `sighting-notifications.ts`). O esquema do banco fica em `prisma/schema.prisma`, a configuração do Prisma em `prisma.config.ts` e o cliente gerado (não versionado) em `src/generated/prisma`.
+- Regras de domínio testáveis ficam em `src/lib` (por exemplo `tag-activation.ts`, `benefit-redemption.ts`, `session-token.ts`, `prune-data.ts`). As rotas em `src/app/api` devem permanecer finas: sessão, validação e chamada da regra.
+- `src/lib/test-support/test-database.ts` cria o banco temporário dos testes de integração. `scripts/e2e-smoke.ts` é o teste end-to-end por HTTP.
+- A documentação técnica fica em `docs/` (arquitetura, modelo de dados, API, segurança/LGPD, privacidade, tags, parceiros, implantação, backup/restauração, testes, changelog e controle de implementação).
 - `public/` contém o manifesto, o service worker e as imagens da aplicação.
 
 ## Alterações
@@ -18,12 +21,16 @@
 - Configurações operacionais editáveis devem morar em `LegalSettings` e ser expostas em **Admin → Documentos legais e oferta → Configurações do sistema**, com a variável de ambiente como fallback. Nunca grave segredos (`JWT_SECRET`, `VAPID_PRIVATE_KEY`, `ADMIN_PASSWORD`, `CRON_SECRET`) no banco. Evite `NEXT_PUBLIC_*` para valores que precisam mudar sem rebuild: leia no servidor e passe por prop/API.
 - Para alterações em notificações, confira a aba Saúde, a aba Localizações, a rota de cron e o service worker. Preserve o fuso `America/Sao_Paulo` no cálculo dos lembretes e nunca exponha coordenadas na página pública.
 - Ao mexer na página pública `/encontrado/[token]`, mantenha a geolocalização apenas após ação explícita, os estados de erro previstos e o bloqueio de crawlers/prefetch. Preserve os QR Codes e links NFC já emitidos.
+- Ao mudar o esquema Prisma, atualize `docs/DATA-MODEL.md`; ao criar ou mudar rotas, atualize `docs/API.md`. Mudanças de domínio, PWA ou push devem considerar `docs/MIGRACAO-DE-DOMINIO.md`.
+- Testes nunca devem apontar para `prisma/dev.db`: use `src/lib/test-support/test-database.ts` (banco temporário) ou o E2E, que sobe banco e porta próprios.
+- Não duplique documentação existente: atualize o documento da área (`ADMIN.md`, `SEGURANCA-E-LGPD.md`, `BILLING.md`, etc.) em vez de criar outro com o mesmo conteúdo.
 
 ## Verificação
 
 - Instale dependências com `npm ci` para usar as versões do `package-lock.json`.
 - Ao alterar o esquema Prisma, sincronize um banco de desenvolvimento com `npm run db:push` ou rode `npm run db:generate` quando só precisar atualizar o cliente. Antes de aplicar uma alteração de esquema a um banco com dados importantes, faça backup.
-- Rode `npx tsc --noEmit` para verificar os tipos, `npm test` para os testes puros e `npm run build` para validar a compilação de produção quando a alteração afetar o aplicativo. Para mudanças em fluxos da interface ou nas APIs, exercite o fluxo afetado com `npm run dev`.
+- Rode `npx tsc --noEmit` para verificar os tipos, `npm test` para os testes unitários e de integração e `npm run build` para validar a compilação de produção quando a alteração afetar o aplicativo. Depois do build, `npm run test:e2e` exercita os fluxos críticos por HTTP em banco temporário. Para mudanças em fluxos da interface ou nas APIs, exercite o fluxo afetado com `npm run dev`.
+- Ao criar um teste, inclua o arquivo explicitamente no script `npm test` (o Node não expande glob no Windows).
 - Ao alterar as configurações do banco, confirme o fallback das variáveis e teste a leitura em uma página pública (metadados, sitemap e push) sem rebuild.
 
 <!-- BEGIN:nextjs-agent-rules -->

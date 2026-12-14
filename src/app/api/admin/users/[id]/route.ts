@@ -9,8 +9,9 @@ import { issuePasswordSetupCode } from "@/lib/password";
 import { prisma } from "@/lib/prisma";
 import { deleteVaccinationFiles, listUserAttachmentFiles } from "@/lib/vaccination-storage";
 
-const settings = z.object({ accessOverride: z.enum(accessOverrides) });
-const sessionAction = z.object({ action: z.literal("revokeSessions") });
+const reason = z.string().trim().min(10).max(300);
+const settings = z.object({ accessOverride: z.enum(accessOverrides), reason });
+const sessionAction = z.object({ action: z.literal("revokeSessions"), reason });
 const deletion = z.object({ email: z.string().trim().toLowerCase().email().max(254) });
 const accessLabels: Record<string, string> = {
   automatic: "automático",
@@ -27,7 +28,7 @@ function endpointHost(endpoint: string) {
 }
 
 export async function GET(_request: NextRequest, context: { params: Promise<{ id: string }> }) {
-  if (!(await getAdminSession())) {
+  if (!(await getAdminSession("users.read"))) {
     return NextResponse.json({ error: "Entre como administrador." }, { status: 401 });
   }
 
@@ -41,6 +42,11 @@ export async function GET(_request: NextRequest, context: { params: Promise<{ id
       accessOverride: true,
       createdAt: true,
       passwordHash: true,
+      legacyMember: true,
+      planGrants: { where: { revokedAt: null, expiresAt: { gt: new Date() } }, take: 1, select: { id: true } },
+      termsVersion: true,
+      termsAcceptedAt: true,
+      emailVerifiedAt: true,
       pets: {
         orderBy: { createdAt: "asc" },
         select: {
@@ -98,7 +104,7 @@ export async function GET(_request: NextRequest, context: { params: Promise<{ id
       needsPassword: passwordHash === null,
       petsCount: pets.length,
       pushDevices: pushSubscriptions.length,
-      membership: resolveMembership(account.accessOverride, subscriptions, new Date(), requirePaid),
+      membership: resolveMembership(account.accessOverride, subscriptions, new Date(), requirePaid, account.legacyMember, account.planGrants.length > 0),
     },
     pets,
     sessions,
@@ -112,7 +118,7 @@ export async function GET(_request: NextRequest, context: { params: Promise<{ id
 }
 
 export async function POST(_request: NextRequest, context: { params: Promise<{ id: string }> }) {
-  const admin = await getAdminSession();
+  const admin = await getAdminSession("users.write");
   if (!admin) {
     return NextResponse.json({ error: "Entre como administrador." }, { status: 401 });
   }
@@ -135,7 +141,7 @@ export async function POST(_request: NextRequest, context: { params: Promise<{ i
     }
     try {
       const delivery = await deliverAccountCode(user.email, "recovery", "request");
-      if (delivery !== "sent") {
+      if (delivery.status !== "sent") {
         return NextResponse.json(
           { error: "Não foi possível enviar agora. Aguarde alguns minutos e tente novamente." },
           { status: 429 }
@@ -187,7 +193,7 @@ export async function POST(_request: NextRequest, context: { params: Promise<{ i
 }
 
 export async function PATCH(request: NextRequest, context: { params: Promise<{ id: string }> }) {
-  const admin = await getAdminSession();
+  const admin = await getAdminSession("users.write");
   if (!admin) {
     return NextResponse.json({ error: "Entre como administrador." }, { status: 401 });
   }
@@ -200,29 +206,30 @@ export async function PATCH(request: NextRequest, context: { params: Promise<{ i
     if (!user) {
       return NextResponse.json({ error: "Usuário não encontrado." }, { status: 404 });
     }
-    const [sessions] = await prisma.$transaction([
-      prisma.userSession.updateMany({
+    const sessions = await prisma.$transaction(async (tx) => {
+      const sessions = await tx.userSession.updateMany({
         where: { userId: id, revokedAt: null },
         data: { revokedAt: new Date() },
-      }),
-      prisma.user.update({
+      });
+      await tx.user.update({
         where: { id },
         data: { sessionVersion: { increment: 1 } },
-      }),
-    ]);
-    await recordAdminAction({
+      });
+      await tx.adminAuditLog.create({ data: {
       adminEmail: admin.email,
       action: "sessions_revoked",
       targetType: "user",
       targetId: id,
-      summary: `Encerrou ${sessions.count} sessão(ões) de ${user.email}.`,
+      summary: `Encerrou ${sessions.count} sessão(ões). Motivo: ${revoke.data.reason}`,
+      } });
+      return sessions;
     });
     return NextResponse.json({ ok: true, revoked: sessions.count });
   }
 
   const parsed = settings.safeParse(body);
   if (!parsed.success) {
-    return NextResponse.json({ error: "Selecione uma opção de acesso válida." }, { status: 400 });
+    return NextResponse.json({ error: "Selecione uma opção válida e informe uma justificativa de 10 a 300 caracteres." }, { status: 400 });
   }
 
   const previous = await prisma.user.findUnique({
@@ -233,23 +240,23 @@ export async function PATCH(request: NextRequest, context: { params: Promise<{ i
     return NextResponse.json({ error: "Usuário não encontrado." }, { status: 404 });
   }
 
-  const updated = await prisma.user.updateMany({ where: { id }, data: parsed.data });
+  const updated = await prisma.$transaction(async (tx) => {
+    const result = await tx.user.updateMany({ where: { id, accessOverride: previous.accessOverride }, data: { accessOverride: parsed.data.accessOverride } });
+    if (result.count) await tx.adminAuditLog.create({ data: {
+      adminEmail: admin.email, action: "access_changed", targetType: "user", targetId: id,
+      summary: `Acesso de ${accessLabels[previous.accessOverride] ?? previous.accessOverride} para ${accessLabels[parsed.data.accessOverride] ?? parsed.data.accessOverride}. Motivo: ${parsed.data.reason}`,
+    } });
+    return result;
+  });
   if (!updated.count) {
-    return NextResponse.json({ error: "Usuário não encontrado." }, { status: 404 });
+    return NextResponse.json({ error: "O cadastro mudou. Atualize e tente novamente." }, { status: 409 });
   }
 
-  await recordAdminAction({
-    adminEmail: admin.email,
-    action: "access_changed",
-    targetType: "user",
-    targetId: id,
-    summary: `Alterou o acesso de ${previous.email} de ${accessLabels[previous.accessOverride] ?? previous.accessOverride} para ${accessLabels[parsed.data.accessOverride] ?? parsed.data.accessOverride}.`,
-  });
   return NextResponse.json({ ok: true });
 }
 
 export async function DELETE(request: NextRequest, context: { params: Promise<{ id: string }> }) {
-  const admin = await getAdminSession();
+  const admin = await getAdminSession("users.write");
   if (!admin) {
     return NextResponse.json({ error: "Entre como administrador." }, { status: 401 });
   }

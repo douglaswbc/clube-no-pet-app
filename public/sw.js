@@ -1,4 +1,4 @@
-const STATIC_CACHE = "clube-no-pet-static-v2";
+const STATIC_CACHE = "clube-no-pet-static-v3";
 const PRECACHE_URLS = [
   "/offline.html",
   "/manifest.json",
@@ -15,7 +15,14 @@ self.addEventListener("install", (event) => {
       .then((cache) => cache.addAll(PRECACHE_URLS))
       .catch(() => undefined)
   );
-  self.skipWaiting();
+  // A nova versão fica em espera. A troca acontece quando o app pede
+  // SKIP_WAITING (após o aviso "Nova versão disponível") e recarrega a página.
+});
+
+self.addEventListener("message", (event) => {
+  if (event.data && event.data.type === "SKIP_WAITING") {
+    self.skipWaiting();
+  }
 });
 
 self.addEventListener("activate", (event) => {

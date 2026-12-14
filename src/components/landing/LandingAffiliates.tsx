@@ -11,7 +11,7 @@ export default function LandingAffiliates({ offer }: { offer: Offer }) {
   ];
 
   return (
-    <section id="afiliados" className="scroll-mt-20 bg-[#F3F5EE]">
+    <section id="parcerias" className="scroll-mt-20 bg-[#F3F5EE]">
       <div className="mx-auto max-w-6xl px-4 py-16 sm:py-20">
         <div className="grid gap-8 rounded-3xl border border-[#8C9A76]/35 bg-white p-6 shadow-artesanal sm:p-9 lg:grid-cols-[1.15fr_0.85fr] lg:items-center">
           <div>

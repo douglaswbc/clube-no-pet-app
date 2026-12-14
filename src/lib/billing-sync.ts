@@ -4,6 +4,10 @@ type ContractStatus = "pending" | "authorized" | "paused" | "cancelled";
 
 export type BillingSnapshot = {
   id: string;
+  productId?: string;
+  offerCode?: string;
+  offerAmountCents?: number;
+  signalPeriodAt?: Date;
   email: string | null;
   providerStatus: ContractStatus | null;
   providerUpdatedAt: Date;
@@ -18,6 +22,7 @@ export type BillingSnapshot = {
 
 const settledStatuses = ["approved", "refunded", "charged_back"];
 const contractPriority: Record<string, number> = { pending: 0, authorized: 1, paused: 2, cancelled: 3 };
+const paymentPriority: Record<string, number> = { approved: 0, refunded: 1, charged_back: 2 };
 
 export interface BillingCurrentState {
   email: string | null;
@@ -35,7 +40,9 @@ export interface BillingCurrentState {
  * Mantida pura para poder ser testada sem banco de dados.
  */
 export function nextBillingState(current: BillingCurrentState | null, snapshot: BillingSnapshot) {
-  const providerIsNewer = snapshot.providerStatus !== null && (!current || snapshot.providerUpdatedAt > current.providerUpdatedAt || (
+  const lateInvoice = snapshot.signalPeriodAt && current?.paymentPeriodAt && snapshot.signalPeriodAt <= current.paymentPeriodAt;
+  const pausedAfterCancellation = snapshot.providerStatus === "paused" && current?.providerStatus === "cancelled";
+  const providerIsNewer = snapshot.providerStatus !== null && !lateInvoice && !pausedAfterCancellation && (!current || snapshot.providerUpdatedAt > current.providerUpdatedAt || (
     snapshot.providerUpdatedAt.getTime() === current.providerUpdatedAt.getTime() &&
     contractPriority[snapshot.providerStatus] >= (contractPriority[current.providerStatus] ?? 0)
   ));
@@ -45,7 +52,10 @@ export function nextBillingState(current: BillingCurrentState | null, snapshot: 
   const replacesPayment = Boolean(payment && settledStatuses.includes(payment.status) && (
     !current?.paymentPeriodAt || payment.periodAt > current.paymentPeriodAt ||
     (payment.periodAt.getTime() === current.paymentPeriodAt.getTime() && (
-      (payment.id === current.paymentId && (!current.paymentUpdatedAt || payment.updatedAt >= current.paymentUpdatedAt)) ||
+      (payment.id === current.paymentId && (!current.paymentUpdatedAt || payment.updatedAt > current.paymentUpdatedAt || (
+        payment.updatedAt.getTime() === current.paymentUpdatedAt.getTime() &&
+        paymentPriority[payment.status] >= (paymentPriority[current.paymentStatus ?? ""] ?? 0)
+      ))) ||
       (payment.id !== current.paymentId && payment.status === "approved" && (!current.paymentUpdatedAt || payment.updatedAt > current.paymentUpdatedAt))
     ))
   ));
@@ -75,26 +85,61 @@ export function nextBillingState(current: BillingCurrentState | null, snapshot: 
   };
 }
 
-export async function syncBillingSubscription(provider: string, eventId: string, topic: string, snapshot: BillingSnapshot) {
+export async function syncBillingSubscription(
+  provider: string, eventId: string, topic: string, snapshot: BillingSnapshot, legacyProductId: string,
+) {
   const id = `${provider}:${snapshot.id.toLowerCase()}`;
   try {
     return await prisma.$transaction(async (tx) => {
-      if (await tx.billingEvent.findUnique({ where: { id: eventId }, select: { id: true } })) return false;
+      if (await tx.billingEvent.findUnique({ where: { id: eventId }, select: { id: true } })) return "duplicate";
       const current = await tx.billingSubscription.findUnique({ where: { id } });
+      const productId = snapshot.productId;
+      if (!productId || (current?.externalProductId && current.externalProductId !== productId)) return "ignored";
+      const approved = snapshot.payment?.status === "approved";
+      const prices = await tx.planPrice.findMany({
+        where: { provider, providerProductId: productId, providerOfferCode: { not: "" } },
+        orderBy: [{ active: "desc" }, { version: "desc" }],
+        include: { plan: { select: { name: true } } },
+      });
+      const matches = prices.filter((price) => price.providerOfferCode === snapshot.offerCode);
+      const mapping = matches[0];
+      if (matches.some((price) => price.planId !== mapping.planId || price.interval !== mapping.interval)) {
+        throw new Error("Oferta externa vinculada a planos ou períodos diferentes.");
+      }
+      const knownProduct = productId === legacyProductId || prices.length > 0 || current?.externalProductId === productId;
+      if (!knownProduct) return "ignored";
+      if (approved && !mapping && (
+        productId !== legacyProductId || (prices.length > 0 && !current?.paymentId)
+      )) return "ignored";
+
       const update = nextBillingState(current, snapshot);
+      const acceptedApproval = approved
+        && update.paymentStatus === "approved"
+        && update.paymentId === snapshot.payment?.id
+        && update.paymentUpdatedAt?.getTime() === snapshot.payment?.updatedAt.getTime();
+      const planUpdate = acceptedApproval && mapping ? {
+        planId: mapping.planId,
+        planSnapshotName: mapping.plan.name,
+        planSnapshotInterval: mapping.interval,
+        planSnapshotPriceCents: snapshot.offerAmountCents ?? (
+          current?.planId === mapping.planId && current.planSnapshotInterval === mapping.interval
+            ? current.planSnapshotPriceCents : 0
+        ),
+      } : {};
+      const data = { ...update, ...planUpdate, externalProductId: productId };
       await tx.billingSubscription.upsert({
         where: { id },
-        create: { id, provider, ...update },
-        update,
+        create: { id, provider, ...data },
+        update: data,
       });
       await tx.billingEvent.create({
-        data: { id: eventId, provider, type: topic, eventAt: update.eventAt },
+        data: { id: eventId, provider, type: topic, eventAt: snapshot.providerUpdatedAt, subscriptionId: id },
       });
-      return true;
+      return "processed";
     });
   } catch (error) {
     if (typeof error === "object" && error !== null && "code" in error && error.code === "P2002" &&
-        await prisma.billingEvent.findUnique({ where: { id: eventId }, select: { id: true } })) return false;
+        await prisma.billingEvent.findUnique({ where: { id: eventId }, select: { id: true } })) return "duplicate";
     throw error;
   }
 }

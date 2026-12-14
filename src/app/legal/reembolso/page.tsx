@@ -2,14 +2,32 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import LegalValue from "@/components/LegalValue";
 import { formatCnpj, getLegalSettings, legalValue } from "@/lib/legal";
+import { resolveSiteUrl } from "@/lib/site";
 import { legalPaths } from "@/lib/terms";
 
 export const dynamic = "force-dynamic";
 
-export const metadata: Metadata = {
-  title: "Cancelamento e reembolso | Clube Nó Pet",
-  description: "Como cancelar a assinatura do Clube Nó Pet e solicitar reembolso.",
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const settings = await getLegalSettings();
+  const siteUrl = resolveSiteUrl(settings);
+  const canonical = `${siteUrl}${legalPaths.refund}`;
+  const title = "Cancelamento e reembolso | Clube Nó Pet";
+  const description = "Como cancelar a assinatura do Clube Nó Pet e solicitar reembolso.";
+  return {
+    title,
+    description,
+    alternates: { canonical },
+    openGraph: {
+      type: "article",
+      locale: "pt_BR",
+      url: canonical,
+      siteName: "Clube Nó Pet",
+      title,
+      description,
+      images: [{ url: "/icons/icon-512x512.png", width: 512, height: 512, alt: "Clube Nó Pet" }],
+    },
+  };
+}
 
 export default async function RefundPage() {
   const settings = await getLegalSettings();

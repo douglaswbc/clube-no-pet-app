@@ -21,6 +21,7 @@ export default async function AppPage({
 
   return (
     <ClubeNoPetApp
+      showPlans={process.env.FREEMIUM_PREVIEW_ENABLED === "true"}
       storeUrl={resolveStoreUrl(settings)}
       initialUser={{
         id: user.id,

@@ -409,7 +409,7 @@ export default function SaudeTab({
           </p>
           {onGoToPets && (
             <button type="button" onClick={onGoToPets} className="club-button club-button-secondary">
-              Ir para RG Pet
+              Ir para Identidade Digital Pet
             </button>
           )}
         </div>

@@ -23,7 +23,8 @@ export const tutorSchema = z.object({
   email: tutorEmail,
   role: z.enum(TUTOR_ROLES, "Selecione um papel válido.").default("Tutor"),
   isPrimary: z.boolean().default(false),
-  shareContact: z.boolean().default(true),
+  // Compartilhar contato na página pública é opt-in explícito (LGPD).
+  shareContact: z.boolean().default(false),
 });
 
 export const tutorsSchema = z.array(tutorSchema)
@@ -57,7 +58,7 @@ export function defaultPrimaryTutor(fallback: TutorFallback): TutorInput {
     email: fallback.email ?? "",
     role: "Tutor principal",
     isPrimary: true,
-    shareContact: fallback.shareContact ?? true,
+    shareContact: fallback.shareContact ?? false,
   };
 }
 
@@ -94,7 +95,7 @@ export function newTutorDraft(): TutorDraft {
     email: "",
     role: "Tutor",
     isPrimary: false,
-    shareContact: true,
+    shareContact: false,
   };
 }
 

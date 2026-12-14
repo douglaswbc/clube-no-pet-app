@@ -1,63 +1,17 @@
-import { SignJWT, jwtVerify } from "jose";
 import { cookies } from "next/headers";
 import { prisma } from "@/lib/prisma";
 import { getMembership } from "@/lib/membership";
-import { jwtSecret } from "@/lib/secrets";
+import {
+  SESSION_DURATION_SECONDS,
+  signSessionToken,
+  verifySessionToken,
+  type SessionPayload,
+} from "@/lib/session-token";
+
+export { SESSION_DURATION_SECONDS, signSessionToken, verifySessionToken };
+export type { SessionPayload };
 
 export const SESSION_COOKIE_NAME = "clube_no_pet_session";
-const SESSION_DURATION_SECONDS = 60 * 60 * 24 * 30; // 30 dias
-
-function getJwtSecret(): Uint8Array {
-  return new TextEncoder().encode(jwtSecret());
-}
-
-export interface SessionPayload {
-  userId: string;
-  email: string;
-  nome: string;
-  sessionVersion: number;
-  sessionId?: string;
-}
-
-export async function signSessionToken(
-  payload: SessionPayload
-): Promise<string> {
-  return new SignJWT({
-    userId: payload.userId,
-    email: payload.email,
-    nome: payload.nome,
-    sessionVersion: payload.sessionVersion,
-    sessionId: payload.sessionId,
-  })
-    .setProtectedHeader({ alg: "HS256" })
-    .setIssuedAt()
-    .setExpirationTime(`${SESSION_DURATION_SECONDS}s`)
-    .sign(getJwtSecret());
-}
-
-export async function verifySessionToken(
-  token: string
-): Promise<SessionPayload | null> {
-  try {
-    const { payload } = await jwtVerify(token, getJwtSecret());
-    if (
-      typeof payload.userId === "string" &&
-      typeof payload.email === "string" &&
-      typeof payload.nome === "string"
-    ) {
-      return {
-        userId: payload.userId,
-        email: payload.email,
-        nome: payload.nome,
-        sessionVersion: typeof payload.sessionVersion === "number" ? payload.sessionVersion : 0,
-        sessionId: typeof payload.sessionId === "string" ? payload.sessionId : undefined,
-      };
-    }
-    return null;
-  } catch {
-    return null;
-  }
-}
 
 export async function setSessionCookie(token: string) {
   const cookieStore = await cookies();
@@ -84,7 +38,11 @@ export async function getSessionUser({ allowRestricted = false } = {}) {
   if (!payload) return null;
 
   const user = await prisma.user.findUnique({
-    where: { id: payload.userId, sessionVersion: payload.sessionVersion },
+    where: {
+      id: payload.userId,
+      sessionVersion: payload.sessionVersion,
+      emailVerificationPending: false,
+    },
     select: {
       id: true,
       email: true,
@@ -94,6 +52,7 @@ export async function getSessionUser({ allowRestricted = false } = {}) {
       accessOverride: true,
       termsAcceptedAt: true,
       termsVersion: true,
+      legacyMember: true,
     },
   });
 
@@ -114,7 +73,7 @@ export async function getSessionUser({ allowRestricted = false } = {}) {
     }
   }
 
-  const membership = await getMembership(user.email, user.accessOverride);
+  const membership = await getMembership(user.email, user.accessOverride, user.legacyMember);
   return allowRestricted || membership.allowed
     ? { ...user, sessionId: payload.sessionId, membership }
     : null;
