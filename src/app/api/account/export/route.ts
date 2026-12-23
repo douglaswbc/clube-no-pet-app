@@ -88,6 +88,23 @@ export async function GET() {
         select: { source: true, medium: true, code: true, landingPath: true, signupAt: true },
         orderBy: { signupAt: "desc" },
       },
+      referralCode: { select: { code: true, active: true, createdAt: true } },
+      referralsMade: {
+        select: { status: true, qualifiedAt: true, rewardedAt: true, reversedAt: true, createdAt: true },
+        orderBy: { createdAt: "desc" },
+      },
+      referralsReceived: {
+        select: { status: true, qualifiedAt: true, rewardedAt: true, reversedAt: true, createdAt: true },
+        orderBy: { createdAt: "desc" },
+      },
+      referralRewards: {
+        select: { createdAt: true, revokedAt: true, planGrant: { select: { planId: true, expiresAt: true, reason: true } } },
+        orderBy: { createdAt: "desc" },
+      },
+      billingIntents: {
+        select: { planId: true, interval: true, referralCode: true, provider: true, createdAt: true, consumedAt: true },
+        orderBy: { createdAt: "desc" },
+      },
       sessions: {
         select: { userAgent: true, createdAt: true, lastSeenAt: true, expiresAt: true, revokedAt: true },
         orderBy: { createdAt: "desc" },
@@ -133,6 +150,13 @@ export async function GET() {
     tags: account.tags,
     beneficiosResgatados: account.benefitRedemptions,
     origemDeAquisicao: account.acquisitionLeads,
+    indicacao: {
+      codigo: account.referralCode,
+      indicacoesFeitas: account.referralsMade,
+      indicacoesRecebidas: account.referralsReceived,
+      recompensas: account.referralRewards,
+    },
+    intencoesDeCheckout: account.billingIntents,
     sessoes: account.sessions,
   };
 

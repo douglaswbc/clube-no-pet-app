@@ -19,6 +19,7 @@ export interface PruneResult {
   tagEvents: number;
   redemptions: number;
   rateLimits: number;
+  billingIntents: number;
   removedFiles: number;
   keptFiles: number;
   retention: { sightingsDays: number; attributionDays: number };
@@ -42,6 +43,7 @@ export async function pruneExpiredData(): Promise<PruneResult> {
   const notificationCutoff = new Date(now - 180 * day);
   const tagEventCutoff = new Date(now - 2 * 365 * day);
   const redemptionCutoff = new Date(now - 5 * 365 * day);
+  const billingIntentCutoff = new Date(now - 90 * day);
   const sightingRetentionDays = await getSightingRetentionDays();
   const sightingCutoff = new Date(now - sightingRetentionDays * day);
   const attributionRetentionDays = await getAttributionRetentionDays();
@@ -62,6 +64,7 @@ export async function pruneExpiredData(): Promise<PruneResult> {
     tagEvents,
     redemptions,
     rateLimits,
+    billingIntents,
   ] = await Promise.all([
     prisma.userSession.deleteMany({
       where: {
@@ -115,6 +118,10 @@ export async function pruneExpiredData(): Promise<PruneResult> {
     prisma.rateLimitBucket.deleteMany({
       where: { resetAt: { lt: new Date(now - day) } },
     }),
+    // Intenções de checkout abandonadas; as consumidas ficam com a assinatura.
+    prisma.billingIntent.deleteMany({
+      where: { consumedAt: null, createdAt: { lt: billingIntentCutoff } },
+    }),
   ]);
 
   const storage = await cleanupOrphanVaccinationFiles();
@@ -134,6 +141,7 @@ export async function pruneExpiredData(): Promise<PruneResult> {
     tagEvents: tagEvents.count,
     redemptions: redemptions.count,
     rateLimits: rateLimits.count,
+    billingIntents: billingIntents.count,
     removedFiles: storage.removed,
     keptFiles: storage.kept,
     retention: { sightingsDays: sightingRetentionDays, attributionDays: attributionRetentionDays },

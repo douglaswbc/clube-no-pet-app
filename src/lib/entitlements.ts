@@ -1,6 +1,5 @@
 import { prisma } from "@/lib/prisma";
 import type { Prisma } from "@/generated/prisma/client";
-import { hotmartProvider } from "@/lib/hotmart";
 import {
   defaultPlan,
   defaultPlanBySlug,
@@ -127,7 +126,7 @@ export async function getUserEntitlements(
     db.billingSubscription.findFirst({
       where: {
         email: user.email,
-        provider: hotmartProvider,
+        provider: "mercadopago",
         status: { in: [...activeBillingStatuses] },
         paidUntil: { gt: now },
       },

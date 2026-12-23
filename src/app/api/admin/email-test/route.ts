@@ -12,12 +12,12 @@ export async function POST() {
 
   let configured = false;
   try {
-    configured = Boolean(resendConfig());
+    configured = Boolean(await resendConfig());
   } catch {
     configured = false;
   }
   if (!configured) {
-    return NextResponse.json({ error: "Configure RESEND_API_KEY, RESEND_FROM_EMAIL e JWT_SECRET." }, { status: 503 });
+    return NextResponse.json({ error: "Configure o Resend em Admin → Integrações e defina JWT_SECRET." }, { status: 503 });
   }
 
   const sent = await sendAdminAlert(

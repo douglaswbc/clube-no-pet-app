@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { getAdminSession } from "@/lib/admin-auth";
-import { hotmartConfig, hotmartProvider, hotmartWebhookPath } from "@/lib/hotmart";
+import { mercadopagoConfigured, mercadopagoWebhookPath } from "@/lib/mercadopago";
 import { prisma } from "@/lib/prisma";
 import { todayInSaoPaulo } from "@/lib/sao-paulo-date";
 
@@ -13,6 +13,7 @@ export async function GET() {
   const inThirtyDays = new Date(now.getTime() - 30 * 86_400_000);
   const inSevenDays = new Date(now.getTime() + 7 * 86_400_000);
   const today = todayInSaoPaulo();
+  const providers = ["mercadopago"];
   const inSevenDaysDate = todayInSaoPaulo(new Date(now.getTime() + 7 * 86_400_000));
 
   const [
@@ -43,19 +44,19 @@ export async function GET() {
     prisma.user.count({ where: { accessOverride: "allowed" } }),
     prisma.user.count({ where: { accessOverride: "blocked" } }),
     prisma.billingSubscription.count({
-      where: { provider: hotmartProvider, status: "active", paidUntil: { gt: now } },
+      where: { provider: { in: providers }, status: "active", paidUntil: { gt: now } },
     }),
     prisma.billingSubscription.count({
-      where: { provider: hotmartProvider, status: "active", paidUntil: { gt: now, lte: inSevenDays } },
+      where: { provider: { in: providers }, status: "active", paidUntil: { gt: now, lte: inSevenDays } },
     }),
     prisma.billingSubscription.count({
-      where: { provider: hotmartProvider, status: { in: ["pending", "past_due"] } },
+      where: { provider: { in: providers }, status: { in: ["pending", "past_due"] } },
     }),
     prisma.billingSubscription.count({
-      where: { provider: hotmartProvider, status: "canceled" },
+      where: { provider: { in: providers }, status: "canceled" },
     }),
     prisma.billingSubscription.count({
-      where: { provider: hotmartProvider, status: "refunded" },
+      where: { provider: { in: providers }, status: "refunded" },
     }),
     prisma.pet.count(),
     prisma.pet.count({ where: { lostMode: true } }),
@@ -77,7 +78,7 @@ export async function GET() {
       where: { revokedAt: null, expiresAt: { gt: now } },
     }),
     prisma.billingEvent.findFirst({
-      where: { provider: hotmartProvider },
+      where: { provider: { in: providers } },
       orderBy: { receivedAt: "desc" },
       select: { type: true, receivedAt: true },
     }),
@@ -100,7 +101,7 @@ export async function GET() {
     }),
   ]);
 
-  const config = hotmartConfig();
+  const mercadopagoReady = await mercadopagoConfigured();
 
   return NextResponse.json({
     generatedAt: now.toISOString(),
@@ -129,7 +130,7 @@ export async function GET() {
     activeSessions,
     lastEvent,
     lastRun,
-    hotmartConfigured: Boolean(config),
-    webhookPath: hotmartWebhookPath,
+    billingConfigured: mercadopagoReady,
+    webhookPath: mercadopagoWebhookPath,
   }, { headers: { "Cache-Control": "no-store" } });
 }

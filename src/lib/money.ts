@@ -48,7 +48,3 @@ export function monthlyFromAnnual(annualCents: number): number {
   return Math.round(annualCents / 12);
 }
 
-/** Taxa da Hotmart usada apenas para exemplos na página de afiliados (9,9% + R$ 2,49). */
-export function hotmartFeeCents(priceCents: number): number {
-  return Math.round(priceCents * 0.099 + 249);
-}

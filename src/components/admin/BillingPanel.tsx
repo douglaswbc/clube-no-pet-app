@@ -88,10 +88,10 @@ export default function BillingPanel() {
       <QueryStatus {...query} />
       <div className="space-y-4">
         {billing && (
-          <section className={panel} aria-labelledby="admin-hotmart-heading">
+          <section className={panel} aria-labelledby="admin-billing-provider-heading">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 id="admin-hotmart-heading" className="font-heading text-xl font-bold">
-                Hotmart
+              <h2 id="admin-billing-provider-heading" className="font-heading text-xl font-bold">
+                Mercado Pago
               </h2>
               <a href={can("billing.export")?"/api/admin/billing/export":undefined} aria-disabled={!can("billing.export")} className="club-button club-button-secondary" download>
                 <Download aria-hidden="true" className="h-4 w-4" /> Exportar CSV
@@ -99,11 +99,11 @@ export default function BillingPanel() {
             </div>
             <p className="mt-2 text-sm">
               {billing.configured
-                ? "Hottok e produto configurados."
-                : "Preencha o Hottok e o ID do produto da Hotmart no .env."}
+                ? "Provedor de cobrança configurado."
+                : "Configure as credenciais em Admin → Integrações."}
             </p>
             <div className="mt-3">
-              <CopyField label="URL para cadastrar na Hotmart" value={origin + billing.webhookPath} />
+              <CopyField label="URL para cadastrar no provedor de cobrança" value={origin + billing.webhookPath} />
             </div>
             <p className="mt-2 text-sm text-[#533827]/80">
               Use o domínio público HTTPS do app para receber notificações.
@@ -200,12 +200,12 @@ export default function BillingPanel() {
                     {subscription.paidUntil && ` · Paga até ${formatDate.format(new Date(subscription.paidUntil))}`}
                   </p>
                   <p className="text-xs text-[#533827]/70">
-                    Hotmart: {subscription.providerStatus}
+                    Provedor: {subscription.providerStatus}
                     {subscription.paymentStatus && ` · pagamento ${subscription.paymentStatus}`}
                     {subscription.paymentPeriodAt &&
                       ` · período ${formatDate.format(new Date(subscription.paymentPeriodAt))}`}
                   </p>
-                  <p className="text-xs break-all text-[#533827]/60">{subscription.id.replace(/^hotmart:/, "")}</p>
+                  <p className="text-xs break-all text-[#533827]/60">{subscription.id}</p>
                   <button type="button" className="mt-2 font-semibold underline" onClick={()=>setHistoryId(historyId===subscription.id?"":subscription.id)}>Condições e histórico</button>
                   {historyId===subscription.id&&<BillingHistory id={subscription.id}/>}
                 </div>

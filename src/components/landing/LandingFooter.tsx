@@ -99,7 +99,7 @@ export default function LandingFooter({
             <PawPrint aria-hidden="true" className="h-3.5 w-3.5 text-[#C86432]" />
             © {year} {companyName || "Ateliê Nó Pet"}. Todos os direitos reservados.
           </p>
-          <p>{cnpj ? `CNPJ ${cnpj}` : "Pagamento processado pela Hotmart."}</p>
+          <p>{cnpj ? `CNPJ ${cnpj}` : "Pagamento processado com segurança."}</p>
         </div>
       </div>
     </footer>

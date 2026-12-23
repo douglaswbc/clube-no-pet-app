@@ -75,16 +75,16 @@ export default async function TermsPage() {
           A assinatura pode ser <strong>mensal, no valor de {formatBRL(offer.monthlyCents)}</strong>, ou{" "}
           <strong>anual, no valor de {formatBRL(offer.annualCents)}</strong>, equivalente a{" "}
           {formatBRL(monthlyFromAnnual(offer.annualCents), { decimals: 2 })} por mês, conforme o plano
-          escolhido no momento da compra e cobrado pela plataforma Hotmart.
+          escolhido no momento da compra e cobrado pela plataforma de pagamentos.
         </li>
         <li>
           O valor cobrado é sempre o da oferta contratada. Assinantes que aderiram a uma oferta anterior
           mantêm a condição vigente na data da adesão.
         </li>
-        <li>A renovação é automática. O período de acesso é atualizado a cada pagamento aprovado, até a data da próxima cobrança informada pela Hotmart.</li>
+        <li>A renovação é automática. O período de acesso é atualizado a cada pagamento aprovado, até a data da próxima cobrança informada pelo provedor de pagamentos.</li>
         <li>O cancelamento interrompe as próximas renovações e mantém o acesso até o fim do período já pago.</li>
         <li>Reajustes de preço serão comunicados com pelo menos 30 dias de antecedência e valerão a partir da renovação seguinte.</li>
-        <li>Pagamentos, recibos, notas e dados do cartão são tratados diretamente pela Hotmart. Não armazenamos dados de cartão.</li>
+        <li>Pagamentos, recibos, notas e dados do cartão são tratados diretamente pelo Mercado Pago. Não armazenamos dados de cartão.</li>
       </ul>
 
       <h2>4. Cancelamento e reembolso</h2>

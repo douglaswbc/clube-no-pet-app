@@ -15,6 +15,14 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). 
 - Webhook Hotmart com assinatura válida, idempotência e preservação de assinaturas existentes.
 - Retorno ao plano Essencial sem apagar dados.
 
+### Migração de cobrança e indicações (em andamento)
+- Assinaturas do Mercado Pago (`preapproval`) com webhook validado por HMAC e recurso reconsultado na API.
+- Credenciais de integração (Mercado Pago, WhatsApp e Resend) editáveis no painel, cifradas com AES-256-GCM.
+- Programa de indicação entre tutores com código pessoal, recompensa de 30 dias para as duas partes e revogação em estorno.
+- Página de integrações reorganizada em abas por provedor.
+- Configuração de Web Push (chave pública e assunto VAPID) movida para **Admin → Integrações**; **Documentos legais e oferta** organizada em abas (documentos legais, oferta e configurações do sistema).
+- Hotmart removida do aplicativo e do webhook de cobrança; as assinaturas passam a ser lidas apenas do Mercado Pago.
+
 ### Fase 3 — Painel administrativo
 - Shell modular responsivo, rotas e APIs por módulo.
 - Contas administrativas individuais, RBAC, TOTP, recuperação, reautenticação e auditoria.

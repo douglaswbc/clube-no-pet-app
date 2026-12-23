@@ -1,7 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getAdminSession } from "@/lib/admin-auth";
 import { csvHeaders, toCsv } from "@/lib/csv";
-import { hotmartProvider } from "@/lib/hotmart";
 import { requiresPaidSubscription, resolveMembership } from "@/lib/membership";
 import { prisma } from "@/lib/prisma";
 import type { Prisma } from "@/generated/prisma/client";
@@ -50,7 +49,7 @@ export async function GET(request: NextRequest) {
   });
 
   const subscriptions = await prisma.billingSubscription.findMany({
-    where: { provider: hotmartProvider, email: { in: users.map(({ email }) => email) } },
+    where: { provider: "mercadopago", email: { in: users.map(({ email }) => email) } },
     select: { email: true, status: true, paidUntil: true },
   });
   const byEmail = new Map<string, typeof subscriptions>();

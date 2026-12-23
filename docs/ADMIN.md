@@ -22,8 +22,8 @@ O painel usa rotas próprias e um layout comum em `src/app/admin/layout.tsx`. `A
 | `/admin/campanhas` | Campanhas por UTM, vínculo opcional a parceiro e cadastros atribuídos |
 | `/admin/notificacoes` | Central de envios: filtros por canal/categoria/tipo/status/data, histórico, falhas, reprocessamento, execução de lembretes e retenção, e comunicação em massa segmentada com confirmação |
 | `/admin/emails` | Modelos de e-mail: visualização, edição, pré-visualização, teste, restauração do padrão e validação das variáveis permitidas |
-| `/admin/documentos` | Documentos legais, oferta e configurações operacionais |
-| `/admin/integracoes` | Presença de configuração da Hotmart, Resend, Web Push e WhatsApp Business e atividades registradas |
+| `/admin/documentos` | Documentos legais, oferta e configurações operacionais, organizados em abas por área |
+| `/admin/integracoes` | Presença de configuração de Mercado Pago, WhatsApp Business, Resend e Web Push em abas, credenciais cifradas editáveis, configuração de Web Push (chave pública e assunto VAPID) e atividades registradas |
 | `/admin/monitoramento` | Conexão com o banco, execuções, falhas, espaço no volume e inventário local de backups |
 | `/admin/auditoria` | Consulta por administrador, ação, alvo e intervalo de datas |
 | `/admin/seguranca` | Conta administrativa individual, papel/permissões, MFA TOTP, códigos de recuperação, reautenticação recente, revogação de sessões e gestão de contas admin (superadmin) |
@@ -37,6 +37,7 @@ APIs administrativas validam sessão/permissão no servidor e respondem com `Cac
 - RBAC por papel (`viewer`, `support`, `editor`, `finance`, `superadmin`) aplicado no servidor (`getAdminSession(permission)` / `canAdmin`).
 - MFA TOTP (enrollment/confirmação), códigos de recuperação de uso único, troca de senha, revogação de sessões e reset administrativo.
 - Ações sensíveis exigem autenticação recente (janela de 15 minutos) além da permissão.
+- Credenciais de integração (Mercado Pago, WhatsApp e Resend) são gravadas cifradas em `IntegrationCredential` com AES-256-GCM derivado de `ADMIN_SESSION_SECRET`, editáveis em **Admin → Integrações** por quem tem `integrations.write`. A API nunca devolve o valor, apenas o estado e a origem.
 - Auditoria registra ações administrativas relevantes (incluindo segurança, acesso/sessões, concessões, exportações, alterações de catálogo).
 - Segredos permanecem apenas em variáveis de ambiente; o banco não armazena segredo TOTP em texto puro.
 
@@ -72,7 +73,7 @@ O inventário de backups lê `BACKUP_DIR` (padrão `backups`) e lista até 20 ar
 - Envios reais de e-mail, WhatsApp e push dependem de provedor, consentimento e configuração; sem isso a central registra a intenção/bloqueio e não afirma entrega. CAC/LTV continuam dependentes de instrumentação first-party.
 - A rotina de retenção pode ser executada pelo painel ou pelo cron (`GET /api/cron/retention`); a validação por cliques e o envio real em dispositivo/navegador continuam pendentes.
 - A área do parceiro (`/parceiro`) continua desabilitada até ter autenticação, escopo de dados e auditoria próprios.
-- Validação comercial final (Hotmart/Resend) depende de configuração externa.
+- Validação comercial final (Mercado Pago/Resend) depende de configuração externa.
 - Reautenticação recente/MFA exigem que o admin individual esteja enrolado; o fallback legado permanece apenas para compatibilidade controlada por ambiente.
 
 ## Implantação e rollback

@@ -108,9 +108,7 @@ export default async function AdminPlansPage({
               <label>Preço promocional em centavos <input name="promotionalAmountCents" type="number" className={inputClass} defaultValue={price.promotionalAmountCents ?? ""} min={1} /></label>
               <label>Início da promoção <input name="starts" type="date" className={inputClass} defaultValue={price.promotionStartsAt ? dateFormat.format(price.promotionStartsAt) : ""} /></label>
               <label>Fim da promoção <input name="ends" type="date" className={inputClass} defaultValue={price.promotionEndsAt ? dateFormat.format(price.promotionEndsAt) : ""} /></label>
-              <label>Produto Hotmart <input name="providerProductId" className={inputClass} defaultValue={price.providerProductId} /></label>
-              <label>Código da oferta Hotmart <input name="providerOfferCode" className={inputClass} defaultValue={price.providerOfferCode} /></label>
-              <label className="sm:col-span-2">Checkout Hotmart <input name="checkoutUrl" type="url" className={inputClass} defaultValue={price.checkoutUrl} /></label>
+              <label className="sm:col-span-2">Link de checkout (opcional) <input name="checkoutUrl" type="url" className={inputClass} defaultValue={price.checkoutUrl} placeholder="https://..." /></label>
               <button className="club-button club-button-secondary justify-self-start" type="submit">Salvar nova versão da oferta</button>
             </form>
             <form action={setOfferAvailability} className="mt-3 flex flex-wrap items-end gap-2 text-sm">

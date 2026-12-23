@@ -1,23 +1,18 @@
-import { createCipheriv, createDecipheriv, createHmac, randomBytes, createHash } from "node:crypto";
+import { randomBytes, createHash } from "node:crypto";
 import { Secret, TOTP } from "otpauth";
+import { decryptSecret, encryptSecret } from "@/lib/secret-box";
 
-function encryptionKey() {
-  const secret = process.env.ADMIN_SESSION_SECRET;
-  if (!secret || secret.length < 32) throw new Error("Configure ADMIN_SESSION_SECRET com pelo menos 32 caracteres.");
-  return createHmac("sha256",secret).update("clube-no-pet-admin-totp-v1").digest();
-}
+// Contexto fixo: preserva a leitura dos fatores TOTP já gravados no banco.
+const adminSecretContext = "clube-no-pet-admin-totp-v1";
 export function encryptAdminSecret(value: string) {
-  const iv = randomBytes(12);
-  const cipher = createCipheriv("aes-256-gcm",encryptionKey(),iv);
-  const encrypted = Buffer.concat([cipher.update(value,"utf8"),cipher.final()]);
-  return ["v1",iv.toString("base64url"),cipher.getAuthTag().toString("base64url"),encrypted.toString("base64url")].join(".");
+  return encryptSecret(value, adminSecretContext);
 }
 export function decryptAdminSecret(value: string) {
-  const [version,iv,tag,data] = value.split(".");
-  if (version !== "v1" || !iv || !tag || !data) throw new Error("Fator administrativo inválido.");
-  const decipher = createDecipheriv("aes-256-gcm",encryptionKey(),Buffer.from(iv,"base64url"));
-  decipher.setAuthTag(Buffer.from(tag,"base64url"));
-  return Buffer.concat([decipher.update(Buffer.from(data,"base64url")),decipher.final()]).toString("utf8");
+  try {
+    return decryptSecret(value, adminSecretContext);
+  } catch {
+    throw new Error("Fator administrativo inválido.");
+  }
 }
 export function newAdminTotp(email: string) {
   const secret = new Secret({size:20}).base32;

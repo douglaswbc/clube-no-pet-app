@@ -62,6 +62,11 @@ Este documento descreve o esquema Prisma do Clube Nó Pet 2.0: fontes de verdade
 | `PlanGrant` | Concessão promocional/administrativa de plano com validade, motivo e autor. | `userId` → `User` (Cascade); `planId` → `Plan` (Cascade); índices `(userId, expiresAt)`, `planId`. | Cascade. |
 | `BillingSubscription` | Assinatura vinda do provedor: status, período pago, produto externo e snapshot contratado (nome, intervalo, preço). | `planId` → `Plan` (SetNull); índices `email`, `planId`, `(provider, externalProductId)`. Sem FK para `User` (a compra pode anteceder a conta). | Preservar por obrigação legal. |
 | `BillingEvent` | Histórico de eventos do provedor por assinatura. | `subscriptionId` textual; índice `(subscriptionId, receivedAt)`. | Preservar por obrigação legal; expurgo após 5 anos. |
+| `IntegrationCredential` | Credenciais de integração editáveis pelo painel: `key` estável e `value` cifrado (AES-256-GCM). Nunca é devolvido por API. | `key` é a chave primária; `updatedBy` registra o autor. | Remover ao desativar a integração; sem PII. |
+| `BillingIntent` | Intenção de checkout anterior ao redirecionamento: usuário, plano, período, código de indicação, provedor e id externo da assinatura. Enviada como `external_reference`. | `userId` → `User` (Cascade); `planId` → `Plan` (Cascade); índices `(userId, createdAt)`, `(provider, externalId)`. | Cascade; 1:1 opcional com `Referral`. |
+| `ReferralCode` | Código pessoal de indicação (`NP-XXXXXX`), um por tutor, ativo/inativo. | `userId` único → `User` (Cascade); `code` único; 1:N com `Referral`. | Cascade pela conta. |
+| `Referral` | Indicação entre tutores: código, indicador, indicado, intenção, pagamento e status (`pending`/`qualified`/`rewarded`/`reversed`). | `codeId` → `ReferralCode` (Cascade); `referrerId`/`referredUserId` → `User` (Cascade); `referredUserId` e `intentId` únicos; índices `(referrerId, status)`, `paymentId`. | Cascade; preservar enquanto houver obrigação legal? Expurgar com a conta. |
+| `ReferralReward` | Concessão de plano (30 dias) gerada por indicação para cada parte, com vínculo ao `PlanGrant` e revogação. | `referralId` → `Referral` (Cascade); `userId` → `User` (Cascade); `planGrantId` único → `PlanGrant` (SetNull); índice `(userId, revokedAt)`. | Cascade; `PlanGrant` preservado por `SetNull`. |
 
 ### Tags
 
@@ -104,7 +109,7 @@ Este documento descreve o esquema Prisma do Clube Nó Pet 2.0: fontes de verdade
 
 | Modelo | Responsabilidade | Observações |
 | --- | --- | --- |
-| `LegalSettings` | Registro único (`id=default`) com dados da empresa, oferta, URLs, retenção, orçamento de WhatsApp, chaves VAPID públicas e contato de alerta. | Segredos (`JWT_SECRET`, `VAPID_PRIVATE_KEY`, `ADMIN_PASSWORD`, `CRON_SECRET`) nunca são gravados aqui. |
+| `LegalSettings` | Registro único (`id=default`) com dados da empresa, oferta, URLs, retenção, orçamento de WhatsApp, chaves VAPID públicas e contato de alerta. A chave pública e o assunto VAPID são editados em **Admin → Integrações → Web Push**. | Segredos (`JWT_SECRET`, `VAPID_PRIVATE_KEY`, `ADMIN_PASSWORD`, `CRON_SECRET`) nunca são gravados aqui. |
 | `RateLimitBucket` | Contadores de tentativas compartilhados e persistentes. | Chave com hash SHA-256. |
 | `SchemaMigration` | Registro das migrações aplicadas pelo executor versionado. | Não confundir com `_prisma_migrations`; o projeto usa o executor próprio em `scripts/apply-migration.ts`. |
 

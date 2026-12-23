@@ -51,6 +51,8 @@ export const auditLabels: Record<string, string> = {
   reminders_run: "Executou lembretes",
   email_tested: "Testou o envio de e-mail",
   legal_updated: "Atualizou documentos legais",
+  integration_credentials_updated: "Atualizou credenciais de integração",
+  push_settings_updated: "Atualizou configurações de Web Push",
   tags_batch_created: "Criou lote de tags",
   tag_status_changed: "Alterou status de tag",
   tags_exported: "Exportou tags",
@@ -130,7 +132,7 @@ export interface OverviewData {
   activeSessions: number;
   lastEvent: { type: string; receivedAt: string } | null;
   lastRun: ReminderRunInfo | null;
-  hotmartConfigured: boolean;
+  billingConfigured: boolean;
   webhookPath: string;
 }
 
@@ -167,8 +169,6 @@ export interface LegalSettingsResponse extends Record<LegalField, string> {
   attributionRetentionDays: number;
   whatsappCostCents: number;
   whatsappMonthlyBudgetCents: number;
-  vapidPublicKey: string;
-  vapidSubject: string;
   updatedAt: string | null;
   updatedBy: string;
 }
@@ -190,8 +190,6 @@ export interface LegalFormValues extends Record<LegalField, string> {
   attributionRetentionDays: string;
   whatsappCost: string;
   whatsappMonthlyBudget: string;
-  vapidPublicKey: string;
-  vapidSubject: string;
 }
 
 export interface LegalDocuments {

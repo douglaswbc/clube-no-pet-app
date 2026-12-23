@@ -137,7 +137,7 @@ export default function LandingPricing({
               <ShieldCheck aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0" />
               <span>
                 <strong className="font-heading">7 dias de garantia.</strong> Se não fizer sentido para
-                você, peça o reembolso integral pela Hotmart ou pelo suporte dentro do prazo do Código de
+                você, peça o reembolso integral pelo Mercado Pago ou pelo suporte dentro do prazo do Código de
                 Defesa do Consumidor.
               </span>
             </p>
@@ -145,7 +145,7 @@ export default function LandingPricing({
 
           <p className="flex items-center justify-center gap-1.5 text-[11px] font-semibold text-[#533827]/60">
             <CreditCard aria-hidden="true" className="h-3.5 w-3.5" />
-            Pagamento processado pela Hotmart em ambiente seguro
+            Pagamento processado em ambiente seguro
           </p>
         </div>
       </div>

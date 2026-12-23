@@ -46,8 +46,8 @@ Atualize, no servidor e no painel administrativo:
 | URL pública (`siteUrl`) | Admin → Documentos legais e oferta → Configurações do sistema |
 | Fallback `NEXT_PUBLIC_SITE_URL` | `.env` do servidor |
 | Segredos (`JWT_SECRET`, `VAPID_PRIVATE_KEY`, `ADMIN_PASSWORD`, `CRON_SECRET`) | Somente no `.env`; nunca no banco |
-| Chaves VAPID e contato (`VAPID_SUBJECT`) | `.env` |
-| Resend (`RESEND_API_KEY`, remetente) | `.env`; domínio verificado no provedor |
+| Chave pública e assunto VAPID | Admin → Integrações → Web Push (`.env` como fallback) |
+| Resend (API Key e remetente) | Admin → Integrações; domínio verificado no provedor |
 | Links de checkout e afiliados | Admin → Planos / oferta |
 | Custo e orçamento de WhatsApp | Admin → Configurações do sistema |
 
@@ -59,7 +59,7 @@ Regras:
 
 ## 5. Atualização de integrações
 
-- **Hotmart**: cadastre a nova URL de webhook no painel do provedor, mantendo o segredo `x-hotmart-hottok`. Não confie em redirecionamento do webhook antigo; a assinatura é validada no destino final. Confirme que o novo endpoint responde e é idempotente.
+- **Mercado Pago**: cadastre a nova URL `https://<novo-domínio>/api/webhooks/mercadopago` no painel do provedor, mantendo o secret de Webhooks configurado em **Admin → Integrações**. Não confie em redirecionamento do webhook antigo; a assinatura é validada no destino final. Confirme que o novo endpoint responde e é idempotente.
 - **Resend/e-mail**: verifique o novo domínio (SPF, DKIM e, se aplicável, DMARC) antes de trocar o remetente. O remetente precisa pertencer ao domínio verificado.
 - **WhatsApp/Meta**: se houver templates com links, atualize os parâmetros/links aprovados quando o domínio mudar.
 - **Push**: o `VAPID_SUBJECT` deve usar um e-mail/URL válido do novo domínio.
@@ -147,7 +147,7 @@ O PWA é vinculado à origem (protocolo + host). No novo domínio:
 - [ ] DNS e HTTPS do novo domínio validados.
 - [ ] `siteUrl` atualizado no painel e `NEXT_PUBLIC_SITE_URL` no ambiente.
 - [ ] Canonical, Open Graph, sitemap e `robots.txt` conferidos.
-- [ ] Webhook da Hotmart atualizado e testado no provedor.
+- [ ] Webhook do Mercado Pago atualizado e testado no provedor.
 - [ ] Domínio de e-mail verificado e teste transacional recebido.
 - [ ] QR Code antigo e link NFC antigo testados via redirecionamento.
 - [ ] PWA instalado/atualizado no novo domínio.

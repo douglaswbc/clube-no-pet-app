@@ -306,7 +306,7 @@ async function sendEmail(
   idempotencyKey?: string
 ) {
   if (!user.email) return { status: "skipped" as const, error: "Conta sem e-mail." };
-  if (!emailConfigured()) return { status: "skipped" as const, error: "E-mail não configurado." };
+  if (!(await emailConfigured())) return { status: "skipped" as const, error: "E-mail não configurado." };
   const result = await sendTransactionalEmail({
     to: user.email,
     subject: content.subject,
@@ -325,7 +325,7 @@ async function sendWhatsApp(
   user: NonNullable<Awaited<ReturnType<typeof notificationUser>>>,
   costCents: number
 ) {
-  if (!whatsappConfigured()) return { status: "skipped" as const, error: "WhatsApp não configurado." };
+  if (!(await whatsappConfigured())) return { status: "skipped" as const, error: "WhatsApp não configurado." };
   if (!user.whatsappPhone || !user.whatsappOptInAt) {
     return { status: "suppressed" as const, error: "Tutor sem opt-in de WhatsApp." };
   }

@@ -3,7 +3,6 @@ import { z } from "zod";
 import { recordAdminAction } from "@/lib/admin-audit";
 import { getAdminSession } from "@/lib/admin-auth";
 import { deliverAccountCode, resendConfig } from "@/lib/account-email-code";
-import { hotmartProvider } from "@/lib/hotmart";
 import { accessOverrides, requiresPaidSubscription, resolveMembership } from "@/lib/membership";
 import { issuePasswordSetupCode } from "@/lib/password";
 import { prisma } from "@/lib/prisma";
@@ -82,7 +81,7 @@ export async function GET(_request: NextRequest, context: { params: Promise<{ id
   }
 
   const subscriptions = await prisma.billingSubscription.findMany({
-    where: { email: user.email, provider: hotmartProvider },
+    where: { email: user.email, provider: "mercadopago" },
     orderBy: { updatedAt: "desc" },
     select: {
       id: true,
@@ -133,7 +132,7 @@ export async function POST(_request: NextRequest, context: { params: Promise<{ i
   }
 
   if (user.passwordHash !== null) {
-    if (!resendConfig()) {
+    if (!(await resendConfig())) {
       return NextResponse.json(
         { error: "O envio de e-mails não está configurado no servidor." },
         { status: 503 }

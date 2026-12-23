@@ -14,7 +14,7 @@ import {
   Users,
 } from "lucide-react";
 import { getLegalSettings, legalValue } from "@/lib/legal";
-import { formatBRL, hotmartFeeCents } from "@/lib/money";
+import { formatBRL } from "@/lib/money";
 import { buildOffer, isExternalUrl, resolveSiteUrl } from "@/lib/site";
 
 export const dynamic = "force-dynamic";
@@ -80,11 +80,9 @@ export default async function AfiliadosPage() {
 
   const monthlyPrice = formatBRL(offer.monthlyCents, { decimals: 2 });
   const annualPrice = formatBRL(offer.annualCents, { decimals: 2 });
-  const monthlyNet = Math.max(0, offer.monthlyCents - hotmartFeeCents(offer.monthlyCents));
-  const annualNet = Math.max(0, offer.annualCents - hotmartFeeCents(offer.annualCents));
-  const firstCommission = Math.round((monthlyNet * offer.firstPercent) / 100);
-  const recurringCommission = Math.round((monthlyNet * offer.recurringPercent) / 100);
-  const annualCommission = Math.round((annualNet * offer.annualPercent) / 100);
+  const firstCommission = Math.round((offer.monthlyCents * offer.firstPercent) / 100);
+  const recurringCommission = Math.round((offer.monthlyCents * offer.recurringPercent) / 100);
+  const annualCommission = Math.round((offer.annualCents * offer.annualPercent) / 100);
 
   const tenSubscribersFirst = firstCommission * 10;
   const tenSubscribersMonthly = recurringCommission * 10;
@@ -170,8 +168,8 @@ export default async function AfiliadosPage() {
                 Comissão na entrada e nas renovações.
               </h2>
               <p className="mt-3 text-sm leading-relaxed text-[#533827]/80">
-                Valores calculados sobre o líquido após as taxas da Hotmart. Você recebe pela Hotmart,
-                com o mesmo calendário de repasses da plataforma.
+                Valores calculados sobre o preço do plano. O repasse segue as regras do programa de
+                afiliados e o calendário definido por ele.
               </p>
             </div>
 
@@ -232,8 +230,8 @@ export default async function AfiliadosPage() {
 
             <p className="mx-auto mt-6 max-w-2xl text-center text-[11px] leading-relaxed text-[#533827]/60">
               Exemplo hipotético, apenas para ilustrar o modelo de comissão. Não é promessa de renda.
-              A comissão depende de vendas aprovadas, adimplência e da configuração do programa na
-              Hotmart.
+              A comissão depende de vendas aprovadas, adimplência e da configuração do programa de
+              afiliados.
             </p>
           </div>
         </section>
@@ -348,7 +346,7 @@ export default async function AfiliadosPage() {
       <footer className="border-t border-[#533827]/10 bg-white">
         <div className="mx-auto flex max-w-5xl flex-col gap-2 px-4 py-5 text-[11px] text-[#533827]/65 sm:flex-row sm:items-center sm:justify-between">
           <p>© {new Date().getFullYear()} Clube Nó Pet. Todos os direitos reservados.</p>
-          <p>Comissões processadas e pagas pela Hotmart.</p>
+          <p>Comissões processadas e pagas pelo programa de afiliados.</p>
         </div>
       </footer>
     </div>

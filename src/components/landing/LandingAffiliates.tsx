@@ -51,7 +51,7 @@ export default function LandingAffiliates({ offer }: { offer: Offer }) {
             </Link>
 
             <p className="mt-3 text-center text-[11px] font-semibold text-[#533827]/60">
-              Comissões processadas e pagas pela Hotmart
+              Comissões processadas e pagas pelo programa de afiliados
             </p>
           </div>
         </div>

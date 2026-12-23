@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getAdminSession } from "@/lib/admin-auth";
 import { adminPagination } from "@/lib/admin-pagination";
-import { hotmartConfig, hotmartProvider, hotmartWebhookPath } from "@/lib/hotmart";
+import { mercadopagoConfigured, mercadopagoProvider, mercadopagoWebhookPath } from "@/lib/mercadopago";
 import { prisma } from "@/lib/prisma";
 import type { Prisma } from "@/generated/prisma/client";
 
@@ -19,14 +19,15 @@ export async function GET(request: NextRequest) {
   const statusParam = params.get("status");
   const expiringOnly = params.get("expiring") === "1";
 
+  const providers = [mercadopagoProvider];
   const where: Prisma.BillingSubscriptionWhereInput = {
-    provider: hotmartProvider,
+    provider: { in: providers },
     ...(search ? { email: { contains: search } } : {}),
     ...(statusParam && statuses.includes(statusParam) ? { status: statusParam } : {}),
     ...(expiringOnly ? { status: "active", paidUntil: { gt: now, lte: inSevenDays } } : {}),
   };
 
-  const base = { provider: hotmartProvider };
+  const base = { provider: { in: providers } };
   const [{ subscriptions, pagination }, counts, lastEvent] = await Promise.all([
     prisma.$transaction(async (tx) => {
       const total = await tx.billingSubscription.count({ where });
@@ -63,18 +64,19 @@ export async function GET(request: NextRequest) {
       return { total, active, expiring, pending, canceled, refunded };
     }),
     prisma.billingEvent.findFirst({
-      where: { provider: hotmartProvider },
+      where: { provider: { in: providers } },
       orderBy: { receivedAt: "desc" },
       select: { type: true, receivedAt: true },
     }),
   ]);
+  const mercadopagoReady = await mercadopagoConfigured();
 
   return NextResponse.json({
     subscriptions,
     ...pagination,
     counts,
     lastEvent,
-    configured: Boolean(hotmartConfig()),
-    webhookPath: hotmartWebhookPath,
+    configured: mercadopagoReady,
+    webhookPath: mercadopagoWebhookPath,
   }, { headers: { "Cache-Control": "no-store" } });
 }

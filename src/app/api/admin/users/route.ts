@@ -4,7 +4,6 @@ import { recordAdminAction } from "@/lib/admin-audit";
 import { getAdminSession } from "@/lib/admin-auth";
 import { adminPagination } from "@/lib/admin-pagination";
 import { accountEmailSchema } from "@/lib/account-form";
-import { hotmartProvider } from "@/lib/hotmart";
 import { requiresPaidSubscription, resolveMembership } from "@/lib/membership";
 import { issuePasswordSetupCode } from "@/lib/password";
 import { prisma } from "@/lib/prisma";
@@ -78,7 +77,7 @@ export async function GET(request: NextRequest) {
   });
 
   const subscriptions = await prisma.billingSubscription.findMany({
-    where: { provider: hotmartProvider, email: { in: users.map(({ email }) => email) } },
+    where: { provider: "mercadopago", email: { in: users.map(({ email }) => email) } },
     select: { email: true, status: true, paidUntil: true },
   });
   const byEmail = new Map<string, typeof subscriptions>();

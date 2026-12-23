@@ -81,7 +81,7 @@ export default function LandingHero({
 
           <div className="mt-7 flex flex-wrap items-center gap-x-5 gap-y-2 border-t border-[#533827]/10 pt-5 text-[11px] font-semibold text-[#533827]/65">
             <span className="inline-flex items-center gap-1.5">
-              <CreditCard aria-hidden="true" className="h-4 w-4 text-[#C86432]" /> Pagamento seguro pela Hotmart
+              <CreditCard aria-hidden="true" className="h-4 w-4 text-[#C86432]" /> Pagamento seguro
             </span>
             <span className="inline-flex items-center gap-1.5">
               <Star aria-hidden="true" className="h-4 w-4 text-[#C86432]" /> Feito pelo Ateliê Nó Pet

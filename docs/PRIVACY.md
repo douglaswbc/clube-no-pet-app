@@ -85,7 +85,7 @@ Dados mantidos por obrigação legal não são apagados pela exclusão de conta.
 
 | Terceiro | Dados | Condição |
 | --- | --- | --- |
-| Hotmart | E-mail da compra, identificadores de assinatura e pagamento | Contratação |
+| Mercado Pago | E-mail da compra, identificadores de assinatura e pagamento | Contratação |
 | Resend | E-mail e conteúdo do aviso | Envio de e-mail |
 | Serviço de Web Push | Endpoint e chaves públicas do dispositivo | Inscrição consentida |
 | Meta/WhatsApp | Telefone e template | Opt-in + provedor configurado |

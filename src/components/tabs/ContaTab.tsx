@@ -8,6 +8,7 @@ import { changePasswordSchema, deleteAccountSchema, setupPasswordSchema } from "
 import InstallAppCard from "@/components/InstallAppCard";
 import NotificationPreferencesCard from "@/components/tabs/NotificationPreferencesCard";
 import NotificationsInboxCard from "@/components/tabs/NotificationsInboxCard";
+import ReferralCard from "@/components/tabs/ReferralCard";
 import { legalPaths } from "@/lib/terms";
 import type { ActiveSessionData } from "@/types/app";
 
@@ -329,6 +330,8 @@ export default function ContaTab({ email, name, onNameChange, onAccountDeleted, 
           <NotificationsInboxCard />
 
           <NotificationPreferencesCard />
+
+          <ReferralCard />
 
           <section className={panel} aria-labelledby="account-documents-heading">
             <h3 id="account-documents-heading" className="flex items-center gap-2 font-heading text-lg font-bold">

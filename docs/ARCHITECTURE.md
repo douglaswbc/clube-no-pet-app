@@ -12,7 +12,7 @@ Proxy reverso (Caddy) ──► Next.js (Node, porta interna)
                               ├── App Router (páginas e rotas /api)
                               ├── Prisma + better-sqlite3 ──► SQLite (volume persistente)
                               ├── Anexos de vacina (volume persistente)
-                              └── Integrações: Hotmart, Resend, Web Push, WhatsApp (opcional)
+                              └── Integrações: Mercado Pago, Resend, Web Push, WhatsApp (opcional)
 ```
 
 ## Camadas
@@ -51,7 +51,7 @@ Proxy reverso (Caddy) ──► Next.js (Node, porta interna)
 | --- | --- | --- |
 | Sessão e acesso | `auth.ts`, `session-token.ts`, `admin-auth.ts`, `admin-permissions.ts`, `admin-mfa.ts` | Login, sessão, RBAC, MFA e reautenticação. |
 | Planos e permissões | `plans.ts`, `entitlements.ts`, `features.ts`, `membership.ts`, `plan-grants.ts` | Catálogo, limites, herança legada, concessões e recursos. |
-| Cobrança | `hotmart.ts`, `billing-sync.ts`, `billing.ts` | Webhook Hotmart, mapeamento de oferta, idempotência e reconciliação. |
+| Cobrança | `mercadopago.ts`, `billing-sync.ts`, `billing.ts` | Webhook Mercado Pago, mapeamento de oferta, idempotência e reconciliação. |
 | Pets e saúde | `pet-form.ts`, `pet-tutor.ts`, `pet-recovery.ts`, `pet-sighting.ts`, `vaccination-*.ts` | Cadastro, tutores, QR, avistamentos, anexos e lembretes. |
 | Tags e produtos | `tags.ts`, `tag-activation.ts`, `tag-schemas.ts` | Ciclo de vida, ativação atômica, QR/NFC e catálogo. |
 | Parceiros e benefícios | `partner-ref.ts`, `benefit-redemption.ts`, `attribution.ts`, `acquisition.ts` | Indicação, resgate transacional e atribuição first-touch. |
@@ -77,21 +77,21 @@ Proxy reverso (Caddy) ──► Next.js (Node, porta interna)
 
 | Integração | Papel | Configuração |
 | --- | --- | --- |
-| Hotmart | Assinaturas, webhook e mapeamento de produto/oferta | `HOTMART_*`, `PlanPrice.providerProductId/providerOfferCode` |
-| Resend | E-mail transacional | `RESEND_API_KEY`, `RESEND_FROM_EMAIL` |
+| Resend | E-mail transacional | **Admin → Integrações** (`IntegrationCredential`, cifrado) |
 | Web Push | Notificações no navegador | `VAPID_*` (privada só no servidor) |
-| WhatsApp Business | Canal opcional | `WHATSAPP_*`; desabilitado por padrão |
+| Mercado Pago | Assinaturas (`preapproval`) e webhooks | **Admin → Integrações** (`IntegrationCredential`, cifrado) |
+| WhatsApp Business | Canal opcional | **Admin → Integrações** (`IntegrationCredential`, cifrado); desabilitado por padrão |
 | Geolocalização | Localização voluntária de avistamento | Permissão do navegador, sempre após ação explícita |
 
 ## Configuração
 
-Precedência: **`LegalSettings` (painel)** → variável de ambiente → valor padrão do código, para parâmetros operacionais. Segredos (`JWT_SECRET`, `VAPID_PRIVATE_KEY`, `ADMIN_PASSWORD`, `CRON_SECRET`, chaves de provedores) existem apenas no ambiente. `NEXT_PUBLIC_*` é reservado ao que pode ser enviado ao navegador.
+Precedência: **`LegalSettings` (painel)** → variável de ambiente → valor padrão do código, para parâmetros operacionais. Segredos (`JWT_SECRET`, `VAPID_PRIVATE_KEY`, `ADMIN_PASSWORD`, `CRON_SECRET`) existem apenas no ambiente. As credenciais de integração (Mercado Pago e WhatsApp) são a exceção: ficam cifradas em `IntegrationCredential` e são editadas em **Admin → Integrações**. A chave pública e o assunto VAPID também são editados em **Admin → Integrações → Web Push**, mas continuam gravados em `LegalSettings`. `NEXT_PUBLIC_*` é reservado ao que pode ser enviado ao navegador.
 
 ## Operação
 
 - Um processo Next atrás de HTTPS (Caddy) e systemd.
 - Crons autenticados: lembretes, retenção e expurgo.
-- Webhook Hotmart na URL direta do provedor.
+- Webhook Mercado Pago na URL direta do provedor.
 - Monitoramento por `/api/health`, `ReminderRun`, inventário de backups e painel administrativo.
 
 ## Decisões arquiteturais

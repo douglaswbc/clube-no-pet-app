@@ -18,7 +18,7 @@
 | --- | --- | --- |
 | `membership.test.ts` | Unidade | Acesso, vencimento, reembolso, suspensão, freemium e concessão. |
 | `billing-sync.test.ts` | Unidade | Sincronização de cobrança e precedência de eventos. |
-| `hotmart.test.ts` | Unidade | Extração de oferta, mapeamento, reembolso, fora de ordem e idempotência. |
+| `mercadopago.test.ts` | Unidade | Assinatura HMAC do webhook, mapeamento de status, cobrança aprovada/estornada e extração do preapproval. |
 | `pet-sighting.test.ts` | Unidade | Validação de acessos, coordenadas, crawlers e mensagens. |
 | `admin-metrics.test.ts` | Unidade | Indicadores administrativos. |
 | `admin-security.test.ts` | Unidade | RBAC, TOTP, criptografia de segredo, códigos de recuperação e CSV. |
@@ -32,6 +32,7 @@
 | `pet-form.test.ts` | Unidade | Telefone, foto como data URL e campos obrigatórios. |
 | `admin-tabs.test.ts` | Unidade | Navegação por teclado das abas administrativas (setas, Home e End). |
 | `database.integration.test.ts` | Integração | Banco SQLite temporário real: rate limit, exclusão/cascata, tag preservada, planos, ativação concorrente, resgate de benefício e expurgo. |
+| `referral.integration.test.ts` | Integração | Banco temporário: geração de código, recompensa dupla após pagamento, idempotência, autoindicação recusada e revogação no estorno. |
 
 O script `npm test` lista os arquivos explicitamente. Ao criar um teste, inclua-o no script (o Node não expande glob no Windows).
 

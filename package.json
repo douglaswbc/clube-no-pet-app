@@ -15,7 +15,7 @@
     "db:seed-plans": "tsx scripts/seed-plans.ts",
     "db:backfill-tutors": "tsx scripts/backfill-pet-tutors.ts",
     "account:setup-code": "tsx scripts/issue-password-setup-code.ts",
-    "test": "tsx --test src/lib/membership.test.ts src/lib/billing-sync.test.ts src/lib/hotmart.test.ts src/lib/pet-sighting.test.ts src/lib/admin-metrics.test.ts src/lib/admin-security.test.ts src/lib/email-templates.test.ts src/lib/retention-plan.test.ts src/lib/request-origin.test.ts src/lib/tags.test.ts src/lib/entitlements.test.ts src/lib/attribution.test.ts src/lib/session-token.test.ts src/lib/pet-form.test.ts src/lib/admin-tabs.test.ts src/lib/admin-tabs-render.test.ts src/lib/database.integration.test.ts",
+    "test": "tsx --test src/lib/membership.test.ts src/lib/billing-sync.test.ts src/lib/mercadopago.test.ts src/lib/pet-sighting.test.ts src/lib/admin-metrics.test.ts src/lib/admin-security.test.ts src/lib/email-templates.test.ts src/lib/retention-plan.test.ts src/lib/request-origin.test.ts src/lib/tags.test.ts src/lib/entitlements.test.ts src/lib/attribution.test.ts src/lib/session-token.test.ts src/lib/pet-form.test.ts src/lib/admin-tabs.test.ts src/lib/admin-tabs-render.test.ts src/lib/database.integration.test.ts src/lib/referral.integration.test.ts",
     "test:e2e": "tsx scripts/e2e-smoke.ts"
   },
   "dependencies": {

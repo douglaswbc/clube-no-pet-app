@@ -1,6 +1,6 @@
 # Clube Nó Pet
 
-Aplicativo web do Ateliê Nó Pet para cadastrar pets e organizar os cuidados do dia a dia. A raiz `/` apresenta a página de vendas da assinatura; a área de membros fica em `/app` e o acesso em `/login`. O primeiro acesso usa uma assinatura vigente da Hotmart, um código individual enviado ao e-mail da compra e uma senha pessoal.
+Aplicativo web do Ateliê Nó Pet para cadastrar pets e organizar os cuidados do dia a dia. A raiz `/` apresenta a página de vendas da assinatura; a área de membros fica em `/app` e o acesso em `/login`. O primeiro acesso usa uma assinatura vigente, um código individual enviado ao e-mail da compra e uma senha pessoal.
 
 - **RG Pet** — cadastro, cartão de identificação do pet e tutores.
 - **Saúde** — checklist de cuidados e lembretes recorrentes com notificações push opcionais.
@@ -33,15 +33,10 @@ Edite o `.env` antes de iniciar. Para gerar um segredo, execute `node -p "requir
 | `ADMIN_LEGACY_LOGIN_ENABLED` | `true` preserva o login administrativo de ambiente durante a transição. Use `false` somente após validar contas individuais, TOTP e recuperação. O segredo administrativo também protege a cifra dos fatores TOTP. |
 | `ALERT_EMAIL` | Destino dos avisos de falha nos lembretes. O painel administrativo tem prioridade; vazio usa `ADMIN_EMAIL`. |
 | `ERROR_WEBHOOK_URL` | Webhook opcional que recebe os erros de servidor em JSON. |
-| `HOTMART_HOTTOK` | Token da aba **Autenticação** do webhook da Hotmart. |
-| `HOTMART_PRODUCT_ID` | ID numérico do produto de assinatura do Clube na Hotmart. |
-| `HOTMART_ALLOW_TRIAL` | Use `true` somente se a oferta for teste grátis com compra de valor zero. |
-| `RESEND_API_KEY` | Chave do servidor com permissão de envio no Resend. |
-| `RESEND_FROM_EMAIL` | Remetente em domínio verificado, por exemplo `Clube Nó Pet <acesso@seudominio.com.br>`. |
 | `REQUIRE_PAID_SUBSCRIPTION` | Use `true` para exigir assinatura vigente também dos cadastros sem vínculo de cobrança. O painel administrativo tem prioridade. |
 | `NEXT_PUBLIC_STORE_URL` | Fallback do endereço da loja exibido no rodapé. O painel administrativo tem prioridade. |
 | `NEXT_PUBLIC_SITE_URL` | Fallback do endereço público do site, usado em metadados, `robots.txt` e `sitemap.xml`. O painel administrativo tem prioridade e a alteração vale sem novo build. |
-| `NEXT_PUBLIC_CHECKOUT_URL` | Link genérico de checkout da Hotmart, usado como fallback dos botões de compra. Vazio usa `SUBSCRIPTION_RENEWAL_URL` e, por último, `NEXT_PUBLIC_STORE_URL`. |
+| `NEXT_PUBLIC_CHECKOUT_URL` | Link genérico de checkout, usado como fallback dos botões de compra. Vazio usa `SUBSCRIPTION_RENEWAL_URL` e, por último, `NEXT_PUBLIC_STORE_URL`. |
 | `NEXT_PUBLIC_CHECKOUT_MONTHLY_URL` | Checkout do plano mensal. O painel administrativo tem prioridade sobre esta variável. |
 | `NEXT_PUBLIC_CHECKOUT_ANNUAL_URL` | Checkout do plano anual. O painel administrativo tem prioridade; vazio usa o link do mensal. |
 | `NEXT_PUBLIC_AFFILIATE_URL` | Link do programa de afiliados. O painel administrativo tem prioridade; vazio esconde a chamada de afiliados. |
@@ -56,15 +51,11 @@ Edite o `.env` antes de iniciar. Para gerar um segredo, execute `node -p "requir
 | `CRON_SECRET` | Segredo exigido pelas rotas de cron (lembretes, retenção e expurgo). |
 | `SIGHTING_RETENTION_DAYS` | Fallback dos dias de retenção dos acessos e avistamentos do QR Code. O painel administrativo tem prioridade. Padrão: `365`. |
 | `ATTRIBUTION_RETENTION_DAYS` | Fallback dos dias de retenção das origens de aquisição (UTMs e código de indicação). O painel administrativo tem prioridade. Padrão: `730`. |
-| `WHATSAPP_ENABLED` | Use `true` para permitir envio pela API oficial da Meta. Sem isso, o canal fica apenas registrado como preferência do tutor. |
-| `WHATSAPP_ACCESS_TOKEN` | Token da WhatsApp Business Platform. Segredo exclusivo do servidor, nunca gravado no banco. |
-| `WHATSAPP_PHONE_NUMBER_ID` | ID do número de telefone na WhatsApp Business Platform. |
-| `WHATSAPP_API_VERSION` | Versão da API da Meta usada nas chamadas. Padrão: `v21.0`. |
 | `WHATSAPP_API_URL` | Opcional; substitui a URL base da API oficial apenas em homologação controlada. Vazio usa o endereço oficial da Meta. |
-| `WHATSAPP_COST_CENTS` | Fallback do custo estimado por mensagem de WhatsApp, em centavos. O painel administrativo tem prioridade. |
-| `WHATSAPP_MONTHLY_BUDGET_CENTS` | Fallback do orçamento mensal de WhatsApp, em centavos. O painel administrativo tem prioridade; `0` significa sem limite. |
 
-As configurações operacionais que mudam com frequência — URL pública do site, URL da loja, e-mail de alertas, exigência de assinatura, retenção de localizações, chave pública e assunto VAPID — podem ser definidas em **Admin → Documentos legais e oferta → Configurações do sistema**. Elas são lidas do banco a cada requisição e passam a valer imediatamente, sem novo build na VPS. As variáveis de ambiente acima continuam como fallback para instalações existentes. Segredos como `JWT_SECRET`, `VAPID_PRIVATE_KEY`, `ADMIN_PASSWORD`, `CRON_SECRET` e `DATABASE_URL` permanecem apenas no ambiente do servidor.
+As credenciais de **Mercado Pago**, **WhatsApp Business** e **Resend** são configuradas em **Admin → Integrações** e ficam cifradas no banco. O custo e o orçamento mensal de WhatsApp ficam em **Admin → Documentos legais e oferta → Configurações do sistema**.
+
+As configurações operacionais que mudam com frequência — URL pública do site, URL da loja, e-mail de alertas, exigência de assinatura, retenção de localizações, retenção de atribuição, custo e orçamento de WhatsApp — podem ser definidas em **Admin → Documentos legais e oferta → Configurações do sistema**. A chave pública e o assunto VAPID ficam em **Admin → Integrações → Web Push**. Elas são lidas do banco a cada requisição e passam a valer imediatamente, sem novo build na VPS. As variáveis de ambiente acima continuam como fallback para instalações existentes. Segredos como `JWT_SECRET`, `VAPID_PRIVATE_KEY`, `ADMIN_PASSWORD`, `CRON_SECRET` e `DATABASE_URL` permanecem apenas no ambiente do servidor.
 
 Inicialize o banco e inicie o servidor:
 
@@ -98,24 +89,19 @@ O login administrativo limita tentativas por IP e por e-mail e registra entrada,
 
 Para conceder acesso sem cobrança, use **Usuários → Cadastrar sem assinatura** e informe o nome e o e-mail do tutor. Entregue o código de 8 caracteres ao titular. Ele deve abrir **Primeiro acesso → Recebi um código do administrador**, informar o mesmo e-mail e usar o código para criar a senha. O código vale 24 horas. Enquanto a conta estiver sem senha, **Gerar novo código** permite substituir o anterior. Use **Suspender acesso** para encerrar o acesso ou **Automático** para voltar às regras de assinatura configuradas.
 
-### Hotmart
+### Mercado Pago
 
-1. Crie os produtos de assinatura recorrente do Clube na Hotmart: um plano mensal e um plano anual. Preencha `HOTMART_PRODUCT_ID` com o ID numérico do produto, que a Hotmart envia em `data.product.id`. Cadastre os links HTTPS de cada plano no painel `/admin`, em **Documentos legais e oferta**, ou use `NEXT_PUBLIC_CHECKOUT_MONTHLY_URL` e `NEXT_PUBLIC_CHECKOUT_ANNUAL_URL`. Deixe `SUBSCRIPTION_RENEWAL_URL` com o link do portal de renovação usado na aba **Conta**.
-2. Na Hotmart, abra **Ferramentas → Webhook (API e notificações)**. Copie o Hottok da aba **Autenticação** para `HOTMART_HOTTOK` e reinicie o aplicativo para carregar a configuração.
-3. Em **Cadastrar Webhook**, escolha o produto do Clube, a versão **2.0.0** e a URL pública HTTPS que aparece no painel `/admin`, no formato `https://seu-dominio/api/webhooks/hotmart`. Selecione **Compra aprovada**, **Compra reembolsada**, **Chargeback** e **Cancelamento de assinatura**.
-4. Envie uma notificação de teste e confira a resposta na aba **Histórico** da Hotmart. O app responde `ignored` para testes com outro ID de produto ou compras avulsas. Confirme o fluxo com um evento de assinatura do produto configurado e verifique o vínculo no painel do Clube antes de habilitar `REQUIRE_PAID_SUBSCRIPTION`.
+1. Em **Admin → Integrações → Mercado Pago**, informe o **Access Token**, a **Public Key**, o **Secret de Webhooks** e habilite a integração. Os valores ficam cifrados no banco.
+2. Cadastre a URL `https://seu-dominio/api/webhooks/mercadopago` no painel do Mercado Pago para os tópicos de Assinaturas e Pagamentos (`subscription_preapproval`, `subscription_authorized_payment`, `payment`).
+3. Cadastre os links de checkout de cada plano em **Admin → Documentos legais e oferta** ou em **Admin → Planos e permissões**. Deixe `SUBSCRIPTION_RENEWAL_URL` com o link do portal de renovação usado na aba **Conta**.
 
-A compra aprovada e cada renovação atualizam o período de acesso até a data da próxima cobrança informada pela Hotmart. Um cancelamento mantém o período já pago. Reembolso ou chargeback da cobrança vigente revogam esse período. O e-mail da compra vincula a assinatura à conta no Clube. Se os endereços forem diferentes, ajuste o vínculo em **Assinaturas** no painel.
-
-Se a oferta for um teste grátis, a Hotmart envia a compra aprovada com valor zero. Por padrão o app ignora esse evento para não liberar acesso sem pagamento. Para aceitar o teste, configure `HOTMART_ALLOW_TRIAL="true"` depois de confirmar que o evento traz `date_next_charge` com a data da primeira cobrança.
-
-[Configuração de webhook na Hotmart](https://suportehotmart.zendesk.com/hc/pt-br/articles/360001491352-Como-configurar-a-API-do-meu-produto-usando-o-Webhook-Postback)
+A compra aprovada e cada renovação atualizam o período de acesso até a data da próxima cobrança do `preapproval`. `paused` equivale a atraso, `cancelled` mantém o período já pago e reembolso ou chargeback revoga o período. O e-mail da compra vincula a assinatura à conta no Clube. Se os endereços forem diferentes, ajuste o vínculo em **Assinaturas** no painel.
 
 ### E-mails de acesso e recuperação
 
-Verifique o domínio do remetente no Resend e preencha `RESEND_API_KEY`, `RESEND_FROM_EMAIL` e `JWT_SECRET` no ambiente do aplicativo. Aplique a atualização aditiva do Prisma com `npm run db:push` e reinicie o servidor. [Domínios verificados do Resend](https://resend.com/docs/dashboard/domains/introduction)
+Em **Admin → Integrações → Resend**, informe a **API Key** e o **Remetente** de um domínio verificado. As credenciais ficam cifradas no banco, e `JWT_SECRET` continua no ambiente do aplicativo. [Domínios verificados do Resend](https://resend.com/docs/dashboard/domains/introduction)
 
-Quando a Hotmart aprova a compra de um novo assinante, o app envia um código de primeiro acesso ao e-mail da compra. Ele vale 24 horas. O comprador também pode solicitar um novo código na tela **Primeiro acesso**. A recuperação usa um código de 15 minutos, e a alteração da senha encerra as sessões anteriores. Cada código pode ser usado uma vez.
+Quando uma compra de novo assinante é confirmada, o app envia um código de primeiro acesso ao e-mail da compra. Ele vale 24 horas. O comprador também pode solicitar um novo código na tela **Primeiro acesso**. A recuperação usa um código de 15 minutos, e a alteração da senha encerra as sessões anteriores. Cada código pode ser usado uma vez.
 
 Antes de abrir as vendas, confirme a entrega de e-mail ponta a ponta:
 
@@ -179,7 +165,7 @@ Em **Conta**, o cartão **Instalar o aplicativo** mostra o botão de instalaçã
 
 As páginas `/legal/termos`, `/legal/privacidade` e `/legal/reembolso` reúnem os Termos de Uso, a Política de Privacidade e as regras de cancelamento e reembolso. Os dados cadastrais exibidos nelas (razão social, CNPJ, endereço, e-mails de suporte e do encarregado e cidade/UF do foro) são preenchidos em **Admin → Documentos legais**. A aba mostra o que ainda falta e permite abrir as três páginas para conferir o resultado.
 
-Enquanto um campo estiver vazio, a página pública exibe `[PREENCHER: ...]` no lugar do dado e um aviso de documento em revisão; quando todos forem preenchidos, o aviso desaparece. Os textos continuam sendo um ponto de partida: faça revisão jurídica e confirme que valores e prazos refletem a oferta real cadastrada na Hotmart antes de divulgar o aplicativo.
+Enquanto um campo estiver vazio, a página pública exibe `[PREENCHER: ...]` no lugar do dado e um aviso de documento em revisão; quando todos forem preenchidos, o aviso desaparece. Os textos continuam sendo um ponto de partida: faça revisão jurídica e confirme que valores e prazos refletem a oferta real cadastrada no painel antes de divulgar o aplicativo.
 
 O aceite é obrigatório no primeiro acesso e na redefinição de senha. A versão vigente fica em `src/lib/terms.ts`; ao publicar uma mudança relevante, atualize `termsVersion` para que os titulares existentes vejam o aviso de revisão no topo do aplicativo. A data e a versão aceitas ficam registradas na conta e aparecem em **Conta → Documentos e assinatura**.
 
@@ -193,7 +179,7 @@ Remove-Item Env:DATABASE_URL
 
 ## Notificações push
 
-As chaves VAPID podem ficar vazias se você quiser usar o aplicativo sem notificações. Para configurá-las, gere um par com `npx web-push generate-vapid-keys` e informe a chave pública e o assunto em **Admin → Documentos legais e oferta → Configurações do sistema**. A chave privada continua em `VAPID_PRIVATE_KEY`. A chave pública também pode ser lida de `NEXT_PUBLIC_VAPID_PUBLIC_KEY` como fallback. Na aba **Saúde**, em **Notificações de saúde**, use **Ativar Lembretes** e depois **Enviar teste** em um navegador compatível, no localhost ou em HTTPS. Use **Desativar** para parar de receber notificações neste dispositivo.
+As chaves VAPID podem ficar vazias se você quiser usar o aplicativo sem notificações. Para configurá-las, gere um par com `npx web-push generate-vapid-keys` e informe a chave pública e o assunto em **Admin → Integrações → Web Push**. A chave privada continua em `VAPID_PRIVATE_KEY`. A chave pública também pode ser lida de `NEXT_PUBLIC_VAPID_PUBLIC_KEY` como fallback. Na aba **Saúde**, em **Notificações de saúde**, use **Ativar Lembretes** e depois **Enviar teste** em um navegador compatível, no localhost ou em HTTPS. Use **Desativar** para parar de receber notificações neste dispositivo.
 
 Para enviar lembretes automaticamente, configure um agendador externo para chamar `GET /api/cron/check-reminders` com o cabeçalho `Authorization: Bearer <CRON_SECRET>` (ou `x-cron-secret`). O segredo não é aceito na URL. Cada execução fica registrada e pode ser acompanhada em **Monitoramento e backups** no painel administrativo. Quando uma execução falha, o app envia um aviso para o e-mail configurado no painel administrativo ou, como fallback, para `ALERT_EMAIL`/`ADMIN_EMAIL`.
 
@@ -237,7 +223,7 @@ Quando a verificação de lembretes falha, ou quando todos os envios de uma exec
 
 ### Testes automatizados
 
-`npm test` executa testes unitários e de integração: assinatura, webhook da Hotmart, regras de acesso, planos e limites, QR Code/avistamentos, modelos de e-mail, retenção, origem/CSRF, tags, atribuição, token de sessão e formulário de pet. O teste de integração usa um banco SQLite temporário criado na hora, nunca o banco de desenvolvimento. `npm run test:e2e` sobe o build de produção em porta e banco temporários e valida login, pets, QR/NFC, CSRF, exportação, cron e logout. Detalhes em [docs/TESTING.md](docs/TESTING.md).
+`npm test` executa testes unitários e de integração: assinatura, regras de acesso, planos e limites, QR Code/avistamentos, modelos de e-mail, retenção, origem/CSRF, tags, atribuição, token de sessão e formulário de pet. O teste de integração usa um banco SQLite temporário criado na hora, nunca o banco de desenvolvimento. `npm run test:e2e` sobe o build de produção em porta e banco temporários e valida login, pets, QR/NFC, CSRF, exportação, cron e logout. Detalhes em [docs/TESTING.md](docs/TESTING.md).
 
 ## Publicação em VPS
 
@@ -276,7 +262,7 @@ VACCINATION_UPLOAD_DIR="/var/lib/clube-no-pet/vaccinations"
 
 Inclua essa pasta nos backups junto com o banco SQLite.
 
-Preencha os segredos e o login administrativo com valores de produção. Configure Hotmart e Resend conforme as seções anteriores. Valide a primeira compra e o acesso antes de ativar `REQUIRE_PAID_SUBSCRIPTION="true"` para os cadastros existentes.
+Preencha os segredos e o login administrativo com valores de produção. Configure Mercado Pago, Resend e WhatsApp em **Admin → Integrações**. Valide a primeira compra e o acesso antes de ativar `REQUIRE_PAID_SUBSCRIPTION="true"` para os cadastros existentes.
 
 ```bash
 npm run db:push
@@ -353,7 +339,7 @@ sudo systemctl enable --now caddy
 sudo systemctl reload caddy
 ```
 
-Abra o domínio por HTTPS e teste o login do painel em `/admin`. Cadastre `https://clube.seudominio.com.br/api/webhooks/hotmart` na Hotmart e teste a compra, o primeiro acesso e a recuperação de senha. Gere os QR Codes de identificação pelo domínio que será usado pelos tutores.
+Abra o domínio por HTTPS e teste o login do painel em `/admin`. Cadastre `https://clube.seudominio.com.br/api/webhooks/mercadopago` no Mercado Pago e teste a compra, o primeiro acesso e a recuperação de senha. Gere os QR Codes de identificação pelo domínio que será usado pelos tutores.
 
 ### Lembretes, backups e atualizações
 
@@ -392,7 +378,7 @@ Em uma atualização feita no mesmo diretório, faça backup e pare o serviço c
 | [docs/API.md](docs/API.md) | Contratos, erros, permissões e catálogo de rotas. |
 | [docs/ADMIN.md](docs/ADMIN.md) | Guia do painel administrativo. |
 | [docs/PLANS-AND-PERMISSIONS.md](docs/PLANS-AND-PERMISSIONS.md) | Planos, preços e permissões. |
-| [docs/BILLING.md](docs/BILLING.md) | Cobrança, Hotmart e reconciliação. |
+| [docs/BILLING.md](docs/BILLING.md) | Cobrança, Mercado Pago e reconciliação. |
 | [docs/TAGS.md](docs/TAGS.md) | Tags, ativação, QR/NFC e produtos. |
 | [docs/PARTNERS.md](docs/PARTNERS.md) | Parceiros, benefícios, campanhas e atribuição. |
 | [docs/ATRIBUICAO.md](docs/ATRIBUICAO.md) | Regras de atribuição de aquisição. |

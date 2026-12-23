@@ -16,9 +16,9 @@ export async function sendAdminAlert(subject: string, text: string, to?: string)
     return false;
   }
 
-  let config: ReturnType<typeof resendConfig>;
+  let config: Awaited<ReturnType<typeof resendConfig>>;
   try {
-    config = resendConfig();
+    config = await resendConfig();
   } catch (error) {
     console.error("Configuração de e-mail inválida para o aviso.", error);
     return false;

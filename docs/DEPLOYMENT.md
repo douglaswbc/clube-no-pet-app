@@ -29,15 +29,15 @@ Base completa em [.env.example](../.env.example) e na tabela do [README](../READ
 | --- | --- |
 | Essenciais | `DATABASE_URL`, `JWT_SECRET` (32+ caracteres), `NEXT_PUBLIC_SITE_URL` |
 | Administração | `ADMIN_EMAIL`, `ADMIN_PASSWORD` (fallback legado), `ADMIN_SESSION_SECRET` |
-| Cobrança | `HOTMART_*`, `SUBSCRIPTION_RENEWAL_URL` |
-| E-mail | `RESEND_API_KEY`, `RESEND_FROM_EMAIL` |
+| Cobrança | `SUBSCRIPTION_RENEWAL_URL`; credenciais do Mercado Pago em **Admin → Integrações** |
+| E-mail | Credenciais do Resend em **Admin → Integrações** |
 | Push | `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` |
-| WhatsApp (opcional) | `WHATSAPP_ENABLED`, `WHATSAPP_ACCESS_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID` |
+| WhatsApp (opcional) | Credenciais em **Admin → Integrações**; `WHATSAPP_API_URL` apenas em homologação |
 | Uploads | `VACCINATION_UPLOAD_DIR` |
 | Backups | `BACKUP_DIR`, `BACKUP_RETENTION_DAYS`, `BACKUP_INCLUDE_UPLOADS` |
 | Cron | `CRON_SECRET` |
 
-Parâmetros operacionais (URL pública, oferta, retenção, orçamento de WhatsApp, chave VAPID pública) podem ser definidos em **Admin → Documentos legais e oferta → Configurações do sistema**; o ambiente é fallback. Segredos nunca vão para o banco nem para `NEXT_PUBLIC_*`.
+Credenciais de **Mercado Pago** e **WhatsApp Business** são definidas em **Admin → Integrações** e ficam cifradas no banco. A chave pública e o assunto de **Web Push** também são editados em **Admin → Integrações → Web Push** (a chave privada segue apenas no ambiente). Parâmetros operacionais (URL pública, oferta, retenção, orçamento de WhatsApp) podem ser definidos em **Admin → Documentos legais e oferta → Configurações do sistema**; o ambiente é fallback. Segredos nunca vão para `NEXT_PUBLIC_*`; as credenciais de integração são a exceção e só existem cifradas em `IntegrationCredential`.
 
 ## Banco e persistência
 
@@ -103,13 +103,13 @@ O segredo não é aceito na URL. As execuções de lembretes ficam registradas e
 
 ## Webhooks
 
-Configure `POST https://<domínio>/api/webhooks/hotmart` diretamente no painel da Hotmart com o Hottok correto. Não redirecione webhooks de forma indiscriminada. O endpoint limita o corpo a 64 KB, valida o segredo em tempo constante e é idempotente. Ao trocar de domínio, atualize a URL no provedor (ver [MIGRACAO-DE-DOMINIO.md](MIGRACAO-DE-DOMINIO.md)).
+Configure `POST https://<domínio>/api/webhooks/mercadopago` no painel do Mercado Pago com o secret de Webhooks cadastrado em **Admin → Integrações**. Não redirecione webhooks de forma indiscriminada. O endpoint valida a assinatura e é idempotente. Ao trocar de domínio, atualize a URL no provedor (ver [MIGRACAO-DE-DOMINIO.md](MIGRACAO-DE-DOMINIO.md)).
 
 ## Notificações e e-mails
 
-- Verifique o domínio no Resend (SPF, DKIM, DMARC) e configure `RESEND_FROM_EMAIL`.
+- Verifique o domínio no Resend (SPF, DKIM, DMARC) e informe a API Key e o remetente em **Admin → Integrações**.
 - Gere VAPID com `npx web-push generate-vapid-keys`; a chave privada fica no ambiente.
-- WhatsApp exige API oficial, template aprovado e `WHATSAPP_ENABLED=true`. Sem isso, o canal fica registrado como preferência e bloqueado.
+- WhatsApp exige API oficial, template aprovado e o canal habilitado em **Admin → Integrações**. Sem isso, o canal fica registrado como preferência e bloqueado.
 - Teste o envio no painel antes de habilitar campanhas.
 
 ## Backups

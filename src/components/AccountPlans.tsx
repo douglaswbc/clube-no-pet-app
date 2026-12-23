@@ -14,7 +14,7 @@ type AccountPlan = {
   petCount: number;
   petLimit: number;
   legacyMember: boolean;
-  subscription: { status: string; planSnapshotName: string } | null;
+  subscription: { provider: string; status: string; planSnapshotName: string } | null;
   history: { type: string; eventAt: string }[];
   offerDifference: { recorded: number; current: number } | null;
 };
@@ -58,13 +58,18 @@ export default function AccountPlans() {
       </p>
       {details.expiresAt && <p className="text-sm">Acesso vigente até {localDate.format(new Date(details.expiresAt))}.</p>}
       {details.subscription && (
-        <a href="https://consumer.hotmart.com/" target="_blank" rel="noopener noreferrer" className="mt-3 inline-block text-sm font-semibold text-[#934620] underline">
-          Gerenciar ou cancelar assinatura na Hotmart
+        <a
+          href="https://www.mercadopago.com.br/subscriptions"
+          target="_blank"
+          rel="noopener noreferrer"
+          className="mt-3 inline-block text-sm font-semibold text-[#934620] underline"
+        >
+          Gerenciar ou cancelar assinatura no Mercado Pago
         </a>
       )}
       {details.offerDifference && (
         <p className="mt-2 text-sm">
-          A oferta registrada pela Hotmart foi de {formatBRL(details.offerDifference.recorded)}.
+          A oferta registrada foi de {formatBRL(details.offerDifference.recorded)}.
           O catálogo atual mostra {formatBRL(details.offerDifference.current)} para o mesmo período.
         </p>
       )}

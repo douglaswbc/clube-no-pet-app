@@ -24,7 +24,7 @@ const optionalHttps = z.string("Informe a URL como texto.").trim().max(500, "Use
     } catch {
       return false;
     }
-  }, "Informe uma URL https válida (a Hotmart usa links https).");
+  }, "Informe uma URL https válida para o checkout.");
 
 const cents = z.number("Informe o preço como número.").int().min(0, "O preço não pode ser negativo.")
   .max(100_000_000, "Preço acima do limite permitido.");
@@ -70,8 +70,6 @@ const legalSchema = z.object({
     .min(0, "O custo não pode ser negativo.").max(100_000, "Custo acima do limite."),
   whatsappMonthlyBudgetCents: z.number("Informe o orçamento em centavos.").int()
     .min(0, "O orçamento não pode ser negativo.").max(100_000_000, "Orçamento acima do limite."),
-  vapidPublicKey: z.string("Informe a chave pública como texto.").trim().max(200, "Use até 200 caracteres."),
-  vapidSubject: z.string("Informe o assunto VAPID como texto.").trim().max(300, "Use até 300 caracteres."),
 });
 
 async function currentSettings(): Promise<LegalSettings> {
@@ -130,8 +128,6 @@ function describeSettingsChanges(before: LegalSettings, after: LegalSettings): s
         : "orçamento mensal de WhatsApp sem limite"
     );
   }
-  if (before.vapidPublicKey !== after.vapidPublicKey) changes.push("chave pública VAPID");
-  if (before.vapidSubject !== after.vapidSubject) changes.push("assunto VAPID");
   return changes;
 }
 

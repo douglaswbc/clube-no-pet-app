@@ -85,8 +85,24 @@ export function nextBillingState(current: BillingCurrentState | null, snapshot: 
   };
 }
 
+/**
+ * Plano conhecido pela intenção de checkout, usado quando o provedor não tem
+ * catálogo de ofertas mapeado em `PlanPrice` (caso do Mercado Pago).
+ */
+export interface BillingPlanOverride {
+  planId: string;
+  interval: string;
+  planName: string;
+  priceCents?: number;
+}
+
 export async function syncBillingSubscription(
-  provider: string, eventId: string, topic: string, snapshot: BillingSnapshot, legacyProductId: string,
+  provider: string,
+  eventId: string,
+  topic: string,
+  snapshot: BillingSnapshot,
+  legacyProductId: string,
+  planOverride?: BillingPlanOverride,
 ) {
   const id = `${provider}:${snapshot.id.toLowerCase()}`;
   try {
@@ -102,11 +118,14 @@ export async function syncBillingSubscription(
         include: { plan: { select: { name: true } } },
       });
       const matches = prices.filter((price) => price.providerOfferCode === snapshot.offerCode);
-      const mapping = matches[0];
-      if (matches.some((price) => price.planId !== mapping.planId || price.interval !== mapping.interval)) {
+      if (matches.length > 0 && matches.some((price) => price.planId !== matches[0].planId || price.interval !== matches[0].interval)) {
         throw new Error("Oferta externa vinculada a planos ou períodos diferentes.");
       }
-      const knownProduct = productId === legacyProductId || prices.length > 0 || current?.externalProductId === productId;
+      const overrideMapping = planOverride
+        ? { planId: planOverride.planId, interval: planOverride.interval, plan: { name: planOverride.planName } }
+        : undefined;
+      const mapping = matches[0] ?? overrideMapping;
+      const knownProduct = Boolean(overrideMapping) || productId === legacyProductId || prices.length > 0 || current?.externalProductId === productId;
       if (!knownProduct) return "ignored";
       if (approved && !mapping && (
         productId !== legacyProductId || (prices.length > 0 && !current?.paymentId)
@@ -123,7 +142,7 @@ export async function syncBillingSubscription(
         planSnapshotInterval: mapping.interval,
         planSnapshotPriceCents: snapshot.offerAmountCents ?? (
           current?.planId === mapping.planId && current.planSnapshotInterval === mapping.interval
-            ? current.planSnapshotPriceCents : 0
+            ? current.planSnapshotPriceCents : planOverride?.priceCents ?? 0
         ),
       } : {};
       const data = { ...update, ...planUpdate, externalProductId: productId };

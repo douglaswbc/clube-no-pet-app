@@ -7,7 +7,7 @@
 | F1.03 | Segurança essencial | 1 | P0 | Concluído | Sessões, autorização e configuração | src/lib, src/app/api, .env.example | Bloqueio de conta pendente, liberação experimental e cota transacional confirmados via HTTP |
 | F2.01 | Cadastro e permissões | 2 | P0 | Concluído | Fase 1 | cadastro, auth, conta e rotas de pets | Confirmação, consentimento, limites e retorno ao Essencial testados localmente |
 | F2.02 | Catálogo e cobrança no Clube | 2 | P0 | Concluído | Fase 1 | admin/planos, billing, webhook, migração de ofertas | Painel auditado e versões de oferta mensal/anual validados com eventos sintéticos |
-| F2.03 | Validação comercial da Hotmart e Resend | 2 | P0 | Aguardando configuração externa | Ofertas, webhook e ambiente de e-mail de teste | docs/BILLING.md | Conferir configuração do provedor e o fluxo de compra e de entrega com os serviços externos |
+| F2.03 | Validação comercial do Mercado Pago e Resend | 2 | P0 | Aguardando configuração externa | Ofertas, webhook e ambiente de e-mail de teste | docs/BILLING.md | Conferir configuração do provedor e o fluxo de compra e de entrega com os serviços externos |
 | F3.01 | Administração completa | 3 | P0 | Concluído (escopo local) | Fases 1–2 e módulos das Fases 5–6 | admin, docs/ADMIN.md | Shell modular, rotas/APIs admin por módulo, sem `window.alert/confirm`, autorização server-side e `Cache-Control: private, no-store`. Módulos das Fases 5–6 têm operação administrativa local. |
 | F3.02 | Navegação modular e consultas de pets | 3 | P0 | Concluído | Fase 2 | admin/layout, componentes admin, api/admin/pets | Rotas, menu responsivo, breadcrumbs, filtros, paginação e minimização de dados. |
 | F3.03 | Indicadores, integrações e monitoramento | 3 | P0 | Concluído (com limites) | Dados existentes e diretório de backups | api/admin, admin-metrics, admin-backups, analytics | Cadastros por período (America/Sao_Paulo), MRR/ARR/ARPU conhecidos, integrações por presença de config, monitoramento/execuções/inventário de backups. Analytics avançado/funis/coortes/CAC/LTV marcados como dados insuficientes até instrumentação first-party. |
@@ -26,7 +26,7 @@
 ## Verificação da Fase 1
 
 - `npm ci` instalou as dependências do lockfile. A branch `feature/clube-no-pet-v2` manteve o trabalho local anterior.
-- `npm test` passou com 33 testes de acesso, sincronização de cobrança, Hotmart e avistamentos.
+- `npm test` passou com 33 testes de acesso, sincronização de cobrança, Mercado Pago e avistamentos.
 - `db:backup` e `db:migrate` foram executados sobre dados sintéticos criados com o esquema completo da v1. O backup foi restaurado em outro arquivo. A comparação cobriu registros e contagens de 18 tabelas, além do anexo de teste. Reaplicar a migração manteve um único registro de versão. A cópia com referência inválida confirmou que o executor reverte alterações e preserva o estado anterior.
 - `prisma migrate diff` confirmou que o banco migrado corresponde ao esquema Prisma, incluindo o registro de migrações. Duas execuções de `db:seed-plans` no banco isolado mantiveram 3 planos, 5 preços e 41 permissões.
 - O login e a resolução de sessões passaram a exigir a verificação de e-mail quando pendente. O consumidor administrativo de códigos de recuperação passou a interpretar o campo `status` devolvido pelo serviço.
@@ -34,7 +34,7 @@
 - `npx tsc --noEmit` e `npm run build` passaram com o esquema final. Em `npm run dev`, o ensaio confirmou login legado, recusa de login e sessão de contas pendentes, proteção das APIs do tutor, painel e cron, acesso público pelo QR sem coordenadas e histórico autenticado. Das duas criações concorrentes com cota de um pet, uma retornou 201 e a outra 403.
 - A primeira execução do teste administrativo carregou as configurações do ambiente local e o Resend aceitou uma solicitação para um endereço sintético `example.test`. O ensaio final confirmou o isolamento das credenciais de integrações e a resposta 503 do envio administrativo sem Resend configurado.
 
-A Fase 1 está concluída no ambiente local. A Fase 2 reúne a integração do cadastro com a interface, a composição comercial e os mapeamentos da Hotmart. A migração e o lançamento em produção dependem de autorização.
+A Fase 1 está concluída no ambiente local. A Fase 2 reúne a integração do cadastro com a interface, a composição comercial e os mapeamentos do Mercado Pago. A migração e o lançamento em produção dependem de autorização.
 
 ## Verificação da Fase 2
 
@@ -43,7 +43,7 @@ A Fase 1 está concluída no ambiente local. A Fase 2 reúne a integração do c
 - `npm run build` compilou e checou os tipos da aplicação com o esquema final.
 - O ensaio HTTP em uma cópia separada confirmou cadastro sem cartão, consentimento obrigatório, código de uso único, cota de pets, edição e auditoria de ofertas, verificação do Hottok, mapeamentos mensal e anual, assinatura em vigor após cancelamento, idempotência e retorno ao Essencial após reembolso com pets e histórico de peso preservados. O servidor de desenvolvimento do workspace permaneceu disponível. O ensaio usou credenciais e dados sintéticos, com e-mail e push externos ausentes.
 - Os ensaios HTTP adicionais confirmaram a janela de dez localizações recentes no Essencial, a recusa de anexos acima da cota sem deixar arquivo residual e o upload e a leitura privada quando o plano permite.
-- A conciliação usa o relatório Hotmart e a exportação do Clube. O reprocessamento usa o reenvio da notificação pela Hotmart. O ensaio em conta externa e a publicação seguem pendentes de configuração e autorização.
+- A conciliação usa o relatório do Mercado Pago e a exportação do Clube. O reprocessamento usa o reenvio da notificação pelo Mercado Pago. O ensaio em conta externa e a publicação seguem pendentes de configuração e autorização.
 
 
 ## Fase 5 — Tags inteligentes e produtos físicos (base local)
@@ -80,7 +80,7 @@ A Fase 1 está concluída no ambiente local. A Fase 2 reúne a integração do c
 - Atribuição first-touch centralizada em `src/lib/acquisition.ts` e `src/lib/attribution.ts`: `ref` + `utm_source`, `utm_medium`, `utm_campaign`, `utm_content`, `utm_term`, com descarte de valores que pareçam PII. Regras em `docs/ATRIBUICAO.md`.
 - Tutor: aba **Benefícios** com filtros e resgate confirmado server-side; área do tutor nunca expõe dados internos do parceiro.
 - Preferências de notificação por categoria/canal (`NotificationPreference`, `/api/notification-preferences`, cartão na Conta): segurança, saúde, avistamentos, assinatura, suporte, benefícios e marketing. Segurança é sempre ativa, marketing é opt-in; desde a Fase 7, lembretes de saúde e avistamentos passam pelo `dispatchNotification` e respeitam as preferências de cada canal.
-- Integração de WhatsApp apenas via API oficial configurável (`src/lib/whatsapp.ts`), sem envio quando `WHATSAPP_ENABLED` não é `true`. Nenhum segredo é gravado no banco. Na Fase 7, o opt-in/opt-out passou para `User.whatsappOptInAt`/`whatsappOptOutAt`, com telefone informado pelo tutor e remoção a qualquer momento; as preferências de categoria continuam em `NotificationPreference`.
+- Integração de WhatsApp apenas via API oficial configurável (`src/lib/whatsapp.ts`), sem envio quando o canal não está habilitado em **Admin → Integrações**. As credenciais ficam cifradas em `IntegrationCredential`. Na Fase 7, o opt-in/opt-out passou para `User.whatsappOptInAt`/`whatsappOptOutAt`, com telefone informado pelo tutor e remoção a qualquer momento; as preferências de categoria continuam em `NotificationPreference`.
 - Documentação operacional: [docs/ATRIBUICAO.md](ATRIBUICAO.md) (regras first-touch, sanitização e limites de relatório) e [docs/SEGURANCA-E-LGPD.md](SEGURANCA-E-LGPD.md) (cabeçalhos, CSRF, uploads, retenção e pendências de produção).
 - `/parceiro` permanece desabilitada (página de preparação, `noindex`) até existir autenticação e autorização próprias do parceiro.
 - Retenção das origens de aquisição configurável em **Admin → Documentos legais e oferta → Configurações do sistema** (`ATTRIBUTION_RETENTION_DAYS` como fallback); `npm run db:prune` remove `AcquisitionLead` além do prazo.
@@ -106,7 +106,7 @@ A Fase 1 está concluída no ambiente local. A Fase 2 reúne a integração do c
 - Schema Prisma: `User.whatsappPhone`, `whatsappOptInAt` e `whatsappOptOutAt`; `LegalSettings.whatsappCostCents` e `whatsappMonthlyBudgetCents`; modelos `Notification`, `NotificationLog` e `EmailTemplate` (migração `20261212_phase7_notifications`, aplicada no `prisma/dev.db` após backup).
 - Serviço central `src/lib/notifications.ts`: `dispatchNotification` decide canal por categoria/tipo/preferência, registra cada tentativa em `NotificationLog`, aplica deduplicação por chave, limite diário por canal, orçamento de WhatsApp, mascaramento de destinatário e caixa interna (`inapp`). Falha de um canal não impede os demais.
 - E-mail transacional via Resend em `src/lib/email-delivery.ts`, com modelos em texto simples em `src/lib/email-templates.ts` (variáveis permitidas, renderização literal e sem HTML/código executável). Padrões no código; personalização no banco sem novo build.
-- WhatsApp somente pela API oficial (`src/lib/whatsapp.ts`): opt-in/opt-out e telefone na Conta, template aprovado, categoria, custo/orçamento, rate limit, tratamento de falha e proteção contra duplicidade. Sem `WHATSAPP_ENABLED=true`, token e `phoneNumberId`, o envio fica bloqueado e registrado.
+- WhatsApp somente pela API oficial (`src/lib/whatsapp.ts`): opt-in/opt-out e telefone na Conta, template aprovado, categoria, custo/orçamento, rate limit, tratamento de falha e proteção contra duplicidade. Sem o canal habilitado e as credenciais configuradas em **Admin → Integrações**, o envio fica bloqueado e registrado.
 - Preferências por categoria/canal ampliadas para `inapp`; segurança permanece sempre ativa; marketing é opt-in; avisos essenciais não são silenciados por configuração comercial.
 - Tutor: `/api/account/whatsapp` (consentimento e remoção do telefone), `/api/notifications` (caixa interna, listar/marcar lidos), cartão de consentimento e caixa de avisos na aba Conta.
 - Lembretes de saúde e avistamentos refatorados para usar o dispatch central, sem bloquear todos os canais quando o VAPID não está configurado.
@@ -115,7 +115,7 @@ A Fase 1 está concluída no ambiente local. A Fase 2 reúne a integração do c
 - Retenção útil e não manipulativa em `src/lib/retention-plan.ts` e `src/lib/retention.ts`: renovação próxima, identificação ausente/bloqueada, perfil incompleto, histórico de saúde vazio e benefícios sem resgate. As contas são percorridas em lotes, com no máximo um lembrete por conta a cada mês (dedupe mensal por conta). Nada de gamificação, pontos ou pressão.
 - Cron diário `GET/POST /api/cron/retention` protegido por `CRON_SECRET` (além da execução manual no painel).
 - Atribuição de ativação de tag registrada em `TagEvent.metadata` com origem first-touch, campanha, código e lote/parceiro, sem dados pessoais. Relatório agregado `GET /api/admin/attribution` e seção em Campanhas mostram cadastros, ativações, assinaturas, tags vendidas/ativadas e resgates, apenas contagens.
-- Configurações operacionais de custo/orçamento de WhatsApp expostas em **Admin → Documentos legais e oferta → Configurações do sistema**, com `WHATSAPP_COST_CENTS`/`WHATSAPP_MONTHLY_BUDGET_CENTS` como fallback. Segredos seguem apenas no ambiente.
+- Configurações operacionais de custo/orçamento de WhatsApp expostas em **Admin → Documentos legais e oferta → Configurações do sistema**. As credenciais de integração ficam cifradas no banco via **Admin → Integrações**, onde também se edita a chave pública e o assunto de **Web Push**; os demais segredos seguem apenas no ambiente.
 - Documentação atualizada: README (canais, retenção e cron), [docs/ADMIN.md](ADMIN.md) (central, modelos, minimização e limites) e `.env.example`.
 
 ### Validação local
@@ -233,7 +233,7 @@ A Fase 1 está concluída no ambiente local. A Fase 2 reúne a integração do c
 
 ### Limites / pendências
 - Publicação em produção, troca de domínio, merge na branch principal e alterações externas exigem autorização explícita.
-- Integrações reais (e-mail, WhatsApp, push, Hotmart), validação em dispositivo físico e testes de interface permanecem pendentes de ambiente.
+- Integrações reais (e-mail, WhatsApp, push, Mercado Pago), validação em dispositivo físico e testes de interface permanecem pendentes de ambiente.
 - A entrega está pronta para revisão; não é uma declaração de prontidão para produção.
 
 

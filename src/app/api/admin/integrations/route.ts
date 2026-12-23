@@ -1,14 +1,14 @@
 import { NextResponse } from "next/server";
 import { getAdminSession } from "@/lib/admin-auth";
-import { hotmartConfig } from "@/lib/hotmart";
 import { resendConfig } from "@/lib/account-email-code";
 import { getPublicVapidKey } from "@/lib/push";
 import { whatsappConfigured } from "@/lib/whatsapp";
+import { mercadopagoConfigured } from "@/lib/mercadopago";
 import { prisma } from "@/lib/prisma";
 
 export async function GET() {
   if (!(await getAdminSession("integrations.read"))) return NextResponse.json({ error: "Entre como administrador." }, { status: 401 });
-  const [events, publicKey, emailTest, run] = await Promise.all([
+  const [events, publicKey, emailTest, run, whatsappReady, mercadopagoReady] = await Promise.all([
     prisma.billingEvent.findMany({
       orderBy: [{ receivedAt: "desc" }, { id: "desc" }],
       take: 10,
@@ -24,24 +24,34 @@ export async function GET() {
       orderBy: { startedAt: "desc" },
       select: { startedAt: true, ok: true, failedSubscriptions: true },
     }),
+    whatsappConfigured(),
+    mercadopagoConfigured(),
   ]);
   return NextResponse.json(
     {
       integrations: [
         {
-          name: "Hotmart",
-          configured: Boolean(hotmartConfig()),
+          name: "Mercado Pago",
+          configured: mercadopagoReady,
           lastActivity: events[0]?.receivedAt ?? null,
           detail:
-            "Eventos recebidos e autenticados. Configure produto e Hottok no ambiente e mapeie as ofertas em Planos e permissões.",
-          href: "/admin/planos",
+            "Assinaturas recorrentes via preapproval. As credenciais ficam cifradas no painel e as ofertas são mapeadas em Planos e permissões.",
+          href: "/admin/integracoes",
+        },
+        {
+          name: "WhatsApp Business",
+          configured: whatsappReady,
+          lastActivity: null,
+          detail:
+            "Somente API oficial da Meta, com envio habilitado, token, número e templates aprovados. Credenciais gerenciadas no painel; sem configuração, nenhuma mensagem é enviada.",
+          href: "/admin/integracoes",
         },
         {
           name: "Resend",
-          configured: Boolean(resendConfig()),
+          configured: Boolean(await resendConfig()),
           lastActivity: emailTest?.createdAt ?? null,
           detail:
-            "A última atividade indica um teste solicitado pelo painel. A entrega final e falhas de destinatários devem ser conferidas no Resend.",
+            "Envio de e-mails transacionais. A última atividade indica um teste solicitado pelo painel. A entrega final e falhas de destinatários devem ser conferidas no Resend.",
           href: "/admin/emails",
         },
         {
@@ -49,16 +59,8 @@ export async function GET() {
           configured: Boolean(publicKey && process.env.VAPID_PRIVATE_KEY?.trim()),
           lastActivity: run?.startedAt ?? null,
           detail:
-            "Chave pública e assunto são editáveis nas configurações do sistema. A chave privada permanece no ambiente. Confira falhas no monitoramento.",
-          href: "/admin/documentos",
-        },
-        {
-          name: "WhatsApp Business",
-          configured: whatsappConfigured(),
-          lastActivity: null,
-          detail:
-            "Somente API oficial da Meta, com envio habilitado, token, número e templates aprovados. Sem configuração, nenhuma mensagem é enviada e o canal fica apenas como preferência do tutor.",
-          href: "/admin/notificacoes",
+            "Chave pública e assunto são editáveis nesta tela. A chave privada permanece no ambiente. Confira falhas no monitoramento.",
+          href: "/admin/integracoes",
         },
       ],
       events,

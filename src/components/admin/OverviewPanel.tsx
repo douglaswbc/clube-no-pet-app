@@ -175,7 +175,7 @@ export default function OverviewPanel() {
               </h2>
               <dl className="mt-2 grid gap-3 text-sm sm:grid-cols-2">
                 <div>
-                  <dt className="font-semibold">Última notificação da Hotmart</dt>
+                  <dt className="font-semibold">Última notificação de cobrança</dt>
                   <dd className="text-[#533827]/80">
                     {overview.lastEvent
                       ? `${overview.lastEvent.type} em ${formatTime.format(new Date(overview.lastEvent.receivedAt))}`

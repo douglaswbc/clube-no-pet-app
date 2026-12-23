@@ -64,7 +64,7 @@ export default async function PrivacyPage() {
         </li>
         <li>
           <strong>Assinatura:</strong> e-mail da compra, status, período pago e identificadores da assinatura
-          e do pagamento recebidos da Hotmart. Não recebemos nem armazenamos o número do cartão.
+          e do pagamento recebidos do Mercado Pago. Não recebemos nem armazenamos o número do cartão.
         </li>
         <li>
           <strong>Uso e segurança:</strong> sessões ativas, endereço IP, agente do navegador, registros de
@@ -101,7 +101,7 @@ export default async function PrivacyPage() {
 
       <h2>4. Com quem compartilhamos</h2>
       <ul>
-        <li><strong>Hotmart:</strong> processamento de pagamentos, assinaturas, reembolsos e emissão de documentos.</li>
+        <li><strong>Mercado Pago:</strong> processamento de pagamentos, assinaturas, reembolsos e emissão de documentos.</li>
         <li><strong>Resend:</strong> envio dos e-mails de código de acesso, recuperação de senha e avisos transacionais.</li>
         <li><strong>WhatsApp Business Platform (Meta):</strong> entrega de mensagens somente quando você registra consentimento e um template aprovado é usado.</li>
         <li><strong>Provedor de hospedagem:</strong> armazenamento do banco de dados, arquivos e logs do aplicativo.</li>

@@ -2,7 +2,6 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { recordAdminAction } from "@/lib/admin-audit";
 import { getAdminSession } from "@/lib/admin-auth";
-import { hotmartProvider } from "@/lib/hotmart";
 import { prisma } from "@/lib/prisma";
 import { getMembership } from "@/lib/membership";
 import { adminPagination } from "@/lib/admin-pagination";
@@ -42,7 +41,7 @@ export async function PATCH(request: NextRequest, context: { params: Promise<{ i
   const { id } = await context.params;
   const updated = await prisma.$transaction(async tx=>{
     const updated = await tx.billingSubscription.updateMany({
-    where: { id, provider: hotmartProvider },
+    where: { id, provider: "mercadopago" },
     data: { email },
     });
     if(updated.count) await tx.adminAuditLog.create({data:{adminEmail:admin.email,action:"subscription_linked",targetType:"subscription",targetId:id,summary:`Alterou o vínculo da assinatura para uma conta existente. Motivo: ${link.data.reason}`}});
@@ -66,7 +65,7 @@ export async function DELETE(request: NextRequest, context: { params: Promise<{ 
     where: { id },
     select: { email: true, provider: true },
   });
-  if (!subscription || subscription.provider !== hotmartProvider) {
+  if (!subscription || subscription.provider !== "mercadopago") {
     return NextResponse.json({ error: "Assinatura não encontrada." }, { status: 404 });
   }
   await prisma.$transaction(async tx=>{

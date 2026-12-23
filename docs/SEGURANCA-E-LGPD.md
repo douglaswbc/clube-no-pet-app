@@ -43,7 +43,7 @@ Este documento registra o que já está implementado no repositório e o que dep
 
 - Preferências por categoria/canal ficam em `NotificationPreference`; segurança é sempre ativa e marketing é opt-in. Avisos essenciais não podem ser desativados por configuração comercial.
 - Push depende de chaves VAPID válidas e de inscrição do navegador.
-- WhatsApp só é enviado pela API oficial da Meta, com `WHATSAPP_ENABLED=true`, `WHATSAPP_ACCESS_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID` e templates aprovados. Sem essa configuração, o canal fica apenas registrado como preferência.
+- WhatsApp só é enviado pela API oficial da Meta, com o canal habilitado, token, número e templates aprovados. As credenciais são configuradas em **Admin → Integrações** e ficam cifradas (AES-256-GCM) em `IntegrationCredential`. Variáveis `WHATSAPP_*` de ambiente são fallback legado e não devem ser usadas em novas instalações. Sem essa configuração, o canal fica apenas registrado como preferência.
 - O tutor registra consentimento explícito e telefone em `/api/account/whatsapp`; o opt-out remove os dois e prevalece sobre as preferências de categoria.
 - Marketing por WhatsApp exige consentimento específico e template aprovado; o envio promocional não é automático e não entra na comunicação em massa.
 - Cada tentativa é registrada em `NotificationLog` com canal, categoria, tipo, status, tentativas, erro, custo e destinatário mascarado. Chaves de idempotência impedem duplicidade, há limite diário por canal e o orçamento mensal de WhatsApp é verificado antes do envio. A central administrativa não retorna o corpo integral nem coordenadas.

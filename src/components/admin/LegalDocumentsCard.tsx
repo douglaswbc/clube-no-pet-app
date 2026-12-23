@@ -19,6 +19,7 @@ import {
   legalPreviewLinks,
   requestJson,
 } from "./shared";
+import AdminTabs from "./AdminTabs";
 
 function formFromLegalSettings(settings: LegalSettingsResponse): LegalFormValues {
   return {
@@ -44,8 +45,6 @@ function formFromLegalSettings(settings: LegalSettingsResponse): LegalFormValues
     attributionRetentionDays: String(settings.attributionRetentionDays),
     whatsappCost: centsToBrlInput(settings.whatsappCostCents),
     whatsappMonthlyBudget: centsToBrlInput(settings.whatsappMonthlyBudgetCents),
-    vapidPublicKey: settings.vapidPublicKey,
-    vapidSubject: settings.vapidSubject,
   };
 }
 
@@ -139,8 +138,6 @@ export default function LegalDocumentsCard({
           attributionRetentionDays,
           whatsappCostCents: brlToCents(values.whatsappCost),
           whatsappMonthlyBudgetCents: brlToCents(values.whatsappMonthlyBudget),
-          vapidPublicKey: values.vapidPublicKey.trim(),
-          vapidSubject: values.vapidSubject.trim(),
         }),
       });
       setValues(formFromLegalSettings(result.settings));
@@ -191,6 +188,13 @@ export default function LegalDocumentsCard({
       )}
 
       <form className="mt-4 space-y-5" onSubmit={save}>
+        <AdminTabs
+          label="Documentos legais e oferta"
+          items={[
+            {
+              id: "documentos-legais",
+              label: "Documentos legais",
+              content: (
         <fieldset>
           <legend className="font-heading text-sm font-bold text-[#533827]">Dados cadastrais</legend>
           <div className="mt-2 grid gap-3 sm:grid-cols-2">
@@ -222,12 +226,17 @@ export default function LegalDocumentsCard({
             ))}
           </div>
         </fieldset>
-
+              ),
+            },
+            {
+              id: "oferta",
+              label: "Oferta e links",
+              content: (
         <div className="rounded-2xl border border-[#533827]/10 bg-[#FAF7F2] p-4">
           <h3 className="font-heading text-sm font-bold text-[#533827]">Oferta e links</h3>
           <p className="mt-0.5 text-xs leading-relaxed text-[#533827]/75">
             Alterações aqui valem imediatamente na página de vendas, sem novo build. Os links precisam ser
-            <strong> https</strong> e apontar para o checkout de cada plano na Hotmart.
+            <strong> https</strong> e apontar para o checkout de cada plano.
           </p>
 
           <div className="mt-3 grid gap-3 sm:grid-cols-2">
@@ -281,7 +290,7 @@ export default function LegalDocumentsCard({
                 type="url"
                 className={`${input} w-full`}
                 value={values.checkoutMonthlyUrl}
-                placeholder="https://pay.hotmart.com/..."
+                placeholder="https://..."
                 onChange={(event) => update("checkoutMonthlyUrl", event.target.value)}
               />
             </div>
@@ -294,7 +303,7 @@ export default function LegalDocumentsCard({
                 type="url"
                 className={`${input} w-full`}
                 value={values.checkoutAnnualUrl}
-                placeholder="https://pay.hotmart.com/..."
+                placeholder="https://..."
                 onChange={(event) => update("checkoutAnnualUrl", event.target.value)}
               />
               <p className="mt-1 text-[11px] text-[#533827]/65">
@@ -313,7 +322,7 @@ export default function LegalDocumentsCard({
                 type="url"
                 className={`${input} w-full`}
                 value={values.affiliateUrl}
-                placeholder="https://app.hotmart.com/..."
+                placeholder="https://..."
                 onChange={(event) => update("affiliateUrl", event.target.value)}
               />
               <p className="mt-1 text-[11px] text-[#533827]/65">
@@ -370,16 +379,20 @@ export default function LegalDocumentsCard({
             </div>
           </div>
           <p className="mt-2 text-[11px] leading-relaxed text-[#533827]/65">
-            Percentuais apenas informativos no site. Mantenha iguais aos configurados no Programa de Afiliados da
-            Hotmart.
+            Percentuais apenas informativos no site. Mantenha iguais aos configurados no programa de afiliados.
           </p>
         </div>
-
+              ),
+            },
+            {
+              id: "sistema",
+              label: "Configurações do sistema",
+              content: (
         <div className="rounded-2xl border border-[#533827]/10 bg-[#FAF7F2] p-4">
           <h3 className="font-heading text-sm font-bold text-[#533827]">Configurações do sistema</h3>
           <p className="mt-0.5 text-xs leading-relaxed text-[#533827]/75">
-            Aplicadas na hora, sem novo build na VPS. Campos vazios usam a variável de ambiente correspondente; a chave
-            privada VAPID continua apenas no servidor.
+            Aplicadas na hora, sem novo build na VPS. Campos vazios usam a variável de ambiente correspondente. A
+            configuração de Web Push fica em <strong>Integrações</strong>.
           </p>
 
           <div className="mt-3 grid gap-3 sm:grid-cols-2">
@@ -490,32 +503,6 @@ export default function LegalDocumentsCard({
                 Deixe 0,00 para não limitar. Ao atingir o orçamento, novos envios ficam bloqueados até o próximo mês.
               </p>
             </div>
-            <div>
-              <label htmlFor="system-vapid-public" className="mb-1 block text-xs font-semibold text-[#533827]">
-                Chave pública VAPID
-              </label>
-              <input
-                id="system-vapid-public"
-                type="text"
-                className={`${input} w-full`}
-                value={values.vapidPublicKey}
-                placeholder="BEl62iUYgUivxIkv69yViEuiBIa..."
-                onChange={(event) => update("vapidPublicKey", event.target.value)}
-              />
-            </div>
-            <div>
-              <label htmlFor="system-vapid-subject" className="mb-1 block text-xs font-semibold text-[#533827]">
-                Assunto VAPID
-              </label>
-              <input
-                id="system-vapid-subject"
-                type="text"
-                className={`${input} w-full`}
-                value={values.vapidSubject}
-                placeholder="mailto:contato@seudominio.com.br"
-                onChange={(event) => update("vapidSubject", event.target.value)}
-              />
-            </div>
           </div>
 
           <label className="mt-3 flex items-start gap-2 text-sm text-[#533827]">
@@ -533,6 +520,10 @@ export default function LegalDocumentsCard({
             </span>
           </label>
         </div>
+              ),
+            },
+          ]}
+        />
 
         <div className="flex flex-wrap items-center gap-2">
           <button type="submit" className="club-button club-button-primary" disabled={saving}>

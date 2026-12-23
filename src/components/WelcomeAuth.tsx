@@ -194,10 +194,10 @@ export default function WelcomeAuth({ onAuthenticated, variant = "page" }: Welco
           {firstAccess && (
             <div className="mb-4">
               <p className="text-sm text-[#533827]/80">
-                {invited ? "Use o e-mail cadastrado e o código recebido do administrador." : "Use o e-mail e o código individual da compra na Hotmart."}
+                {invited ? "Use o e-mail cadastrado e o código recebido do administrador." : "Use o e-mail e o código individual da compra."}
               </p>
               <button type="button" className={textButton} disabled={Boolean(pending)} onClick={() => changeMode(invited ? "register" : "invite")}>
-                {invited ? "Comprei pela Hotmart" : "Recebi um código do administrador"}
+                {invited ? "Já tenho uma compra" : "Recebi um código do administrador"}
               </button>
             </div>
           )}

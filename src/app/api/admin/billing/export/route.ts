@@ -1,7 +1,6 @@
 import { NextResponse } from "next/server";
 import { getAdminSession } from "@/lib/admin-auth";
 import { csvHeaders, toCsv } from "@/lib/csv";
-import { hotmartProvider } from "@/lib/hotmart";
 import { prisma } from "@/lib/prisma";
 
 const statusLabels: Record<string, string> = {
@@ -23,7 +22,7 @@ export async function GET() {
   }
 
   const subscriptions = await prisma.billingSubscription.findMany({
-    where: { provider: hotmartProvider },
+    where: { provider: "mercadopago" },
     orderBy: [{ updatedAt: "desc" }, { id: "desc" }],
     take: 5000,
     select: {
@@ -40,9 +39,9 @@ export async function GET() {
   });
 
   const rows = [
-    ["ID", "E-mail", "Status", "Paga até", "Status Hotmart", "Status pagamento", "Período", "Último evento", "Atualizado em"],
+    ["ID", "E-mail", "Status", "Paga até", "Status do provedor", "Status pagamento", "Período", "Último evento", "Atualizado em"],
     ...subscriptions.map((subscription) => [
-      subscription.id.replace(/^hotmart:/, ""),
+      subscription.id,
       subscription.email ?? "Sem conta vinculada",
       statusLabels[subscription.status] ?? subscription.status,
       subscription.paidUntil ? formatDateTime.format(subscription.paidUntil) : "",

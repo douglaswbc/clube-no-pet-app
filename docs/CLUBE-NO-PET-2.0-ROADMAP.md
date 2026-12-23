@@ -3,7 +3,7 @@
 | Fase | Objetivo e dependências | Arquivos e dados | Aceitação e verificação |
 | --- | --- | --- | --- |
 | 1 · Fundação | Inventariar, estabilizar migração e segurança essencial | docs, scripts de backup e migração, SQLite | Banco v1 restaurável, IDs e contagens preservados, integridade e repetição verificadas |
-| 2 · Freemium | Fase 1. Integrar cadastro, catálogo, cotas e Hotmart | auth, planos, conta, webhook e BillingSubscription | Cadastro sem cartão, limite concorrente, expiração, cancelamento e eventos fora de ordem |
+| 2 · Freemium | Fase 1. Integrar cadastro, catálogo, cotas e Mercado Pago | auth, planos, conta, webhook e BillingSubscription | Cadastro sem cartão, limite concorrente, expiração, cancelamento e eventos fora de ordem |
 | 3 · Administração | Fase 2 para catálogo e assinaturas | AdminPanel, APIs admin, auditoria e modelos de cada domínio | Indicadores reais, filtros, permissões, acessibilidade e auditoria |
 | 4 · Site e tutor | Fase 2 para preços e cadastro. Fase 3 para operação | landing, login, app, metadados e configurações | Cadastro completo, navegação responsiva, links anteriores e PWA funcionais |
 | 5 · Tags e produtos | Fases 1–4. Preservar perfil público | inventário, lotes, ativação, produtos e pedidos | Código de ativação descartável, vínculo autorizado e QR/NFC compatíveis |
@@ -27,7 +27,7 @@ O P0 inclui fundação, freemium, administração central, landing, tutor, priva
 | Aceitação | Migração repetível com backup restaurável, dados legados preservados, autorização validada via HTTP, checagem de tipos, testes e build. |
 | Riscos e rollback | SQLite serializa escritas, então ensaiar a janela de manutenção e acompanhar bloqueios em uso real. Recuperar código, banco e anexos da versão anterior conforme o diagnóstico. |
 
-A Fase 2 usa essa base para concluir o onboarding, integrar as permissões à interface e vincular ofertas e eventos da Hotmart ao catálogo. O lançamento comercial continua condicionado à validação das integrações e da oferta.
+A Fase 2 usa essa base para concluir o onboarding, integrar as permissões à interface e vincular ofertas e eventos do Mercado Pago ao catálogo. O lançamento comercial continua condicionado à validação das integrações e da oferta.
 
 ## Andamento da Fase 3
 

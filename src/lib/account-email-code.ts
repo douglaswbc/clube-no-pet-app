@@ -1,5 +1,6 @@
 import { createHmac, randomUUID, timingSafeEqual } from "node:crypto";
 import type { Prisma } from "@/generated/prisma/client";
+import { getIntegrationValues } from "@/lib/integration-credentials";
 import { hasPaidSubscription } from "@/lib/membership";
 import { prisma } from "@/lib/prisma";
 import { jwtSecret } from "@/lib/secrets";
@@ -42,9 +43,10 @@ function makeCode(secret: string, id: string, nonce: string) {
   return digest(secret, ["code", id, nonce]).slice(0, 8).toUpperCase();
 }
 
-export function resendConfig() {
-  const apiKey = process.env.RESEND_API_KEY?.trim();
-  const from = process.env.RESEND_FROM_EMAIL?.trim();
+export async function resendConfig() {
+  const values = await getIntegrationValues(["resend.apiKey", "resend.fromEmail"]);
+  const apiKey = values["resend.apiKey"]?.trim();
+  const from = values["resend.fromEmail"]?.trim();
   const secret = codeSecret();
   return apiKey && from && secret ? { apiKey, from, secret } : null;
 }
@@ -55,9 +57,7 @@ export async function deliverAccountCode(
   source: "purchase" | "request"
 ): Promise<{ status: "sent" | "skipped" | "dev"; code?: string }> {
   const secret = codeSecret();
-  const apiKey = process.env.RESEND_API_KEY?.trim();
-  const from = process.env.RESEND_FROM_EMAIL?.trim();
-  const config = apiKey && from && secret ? { apiKey, from, secret } : null;
+  const config = await resendConfig();
   if (!secret) return { status: "skipped" };
   if (!config && process.env.NODE_ENV === "production") return { status: "skipped" };
 

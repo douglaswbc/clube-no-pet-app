@@ -3,14 +3,17 @@
  *
  * Regras de segurança e conformidade:
  * - Nenhuma automação não oficial (sessões pessoais, QR Code de WhatsApp Web).
- * - O envio real só acontece quando as variáveis de ambiente oficiais estão
+ * - O envio real só acontece quando as credenciais oficiais estão
  *   configuradas E `WHATSAPP_ENABLED=true`. Sem isso, a função apenas informa
  *   que o canal não está configurado.
- * - Tokens nunca são registrados em log nem gravados no banco: são segredos
- *   de ambiente (`WHATSAPP_ACCESS_TOKEN`).
+ * - As credenciais vêm do painel administrativo (cifradas no banco) ou, como
+ *   fallback, do ambiente. Tokens nunca são registrados em log nem devolvidos
+ *   por API.
  * - Mensagens promocionais exigem consentimento registrado nas preferências
  *   de notificação do tutor.
  */
+
+import { getIntegrationValues } from "@/lib/integration-credentials";
 
 export interface WhatsAppConfig {
   apiUrl: string;
@@ -18,20 +21,26 @@ export interface WhatsAppConfig {
   phoneNumberId: string;
 }
 
-export function whatsappConfig(): WhatsAppConfig | null {
-  if (process.env.WHATSAPP_ENABLED !== "true") return null;
-  const accessToken = process.env.WHATSAPP_ACCESS_TOKEN?.trim();
-  const phoneNumberId = process.env.WHATSAPP_PHONE_NUMBER_ID?.trim();
+export async function whatsappConfig(): Promise<WhatsAppConfig | null> {
+  const values = await getIntegrationValues([
+    "whatsapp.enabled",
+    "whatsapp.accessToken",
+    "whatsapp.phoneNumberId",
+    "whatsapp.apiVersion",
+  ]);
+  if (values["whatsapp.enabled"] !== "true") return null;
+  const accessToken = values["whatsapp.accessToken"]?.trim();
+  const phoneNumberId = values["whatsapp.phoneNumberId"]?.trim();
   if (!accessToken || !phoneNumberId) return null;
-  const version = process.env.WHATSAPP_API_VERSION?.trim() || "v21.0";
+  const version = values["whatsapp.apiVersion"]?.trim() || "v21.0";
   const apiUrl =
     process.env.WHATSAPP_API_URL?.trim() ||
     `https://graph.facebook.com/${version}`;
   return { apiUrl: apiUrl.replace(/\/$/, ""), accessToken, phoneNumberId };
 }
 
-export function whatsappConfigured() {
-  return whatsappConfig() !== null;
+export async function whatsappConfigured() {
+  return (await whatsappConfig()) !== null;
 }
 
 export interface WhatsAppTemplateMessage {
@@ -59,7 +68,7 @@ export async function sendWhatsAppTemplate({
   language = "pt_BR",
   bodyParameters = [],
 }: WhatsAppTemplateMessage): Promise<WhatsAppSendResult> {
-  const config = whatsappConfig();
+  const config = await whatsappConfig();
   if (!config) return { sent: false, skipped: "not_configured" };
 
   const recipient = to.replace(/\D/g, "");

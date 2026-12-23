@@ -61,7 +61,7 @@ Permissões: `partners.read/write`, `benefits.read/write`, `affiliates.read/writ
 
 - `database.integration.test.ts`: elegibilidade por plano, vigência, estoque e limite por usuário.
 - `attribution.test.ts`: normalização e descarte de PII.
-- `hotmart`/`billing` não se aplicam ao resgate, mas cobrem a assinatura que dá acesso ao benefício.
+- `billing` não se aplica ao resgate, mas cobre a assinatura que dá acesso ao benefício.
 
 ## Pendências
 

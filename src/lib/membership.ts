@@ -1,6 +1,5 @@
 import { prisma } from "@/lib/prisma";
 import { getLegalSettings } from "@/lib/legal";
-import { hotmartProvider } from "@/lib/hotmart";
 import type { Prisma } from "@/generated/prisma/client";
 
 export const accessOverrides = ["automatic", "allowed", "blocked"] as const;
@@ -47,7 +46,7 @@ export async function requiresPaidSubscription() {
 
 export async function hasPaidSubscription(email: string, db: Pick<Prisma.TransactionClient, "billingSubscription"> = prisma) {
   const paid = await db.billingSubscription.findFirst({
-    where: { email, provider: hotmartProvider, status: { in: paidStatuses }, paidUntil: { gt: new Date() } },
+    where: { email, provider: "mercadopago", status: { in: paidStatuses }, paidUntil: { gt: new Date() } },
     select: { id: true },
   });
   return Boolean(paid);
@@ -56,7 +55,7 @@ export async function hasPaidSubscription(email: string, db: Pick<Prisma.Transac
 export async function getMembership(email: string, accessOverride: string, legacyMember = true) {
   const [subscriptions, requirePaid, grant] = await Promise.all([
     prisma.billingSubscription.findMany({
-      where: { email, provider: hotmartProvider },
+      where: { email, provider: "mercadopago" },
       select: { status: true, paidUntil: true },
     }),
     requiresPaidSubscription(),

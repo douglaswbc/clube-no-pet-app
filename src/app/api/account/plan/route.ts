@@ -20,7 +20,7 @@ export async function GET() {
     getUserEntitlements(user),
     getPublicPlans(),
     prisma.billingSubscription.findFirst({
-      where: { email: user.email, provider: "hotmart" },
+      where: { email: user.email, provider: "mercadopago" },
       orderBy: [{ paidUntil: "desc" }, { updatedAt: "desc" }],
       select: {
         id: true,

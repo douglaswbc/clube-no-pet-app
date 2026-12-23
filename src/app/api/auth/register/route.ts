@@ -69,7 +69,7 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  const config = resendConfig();
+  const config = await resendConfig();
   if (!config && process.env.NODE_ENV === "production") {
     return NextResponse.json(
       { error: "O cadastro está temporariamente indisponível. Tente novamente mais tarde." },

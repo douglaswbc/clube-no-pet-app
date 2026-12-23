@@ -60,7 +60,7 @@ export default function DeleteUserDialog({
         A exclusão remove permanentemente a conta de <strong>{user.nome}</strong>, os pets cadastrados, os lembretes e
         os links dos QR Codes.
       </p>
-      <p className="mt-2 text-sm text-[#533827]/80">Se houver cobrança recorrente, gerencie-a na Hotmart.</p>
+      <p className="mt-2 text-sm text-[#533827]/80">Se houver cobrança recorrente, gerencie-a no Mercado Pago.</p>
       <form onSubmit={remove} className="mt-4 space-y-3">
         <label htmlFor="admin-delete-confirmation" className="block break-all text-sm font-semibold">
           Digite {user.email} para confirmar.

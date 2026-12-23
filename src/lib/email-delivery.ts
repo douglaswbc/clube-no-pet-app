@@ -1,22 +1,26 @@
 /**
  * Envio de e-mail transacional pelo Resend.
  *
- * O remetente e a chave ficam apenas no ambiente do servidor. Mensagens são
- * enviadas em texto simples; modelos editáveis não aceitam HTML nem scripts.
+ * O remetente e a chave são configurados em Admin → Integrações e ficam
+ * cifrados no banco. Mensagens são enviadas em texto simples; modelos
+ * editáveis não aceitam HTML nem scripts.
  */
+import { getIntegrationValues } from "@/lib/integration-credentials";
+
 export interface EmailProviderConfig {
   apiKey: string;
   from: string;
 }
 
-export function emailProviderConfig(): EmailProviderConfig | null {
-  const apiKey = process.env.RESEND_API_KEY?.trim();
-  const from = process.env.RESEND_FROM_EMAIL?.trim();
+export async function emailProviderConfig(): Promise<EmailProviderConfig | null> {
+  const values = await getIntegrationValues(["resend.apiKey", "resend.fromEmail"]);
+  const apiKey = values["resend.apiKey"]?.trim();
+  const from = values["resend.fromEmail"]?.trim();
   return apiKey && from ? { apiKey, from } : null;
 }
 
-export function emailConfigured() {
-  return emailProviderConfig() !== null;
+export async function emailConfigured() {
+  return (await emailProviderConfig()) !== null;
 }
 
 export interface EmailSendResult {
@@ -38,7 +42,7 @@ export async function sendTransactionalEmail({
   text: string;
   idempotencyKey?: string;
 }): Promise<EmailSendResult> {
-  const config = emailProviderConfig();
+  const config = await emailProviderConfig();
   if (!config) return { sent: false, skipped: "not_configured" };
 
   try {

@@ -26,9 +26,9 @@ export async function POST(request: NextRequest) {
 
   const definition = emailTemplateDefinition(parsed.data.key);
   if (!definition) return NextResponse.json({ error: "Modelo não encontrado." }, { status: 404 });
-  if (!emailConfigured()) {
+  if (!(await emailConfigured())) {
     return NextResponse.json(
-      { error: "Configure RESEND_API_KEY e RESEND_FROM_EMAIL para enviar o teste." },
+      { error: "Configure o Resend em Admin → Integrações para enviar o teste." },
       { status: 503 }
     );
   }

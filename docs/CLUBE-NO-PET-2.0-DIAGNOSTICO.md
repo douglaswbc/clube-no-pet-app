@@ -11,7 +11,7 @@ O lockfile registra Next.js 16.5.1, React 19.3.1, Prisma 7.10.1, Tailwind 4.3.5 
 | Tutor | `/app`; `/api/auth/{me,logout}`, `/api/account` e `/{export,password,plan,sessions,terms}`, `/api/{checklist,favorites}`, `/api/push/{subscribe,test}`, `/api/reminders` e `/{summary,[id],[id]/ics}` |
 | Pets do tutor | `/api/pets`, `/api/pets/[id]` e `/{emergency,lost,recovery,sighting-preferences,sightings,weights,vaccinations}`; itens individuais de peso, avistamentos e vacinas, incluindo anexo de vacina |
 | Administração | `/admin`; `/api/admin/{session,overview,legal,audit,email-test,reminders/run}`, `/api/admin/{users,billing}` e derivados `/{[id],export}` |
-| Integrações | `/api/webhooks/hotmart` autenticada por Hottok e `/api/cron/check-reminders` autenticada por segredo |
+| Integrações | `/api/webhooks/mercadopago` autenticada por assinatura e `/api/cron/check-reminders` autenticada por segredo |
 
 | Área | Modelos |
 | --- | --- |
@@ -21,7 +21,7 @@ O lockfile registra Next.js 16.5.1, React 19.3.1, Prisma 7.10.1, Tailwind 4.3.5 
 | Saúde e rotina | Vaccination, WeightEntry, HealthReminder, PushSubscription, ChecklistProgress, FavoriteRecipe |
 | Freemium em desenvolvimento | Plan, PlanPrice, PlanFeature, PlanGrant; campos adicionais em User e BillingSubscription |
 
-A sessão do tutor usa cookie JWT e registro revogável em UserSession. A sessão administrativa usa credencial e assinatura próprias. O fluxo Hotmart vincula compras pelo e-mail e aceita ajustes administrativos de vínculo. O Resend atende códigos de acesso e recuperação. Web Push com VAPID atende Saúde e Localizações. ViaCEP auxilia o endereço opcional. O cron calcula lembretes no fuso America/Sao_Paulo. Os scripts incluem backup SQLite e anexos, retenção, preenchimento de tutores e emissão de código de acesso.
+A sessão do tutor usa cookie JWT e registro revogável em UserSession. A sessão administrativa usa credencial e assinatura próprias. O fluxo Mercado Pago vincula compras pelo e-mail e aceita ajustes administrativos de vínculo. O Resend atende códigos de acesso e recuperação. Web Push com VAPID atende Saúde e Localizações. ViaCEP auxilia o endereço opcional. O cron calcula lembretes no fuso America/Sao_Paulo. Os scripts incluem backup SQLite e anexos, retenção, preenchimento de tutores e emissão de código de acesso.
 
 ## Reaproveitamento e lacunas
 
@@ -29,7 +29,7 @@ A sessão do tutor usa cookie JWT e registro revogável em UserSession. A sessã
 - **Nó Pet Saúde** reúne vacinas, comprovantes, peso, lembretes recorrentes, calendário, checklist e dados veterinários. Há exportação da conta. Medicamentos estruturados, documentos gerais e exportação avançada exigem evolução.
 - **Nó Pet Tag** reaproveita o link de recuperação. Inventário físico, lotes, resgate seguro, estados de ativação, produtos e pedidos exigem implementação.
 - **Nó Pet Benefícios** reaproveita passeio, petiscos e favoritos. Parceiros, ofertas regionais, cupons e resgate exigem implementação.
-- **SaaS e administração** reaproveitam a Hotmart, a conta, o painel, filtros, CSV e auditoria. O trabalho local adiciona catálogo, permissões parciais e APIs de cadastro gratuito e consulta de plano. A landing segue com a oferta anterior. Associação de ofertas Hotmart a planos, previsão de downgrade, cadastro na interface e gestão administrativa do catálogo precisam ser integrados.
+- **SaaS e administração** reaproveitam a cobrança, a conta, o painel, filtros, CSV e auditoria. O trabalho local adiciona catálogo, permissões parciais e APIs de cadastro gratuito e consulta de plano. A landing segue com a oferta anterior. Associação de ofertas do Mercado Pago a planos, previsão de downgrade, cadastro na interface e gestão administrativa do catálogo precisam ser integrados.
 - ConfirmDialog, AppToasts, controles de paginação, formulário de pet, abas de conta e recuperação e componentes da landing fornecem os pontos de extensão. Conferir a montagem efetiva por rota antes de reaproveitar telas alternativas.
 
 ## Riscos e dívidas
@@ -42,13 +42,13 @@ A sessão do tutor usa cookie JWT e registro revogável em UserSession. A sessã
 6. **P1 — escala.** SQLite continua adequado como hipótese para uma instância. Monitorar tamanho e retenção de BillingEvent, PetSighting e auditoria, tempo de backup, volume de anexos, bloqueios de escrita e índices das consultas paginadas. Manter banco e anexos em volume persistente.
 7. **P0 — verificação de e-mail.** O login comum e a resolução de sessões passam a exigir que a verificação esteja concluída para contas pendentes. A liberação experimental de cadastro gratuito e catálogo fica desligada por padrão.
 
-Os testes puros existentes cobrem membership, pipeline de cobrança, parsing Hotmart e avistamentos. A cobertura precisa incluir permissões, migração, regressão de contas legadas, recuperação, rotas restritas, UI e fluxos PWA.
+Os testes puros existentes cobrem membership, pipeline de cobrança, parsing do Mercado Pago e avistamentos. A cobertura precisa incluir permissões, migração, regressão de contas legadas, recuperação, rotas restritas, UI e fluxos PWA.
 
 ## Migração e rollback
 
 Manter SQLite e usar SQL versionado em banco isolado. Ensaiar com dados representativos de contas legadas, assinaturas, pets e avistamentos. Validar cópia consistente, integridade, chaves estrangeiras, contagens, IDs e tokens após aplicar a migração, e repetir o comando para verificar idempotência. Uma instalação nova e uma base atualizada devem resultar no mesmo esquema, com preenchimento legado explícito na atualização.
 
-Em implantação autorizada, parar as escritas e rotinas, preservar versão anterior do código e copiar banco e anexos a um destino restrito. Conferir restauração em outra pasta antes da troca. Se o ensaio de produção falhar antes da reabertura, restaurar a cópia do banco e dos anexos com o código anterior. Se houver registros novos, reconciliar escritas e eventos Hotmart antes de restaurar uma cópia que os anteceda.
+Em implantação autorizada, parar as escritas e rotinas, preservar versão anterior do código e copiar banco e anexos a um destino restrito. Conferir restauração em outra pasta antes da troca. Se o ensaio de produção falhar antes da reabertura, restaurar a cópia do banco e dos anexos com o código anterior. Se houver registros novos, reconciliar escritas e eventos do Mercado Pago antes de restaurar uma cópia que os anteceda.
 
 O operador deve parar a aplicação e o cron antes da cópia para manter consistência entre banco e anexos. O comando `npm run db:backup` inclui ambos quando configurado. O executor de migração gera sua própria cópia adicional do SQLite. Para voltar à v1, restaure o backup completo com a aplicação parada e use a versão correspondente do código. O ensaio local comparou os registros das 18 tabelas da v1 entre a cópia de segurança, a restauração e a base migrada.
 

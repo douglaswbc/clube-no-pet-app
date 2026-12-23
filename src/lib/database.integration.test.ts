@@ -90,7 +90,7 @@ test("exclusão da conta remove dados pessoais mas preserva cobrança", async ()
   const billing = await prisma.billingSubscription.create({
     data: {
       id: unique("sub"),
-      provider: "hotmart",
+      provider: "mercadopago",
       email: user.email,
       status: "active",
       providerStatus: "ACTIVE",
@@ -157,7 +157,7 @@ test("direitos do plano seguem assinatura, concessão e expiração sem apagar p
   const subscription = await prisma.billingSubscription.create({
     data: {
       id: unique("sub"),
-      provider: "hotmart",
+      provider: "mercadopago",
       email: user.email,
       status: "active",
       providerStatus: "ACTIVE",

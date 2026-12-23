@@ -108,6 +108,8 @@ Rotas que retornam dados sob `404` usam a mesma resposta para “não existe” 
 | `/api/account/password` | PATCH | `{ currentPassword, newPassword }` (com senha) ou `{ setupCode, newPassword }` (primeiro acesso). |
 | `/api/account/profile` | PATCH | `{ nome }` (1–120 caracteres). Atualiza o nome do titular. A troca de e-mail não é feita por aqui. |
 | `/api/account/plan` | GET | Plano atual, origem, validade, limites, catálogo público, assinatura e histórico resumido. `404` se o catálogo estiver desabilitado. |
+| `/api/billing/checkout` | POST | `{ planId, interval: "month"\|"year", referralCode? }`. Cria uma `BillingIntent` e uma assinatura no Mercado Pago; devolve `{ checkoutUrl, provider }`. Sem Mercado Pago configurado, responde `503`. |
+| `/api/referrals` | GET | Código pessoal de indicação (`NP-XXXXXX`) e contagens de indicações pendentes, recompensadas e revertidas. |
 | `/api/account/export` | GET | Exportação LGPD em JSON (cadastro, pets/tutores, saúde, assinatura, termos, WhatsApp, preferências, avisos, tags, benefícios, atribuição e sessões). Limite 3/h. |
 | `/api/account/sessions` | GET, DELETE | GET: sessões ativas com indicação da atual. DELETE: revoga todas e cria uma nova sessão. |
 | `/api/account/terms` | POST | Registra o aceite da versão atual dos termos para a conta autenticada. |
@@ -193,8 +195,10 @@ Toda rota administrativa exige sessão administrativa válida; a permissão indi
 | `/api/admin/reminders/run` | POST | `communication.write` | Executa manualmente a rotina de lembretes. |
 | `/api/admin/retention/run` | POST | `communication.write` | Executa manualmente a rotina de retenção. |
 | `/api/admin/integrations` | GET | `integrations.read` | Presença/estado das integrações configuradas, sem revelar segredos. |
+| `/api/admin/integrations/credentials` | GET, PUT | `integrations.read`, `integrations.write` | GET: estado das credenciais (configurado, origem, data/autor), nunca o valor. PUT: `{ values: { chave: valor } }`; grava cifrado em `IntegrationCredential`. String vazia remove o valor do painel e volta ao ambiente. |
+| `/api/admin/integrations/push` | GET, PUT | `integrations.read`, `integrations.write` | GET: chave pública e assunto VAPID do painel, origem de cada valor, assunto efetivo e presença da chave privada no ambiente. PUT: `{ vapidPublicKey, vapidSubject }`; grava em `LegalSettings` e registra auditoria. A chave privada nunca é aceita nem devolvida. |
 | `/api/admin/monitoring` | GET | `monitoring.read` | Saúde do banco, execuções, inventário de backups e menor espaço livre em disco. |
-| `/api/admin/legal` | GET, PUT | `legal.read`, `legal.write` | Lê/atualiza `LegalSettings` (oferta, URLs, retenção, orçamento, contato). Segredos não são aceitos. |
+| `/api/admin/legal` | GET, PUT | `legal.read`, `legal.write` | Lê/atualiza `LegalSettings` (dados cadastrais, oferta, URLs, retenção, orçamento e contato). A configuração de Web Push é editada em `/api/admin/integrations/push`. Segredos não são aceitos. |
 | `/api/admin/audit` | GET | `audit.read` | Consulta da auditoria administrativa com filtros. |
 
 ## Cron
@@ -211,7 +215,7 @@ O segredo não é aceito na URL. A comparação é timing-safe (`src/lib/cron-au
 
 | Rota | Métodos | Autenticação | Contrato |
 | --- | --- | --- | --- |
-| `/api/webhooks/hotmart` | POST | Cabeçalho `x-hotmart-hottok` comparado em tempo constante | Recebe eventos de assinatura da Hotmart (no máximo 64 KB), valida o segredo e é idempotente por evento. Responde `{ status: "ignored" }` para eventos sem efeito, `{ status: ... }` para processados e `503` quando a cobrança foi registrada mas o envio de código precisa ser repetido. |
+| `/api/webhooks/mercadopago` | POST | `x-signature` + `x-request-id` validados por HMAC-SHA256 com o secret de Webhooks | Recebe notificações de Assinaturas/Pagamentos (máx. 64 KB), reconsulta o recurso na API, sincroniza a assinatura, recompensa indicações no pagamento aprovado e as revoga no estorno. |
 
 Não redirecione webhooks de forma indiscriminada ao trocar de domínio: atualize a URL no provedor.
 

@@ -5,7 +5,7 @@ export const adminRoleLabels: Record<AdminRole, string> = {
 };
 export const adminPermissions = [
   "overview.read", "metrics.read", "users.read", "users.write", "users.export", "pets.read", "billing.read", "billing.write", "billing.export",
-  "plans.read", "plans.write", "legal.read", "legal.write", "communication.read", "communication.write", "integrations.read", "monitoring.read", "audit.read", "security.write", "finance.read", "finance.export",
+  "plans.read", "plans.write", "legal.read", "legal.write", "communication.read", "communication.write", "integrations.read", "integrations.write", "monitoring.read", "audit.read", "security.write", "finance.read", "finance.export",
   "tags.read", "tags.write", "products.read", "products.write",
   "partners.read", "partners.write", "benefits.read", "benefits.write", "affiliates.read", "affiliates.write",
 ] as const;

@@ -66,9 +66,7 @@ const priceSchema = z.object({
   promotionalAmountCents: optionalCents,
   starts: optionalDate,
   ends: optionalDate,
-  providerProductId: z.string().regex(/^[1-9]\d{0,19}$/).or(z.literal("")),
-  providerOfferCode: z.string().regex(/^[A-Za-z0-9_-]{1,128}$/).or(z.literal("")),
-  checkoutUrl: z.string().max(500).regex(/^https:\/\/pay\.hotmart\.com\//i).url().or(z.literal("")),
+  checkoutUrl: z.string().max(500).url().startsWith("https://").or(z.literal("")),
 });
 
 export async function savePlanPrice(form: FormData) {
@@ -78,24 +76,15 @@ export async function savePlanPrice(form: FormData) {
   if (!parsed.success) redirect("/admin/planos?erro=1");
   const { id, starts, ends, ...settings } = parsed.data;
   if ((starts && ends && starts > ends) ||
-      (settings.promotionalAmountCents !== null && settings.promotionalAmountCents >= settings.amountCents) ||
-      (Boolean(settings.providerProductId) !== Boolean(settings.providerOfferCode)) ||
-      (settings.checkoutUrl && !settings.providerOfferCode)) redirect("/admin/planos?erro=1");
+      (settings.promotionalAmountCents !== null && settings.promotionalAmountCents >= settings.amountCents)) redirect("/admin/planos?erro=1");
 
   let targetPlanId: string | undefined;
   const saved = await prisma.$transaction(async (tx) => {
     const existing = await tx.planPrice.findUnique({ where: { id }, include: { plan: true } });
-    if (!existing || existing.plan.isDefault || existing.provider !== "hotmart") return false;
+    if (!existing || existing.plan.isDefault || existing.provider !== "mercadopago") return false;
     targetPlanId = existing.planId;
     const latest = await tx.planPrice.findFirst({where:{planId:existing.planId,interval:existing.interval},orderBy:[{version:"desc"},{createdAt:"desc"}]});
     if (latest?.id !== existing.id) return false;
-    if (settings.providerOfferCode && await tx.planPrice.findFirst({
-      where: {
-        provider: "hotmart", providerProductId: settings.providerProductId, providerOfferCode: settings.providerOfferCode,
-        OR: [{ planId: { not: existing.planId } }, { interval: { not: existing.interval } }],
-      },
-      select: { id: true },
-    })) return false;
     await tx.planPrice.update({ where: { id }, data: { active: false } });
     await tx.planPrice.create({
       data: {
@@ -136,7 +125,7 @@ export async function createPlan(form: FormData) {
       const plan=await tx.plan.create({data:{
         name:values.name,slug:values.slug,status:"draft",visibility:"private",description:source?.description??"",petLimit:source?.petLimit??1,tutorLimit:source?.tutorLimit??1,storageMb:source?.storageMb??50,
         features:{create:featureKeys.map(featureKey=>({featureKey,enabled:protectedFreeFeatures.includes(featureKey)||Boolean(source?.features.find(feature=>feature.featureKey===featureKey)?.enabled)}))},
-        prices:{create:["month","year"].map(interval=>({interval,amountCents:0,active:false,provider:"hotmart"}))},
+        prices:{create:["month","year"].map(interval=>({interval,amountCents:0,active:false,provider:"mercadopago"}))},
       }});
       createdPlanId=plan.id;
       await tx.adminAuditLog.create({data:{adminEmail:admin.email,action:source?"plan_duplicated":"plan_created",targetType:"plan",targetId:plan.id,summary:`Criou rascunho de plano sem ofertas externas. Motivo: ${values.reason}`}});
@@ -155,7 +144,7 @@ export async function setOfferAvailability(form: FormData) {
     if(!price||price.plan.isDefault)return false;
     targetPlanId=price.planId;
     const latest=await tx.planPrice.findFirst({where:{planId:price.planId,interval:price.interval},orderBy:[{version:"desc"},{createdAt:"desc"}]});
-    if(latest?.id!==id || (!price.active && (price.amountCents<=0 || !price.checkoutUrl || !price.providerProductId || !price.providerOfferCode)))return false;
+    if(latest?.id!==id || (!price.active && price.amountCents<=0))return false;
     const {id:oldId,createdAt,updatedAt,plan,...copy}=price;
     await tx.planPrice.updateMany({where:{planId:price.planId,interval:price.interval,active:true},data:{active:false}});
     await tx.planPrice.create({data:{...copy,active:!price.active,version:price.version+1}});
