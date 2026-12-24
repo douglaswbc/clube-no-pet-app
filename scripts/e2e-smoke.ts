@@ -219,6 +219,13 @@ async function main() {
     assert.equal(tagResponse.status, 307);
     assert.match(tagResponse.headers.get("location") ?? "", new RegExp("/encontrado/" + recoveryToken));
 
+    const partnerRedirect = await fetch(base + "/parceiro", { redirect: "manual" });
+    assert.equal(partnerRedirect.status, 307);
+    assert.equal(partnerRedirect.headers.get("location"), "/afiliados");
+    const missingPage = await fetch(base + "/encontrado/token-invalido");
+    assert.equal(missingPage.status, 404);
+    assert.match(await missingPage.text(), /Página não encontrada/);
+
     const crossOrigin = await fetch(base + "/api/checklist", {
       method: "POST",
       headers: { ...authenticated, "Content-Type": "application/json", Origin: "https://origem-invalida.test" },

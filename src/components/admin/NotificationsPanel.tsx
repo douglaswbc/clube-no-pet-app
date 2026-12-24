@@ -7,6 +7,7 @@ import { notify } from "@/lib/toast";
 
 import { panel, input, formatTime, ReminderRunInfo, OverviewData, requestJson } from "./shared";
 import { useAdminQuery, QueryStatus } from "./useAdminQuery";
+import AdminDataTable from "./AdminDataTable";
 
 const channelLabels: Record<string, string> = {
   push: "Notificação no app",
@@ -333,59 +334,38 @@ export default function NotificationsPanel() {
           </label>
         </div>
 
-        {historyQuery.loading && <p role="status" className="mt-3 text-sm">Carregando histórico…</p>}
-        {historyQuery.error && <p role="alert" className="mt-3 text-sm text-[#934620]">{historyQuery.error}</p>}
-
         {historyQuery.data && (
           <>
             <p className="mt-3 text-xs text-[#533827]/70">
               {historyQuery.data.total} registros. {Object.entries(historyQuery.data.counts).map(([status, count]) => `${statusLabels[status] ?? status}: ${count}`).join(" · ")}
             </p>
-            <div className="mt-2 overflow-x-auto">
-              <table className="w-full min-w-[760px] text-left text-sm">
-                <thead>
-                  <tr className="border-b border-[#533827]/10 text-xs uppercase tracking-wide text-[#533827]/65">
-                    <th className="py-2 pr-2">Data</th>
-                    <th className="py-2 pr-2">Canal</th>
-                    <th className="py-2 pr-2">Tipo</th>
-                    <th className="py-2 pr-2">Assunto</th>
-                    <th className="py-2 pr-2">Tutor</th>
-                    <th className="py-2 pr-2">Status</th>
-                    <th className="py-2 pr-2">Tentativas</th>
-                    <th className="py-2 pr-2">Detalhe</th>
-                    <th className="py-2">Ação</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {historyQuery.data.items.map((log) => (
-                    <tr key={log.id} className="border-b border-[#533827]/5 align-top">
-                      <td className="py-2 pr-2 whitespace-nowrap">{formatTime.format(new Date(log.createdAt))}</td>
-                      <td className="py-2 pr-2">{channelLabels[log.channel] ?? log.channel}</td>
-                      <td className="py-2 pr-2">{kindLabels[log.kind] ?? log.kind}<br /><span className="text-xs text-[#533827]/65">{categoryLabels[log.category] ?? log.category}</span></td>
-                      <td className="py-2 pr-2">{log.title || "—"}<br /><span className="text-xs text-[#533827]/65">{log.template || log.provider}</span></td>
-                      <td className="py-2 pr-2">{log.user.nome}<br /><span className="text-xs text-[#533827]/65">{log.recipient || "—"}</span></td>
-                      <td className="py-2 pr-2">{statusLabels[log.status] ?? log.status}</td>
-                      <td className="py-2 pr-2">{log.attempts}</td>
-                      <td className="max-w-[220px] py-2 pr-2 break-words text-xs">{log.error || (log.costCents ? `Custo: ${(log.costCents / 100).toFixed(2)}` : "—")}</td>
-                      <td className="py-2">
-                        {retryable.has(log.status) && (
-                          <button
-                            type="button"
-                            className="club-button club-button-secondary"
-                            disabled={retrying === log.id}
-                            onClick={() => void retry(log)}
-                          >
-                            <RotateCcw aria-hidden="true" className="h-4 w-4" />
-                            {retrying === log.id ? "…" : "Reprocessar"}
-                          </button>
-                        )}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+            <div className="mt-2">
+              <AdminDataTable
+                caption="Histórico de envios de notificações"
+                rows={historyQuery.data.items}
+                rowKey={(log)=>log.id}
+                loading={historyQuery.loading}
+                error={historyQuery.error}
+                onRetry={()=>void historyQuery.refresh()}
+                emptyMessage="Nenhum envio encontrado com estes filtros."
+                columns={[
+                  { key:"data", label:"Data", render:(log)=><span className="whitespace-nowrap">{formatTime.format(new Date(log.createdAt))}</span> },
+                  { key:"canal", label:"Canal", render:(log)=>channelLabels[log.channel] ?? log.channel },
+                  { key:"tipo", label:"Tipo", render:(log)=><>{kindLabels[log.kind] ?? log.kind}<br /><span className="text-xs text-[#533827]/65">{categoryLabels[log.category] ?? log.category}</span></> },
+                  { key:"assunto", label:"Assunto", render:(log)=><>{log.title || "—"}<br /><span className="text-xs text-[#533827]/65">{log.template || log.provider}</span></> },
+                  { key:"tutor", label:"Tutor", mobile:false, render:(log)=><>{log.user.nome}<br /><span className="text-xs text-[#533827]/65">{log.recipient || "—"}</span></> },
+                  { key:"status", label:"Status", render:(log)=>statusLabels[log.status] ?? log.status },
+                  { key:"tentativas", label:"Tentativas", mobile:false, render:(log)=>log.attempts },
+                  { key:"detalhe", label:"Detalhe", mobile:false, render:(log)=><span className="break-words text-xs">{log.error || (log.costCents ? `Custo: ${(log.costCents / 100).toFixed(2)}` : "—")}</span> },
+                ]}
+                actions={(log)=>retryable.has(log.status) ? (
+                  <button type="button" className="club-button club-button-secondary" disabled={retrying === log.id} onClick={() => void retry(log)}>
+                    <RotateCcw aria-hidden="true" className="h-4 w-4" />
+                    {retrying === log.id ? "…" : "Reprocessar"}
+                  </button>
+                ) : null}
+              />
             </div>
-            {historyQuery.data.items.length === 0 && <p className="mt-2 text-sm">Nenhum envio encontrado com estes filtros.</p>}
             <div className="mt-3">
               <PaginationControls
                 page={historyQuery.data.page}

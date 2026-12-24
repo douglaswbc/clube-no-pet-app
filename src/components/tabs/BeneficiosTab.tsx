@@ -13,11 +13,11 @@ export default function BeneficiosTab(){
   const [redeemed,setRedeemed]=useState<Record<string,string>>({});
   const [busyId,setBusyId]=useState<string|null>(null);
 
-  async function load(){
+  async function load(cityValue = city, categoryValue = category){
     setLoading(true);
     const params = new URLSearchParams();
-    if(city.trim()) params.set("city", city.trim());
-    if(category.trim()) params.set("category", category.trim());
+    if(cityValue.trim()) params.set("city", cityValue.trim());
+    if(categoryValue.trim()) params.set("category", categoryValue.trim());
     const res = await fetch("/api/benefits?"+params.toString(), {cache:"no-store"});
     const data = await res.json().catch(()=>null);
     setItems(data?.benefits || []);
@@ -49,8 +49,20 @@ export default function BeneficiosTab(){
       </div>
     </section>
 
-    {loading ? <p className="text-sm text-[#533827]/70">Carregando benefícios...</p> : items.length===0 ? (
-      <section className="rounded-2xl border border-[#533827]/10 bg-white p-5 text-sm text-[#533827]/75">Nenhum benefício ativo encontrado para os filtros selecionados.</section>
+    {loading ? (
+      <div className="space-y-3" role="status" aria-busy="true" aria-label="Carregando benefícios">
+        <div className="h-36 animate-pulse rounded-2xl border border-[#533827]/10 bg-white" />
+        <div className="h-36 animate-pulse rounded-2xl border border-[#533827]/10 bg-white" />
+        <span className="sr-only">Carregando benefícios…</span>
+      </div>
+    ) : items.length===0 ? (
+      <section className="rounded-2xl border border-dashed border-[#533827]/25 bg-white p-6 text-center text-sm text-[#533827]/75">
+        <p className="font-heading font-bold text-[#533827]">Nenhum benefício por aqui ainda</p>
+        <p className="mt-1">Nenhum benefício ativo foi encontrado para os filtros selecionados.</p>
+        {(city || category) && (
+          <button type="button" className="club-button club-button-secondary mt-3" onClick={()=>{ setCity(""); setCategory(""); void load("",""); }}>Limpar filtros</button>
+        )}
+      </section>
     ) : (
       <div className="grid gap-4">
         {items.map(b=> {

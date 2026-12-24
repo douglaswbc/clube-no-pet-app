@@ -59,7 +59,7 @@ type AttributionReport = {
 };
 type UserOption = { id: string; nome: string; email: string };
 
-const commissionStatus: Record<string, string> = {
+const commissionStatusLabels: Record<string, string> = {
   pending: "Pendente",
   paid: "Paga",
   reversed: "Estornada",
@@ -70,15 +70,29 @@ export default function AffiliatesPanel() {
   const origin = useBrowserOrigin();
   const [activeTab, setActiveTab] = useState("visao");
   const query = useAdminQuery<AffiliatesData>("/api/admin/affiliates");
-  const attribution = useAdminQuery<AttributionReport>("/api/admin/attribution");
+  const attribution = useAdminQuery<AttributionReport>(activeTab === "atribuicao" ? "/api/admin/attribution" : null);
   const [userQuery, setUserQuery] = useState("");
   const [userOptions, setUserOptions] = useState<UserOption[]>([]);
   const [selectedUser, setSelectedUser] = useState<UserOption | null>(null);
   const [correctionCode, setCorrectionCode] = useState("");
   const [correctionReason, setCorrectionReason] = useState("");
   const [correcting, setCorrecting] = useState(false);
+  const [currentLink, setCurrentLink] = useState<{ code: string; kind: string; label: string; status: string } | null>(null);
+  const [commissionStatus, setCommissionStatus] = useState("");
+  const [commissionPartner, setCommissionPartner] = useState("");
+  const [commissionPeriod, setCommissionPeriod] = useState("all");
 
   const data = query.data;
+  const filteredCommissions = (data?.commissions ?? []).filter((commission) => {
+    if (commissionStatus && commission.status !== commissionStatus) return false;
+    if (commissionPartner && commission.partnerId !== commissionPartner) return false;
+    if (commissionPeriod !== "all") {
+      const days = Number(commissionPeriod);
+      if (Date.now() - new Date(commission.createdAt).getTime() > days * 86_400_000) return false;
+    }
+    return true;
+  });
+  const filteredPendingCents = filteredCommissions.filter((c) => c.status === "pending").reduce((sum, c) => sum + c.amountCents, 0);
 
   async function searchUsers() {
     try {
@@ -114,8 +128,8 @@ export default function AffiliatesPanel() {
   }
 
   function exportCommissionsCsv() {
-    const rows = (data?.commissions ?? []).map((row) =>
-      [formatDate.format(new Date(row.createdAt)), row.partner.name, row.user?.nome || "", formatBRL(row.amountCents), `${row.percent}%`, commissionStatus[row.status] || row.status]
+    const rows = filteredCommissions.map((row) =>
+      [formatDate.format(new Date(row.createdAt)), row.partner.name, row.user?.nome || "", formatBRL(row.amountCents), `${row.percent}%`, commissionStatusLabels[row.status] || row.status]
         .map((value) => `"${String(value).replaceAll('"', '""')}"`)
         .join(";"),
     );
@@ -147,6 +161,10 @@ export default function AffiliatesPanel() {
       notify.success("Vínculo corrigido e registrado na auditoria.");
       setCorrectionCode("");
       setCorrectionReason("");
+      setSelectedUser(null);
+      setCurrentLink(null);
+      setUserOptions([]);
+      setUserQuery("");
       void query.refresh();
     } catch (failure) {
       notify.error(failure instanceof Error ? failure.message : "Não foi possível corrigir o vínculo.");
@@ -230,21 +248,27 @@ export default function AffiliatesPanel() {
               <h2 className="font-heading text-xl font-bold">Comissões</h2>
               <p className="text-sm text-[#533827]/75">Créditos da primeira cobrança aprovada de cada indicado. O repasse é manual.</p>
             </div>
-            <button type="button" className="club-button club-button-secondary" disabled={!data?.commissions.length} onClick={exportCommissionsCsv}>
+            <button type="button" className="club-button club-button-secondary" disabled={!filteredCommissions.length} onClick={exportCommissionsCsv}>
               Exportar CSV
             </button>
           </div>
+          <div className="grid gap-3 sm:grid-cols-3">
+            <label className="grid gap-1 text-sm font-semibold">Status<select className={input} value={commissionStatus} onChange={(e) => setCommissionStatus(e.target.value)}><option value="">Todos</option><option value="pending">Pendentes</option><option value="paid">Pagas</option><option value="reversed">Estornadas</option></select></label>
+            <label className="grid gap-1 text-sm font-semibold">Parceiro<select className={input} value={commissionPartner} onChange={(e) => setCommissionPartner(e.target.value)}><option value="">Todos</option>{(data?.partners ?? []).map((partner) => <option key={partner.id} value={partner.id}>{partner.name}</option>)}</select></label>
+            <label className="grid gap-1 text-sm font-semibold">Período<select className={input} value={commissionPeriod} onChange={(e) => setCommissionPeriod(e.target.value)}><option value="all">Todo o período</option><option value="30">Últimos 30 dias</option><option value="90">Últimos 90 dias</option></select></label>
+          </div>
+          <p role="status" className="text-sm text-[#533827]/70">{filteredCommissions.length} registro(s) · pendentes no filtro: {formatBRL(filteredPendingCents)}</p>
           <div className="overflow-auto">
             <table className="w-full min-w-[820px] text-left text-sm">
               <thead><tr className="border-b border-[#533827]/10 text-xs uppercase tracking-wide text-[#533827]/65"><th className="py-2 pr-2">Data</th><th className="py-2 pr-2">Parceiro</th><th className="py-2 pr-2">Indicado</th><th className="py-2 pr-2">Valor</th><th className="py-2 pr-2">Status</th><th className="py-2">Ação</th></tr></thead>
               <tbody>
-                {(data?.commissions ?? []).map((commission) => (
+                {filteredCommissions.map((commission) => (
                   <tr key={commission.id} className="border-b border-[#533827]/8 align-top">
                     <td className="py-2 pr-2">{formatDate.format(new Date(commission.createdAt))}</td>
                     <td className="py-2 pr-2 font-semibold">{commission.partner.name}</td>
                     <td className="py-2 pr-2">{commission.user?.nome || "—"}</td>
                     <td className="py-2 pr-2">{formatBRL(commission.amountCents)} <span className="text-xs text-[#533827]/60">({commission.percent}%)</span></td>
-                    <td className="py-2 pr-2">{commissionStatus[commission.status] || commission.status}</td>
+                    <td className="py-2 pr-2">{commissionStatusLabels[commission.status] || commission.status}</td>
                     <td className="py-2">
                       {can("affiliates.write") && commission.status === "pending" && (
                         <button type="button" className="rounded-full border border-[#533827]/20 px-2 py-1 text-xs font-semibold hover:bg-[#FAF7F2]" onClick={() => void updateCommission(commission, "paid")}>
@@ -259,7 +283,7 @@ export default function AffiliatesPanel() {
                     </td>
                   </tr>
                 ))}
-                {data && data.commissions.length === 0 && <tr><td colSpan={6} className="py-6 text-sm text-[#533827]/70">Nenhuma comissão registrada.</td></tr>}
+                {data && filteredCommissions.length === 0 && <tr><td colSpan={6} className="py-6 text-sm text-[#533827]/70">Nenhuma comissão com estes filtros.</td></tr>}
               </tbody>
             </table>
           </div>
@@ -329,7 +353,13 @@ export default function AffiliatesPanel() {
                       <button
                         type="button"
                         className={`w-full rounded-xl border px-3 py-2 text-left text-sm ${selectedUser?.id === option.id ? "border-[#934620]/60 bg-[#F8ECE3] font-semibold" : "border-[#533827]/15 hover:bg-[#FAF7F2]"}`}
-                        onClick={() => setSelectedUser(option)}
+                        onClick={() => {
+                          setSelectedUser(option);
+                          setCurrentLink(null);
+                          void fetch(`/api/admin/affiliates/users/${option.id}/link`, { cache: "no-store" })
+                            .then(async (response) => { if (response.ok) setCurrentLink((await response.json()).linked ?? null); })
+                            .catch(() => undefined);
+                        }}
                       >
                         {option.nome || "Sem nome"} · {option.email}
                       </button>
@@ -338,6 +368,13 @@ export default function AffiliatesPanel() {
                 </ul>
               )}
               {selectedUser && <p role="status" className="text-sm">Conta selecionada: <strong>{selectedUser.nome || selectedUser.email}</strong></p>}
+              {selectedUser && (
+                <p className="rounded-xl border border-[#533827]/10 bg-[#FAF7F2] p-3 text-sm" role="status">
+                  {currentLink
+                    ? <>Vínculo atual: <strong>{currentLink.code}</strong> ({currentLink.kind === "partner" ? `parceiro ${currentLink.label}` : `tutor ${currentLink.label}`} · {currentLink.status}).{correctionCode.trim() && <> Novo vínculo: <strong>{correctionCode.trim().toUpperCase()}</strong>.</>}</>
+                    : "Nenhum vínculo atual nesta conta."}
+                </p>
+              )}
               <div className="grid gap-3 sm:grid-cols-2">
                 <label className="grid gap-1 text-sm font-semibold">Novo código
                   <input className={input} value={correctionCode} onChange={(e) => setCorrectionCode(e.target.value.toUpperCase())} required maxLength={32} placeholder="NP-XXXXXX ou CNP-XXXXXX" />

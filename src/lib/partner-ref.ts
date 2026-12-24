@@ -8,6 +8,4 @@ export function createReferralCode(prefix = "CNP") {
   return prefix + "-" + randomBytes(4).toString("hex").toUpperCase();
 }
 
-export function slugify(value: string) {
-  return value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 60) || "item";
-}
+export { slugify } from "./slug";

@@ -6,6 +6,8 @@ import { getAdminSession } from "@/lib/admin-auth";
 import { featureCatalog, featureKeys, protectedFreeFeatures } from "@/lib/features";
 import { prisma } from "@/lib/prisma";
 import AdminTabs from "@/components/admin/AdminTabs";
+import SlugNameFields from "@/components/admin/SlugNameFields";
+import ConfirmSubmitButton from "@/components/admin/ConfirmSubmitButton";
 import { savePlan, savePlanPrice, createPlan, setOfferAvailability } from "./actions";
 
 export const metadata: Metadata = {
@@ -108,11 +110,11 @@ export default async function AdminPlansPage({
               <label>Preço promocional em centavos <input name="promotionalAmountCents" type="number" className={inputClass} defaultValue={price.promotionalAmountCents ?? ""} min={1} /></label>
               <label>Início da promoção <input name="starts" type="date" className={inputClass} defaultValue={price.promotionStartsAt ? dateFormat.format(price.promotionStartsAt) : ""} /></label>
               <label>Fim da promoção <input name="ends" type="date" className={inputClass} defaultValue={price.promotionEndsAt ? dateFormat.format(price.promotionEndsAt) : ""} /></label>
-              <button className="club-button club-button-secondary justify-self-start" type="submit">Salvar nova versão da oferta</button>
+              <ConfirmSubmitButton className="club-button club-button-secondary justify-self-start" title="Criar nova versão do preço?" description="A versão atual será desativada e estas condições passam a valer para novas assinaturas. Assinaturas existentes mantêm o preço contratado." confirmLabel="Criar nova versão">Salvar nova versão da oferta</ConfirmSubmitButton>
             </form>
             <form action={setOfferAvailability} className="mt-3 flex flex-wrap items-end gap-2 text-sm">
               <input type="hidden" name="id" value={price.id}/><label>Justificativa para {price.active?"desativar":"ativar"}<input className={`${inputClass} min-w-60`} name="reason" required minLength={10} maxLength={300}/></label>
-              <button className="club-button club-button-secondary">{price.active?"Desativar oferta":"Ativar oferta"}</button>
+              <ConfirmSubmitButton className="club-button club-button-secondary" title={price.active?"Desativar oferta?":"Ativar oferta?"} description={price.active?"A oferta sai de venda para novas assinaturas. Contratos existentes não são alterados.":"A oferta volta a ficar disponível para novas assinaturas."} confirmLabel={price.active?"Desativar":"Ativar"} danger={price.active}>{price.active?"Desativar oferta":"Ativar oferta"}</ConfirmSubmitButton>
             </form></div>
           ))}
         </section>
@@ -155,8 +157,7 @@ export default async function AdminPlansPage({
         <details open={plans.length === 0} className="rounded-2xl border border-[#533827]/15 bg-white p-4 text-sm">
           <summary className="cursor-pointer font-heading text-xl font-bold">Criar ou duplicar plano</summary>
           <form action={createPlan} className="mt-3 grid gap-3 sm:grid-cols-2">
-            <label>Nome<input className={inputClass} name="name" required minLength={2} maxLength={100}/></label>
-            <label>Identificador<input className={inputClass} name="slug" required pattern="[a-z0-9]+(-[a-z0-9]+)*" maxLength={80}/></label>
+            <SlugNameFields inputClass={inputClass} />
             <label>Copiar permissões de
               <select className={inputClass} name="sourceId">
                 <option value="">Novo plano com identificação essencial</option>

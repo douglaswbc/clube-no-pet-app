@@ -65,6 +65,7 @@ interface RgPetTabProps {
   onViewHealth?: (id: string) => void;
   onEditingChange?: (editing: boolean, dirty: boolean) => void;
   initialSection?: string;
+  onSectionChange?: (section: string) => void;
 }
 
 const rgSections = new Set(["rg", "emergencia", "vacinas", "peso", "identificacao", "localizacoes"]);
@@ -157,6 +158,7 @@ export default function RgPetTab({
   onViewHealth,
   onEditingChange,
   initialSection,
+  onSectionChange,
 }: RgPetTabProps) {
   const activePet = pets.find((p) => p.id === selectedPetId) || pets[0] || null;
   const activePetId = activePet?.id;
@@ -183,6 +185,19 @@ export default function RgPetTab({
   const [activeSection, setActiveSection] = useState(() =>
     initialSection && rgSections.has(initialSection) ? initialSection : "rg"
   );
+
+  useEffect(() => {
+    if (initialSection && rgSections.has(initialSection) && initialSection !== activeSection) {
+      setActiveSection(initialSection);
+    }
+    // Sincroniza apenas quando a prop muda (deep link/voltar/avançar).
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [initialSection]);
+
+  function changeSection(section: string) {
+    setActiveSection(section);
+    onSectionChange?.(section);
+  }
   const pendingInitialSection = useRef(
     initialSection && rgSections.has(initialSection) ? initialSection : ""
   );
@@ -617,7 +632,7 @@ export default function RgPetTab({
             ariaLabel="Seções do RG Pet"
             tabs={sectionTabs}
             activeId={activeSection}
-            onChange={setActiveSection}
+            onChange={changeSection}
           />
 
           <div

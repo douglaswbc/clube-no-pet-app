@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { useAdminAccess } from "./AdminAccess";
 import { panel, input } from "./shared";
 import { notify } from "@/lib/toast";
+import { slugify } from "@/lib/slug";
 
 type Product = { id:string; slug:string; name:string; description:string; kind:string; status:string; priceCents:number; compareAtCents:number|null; currency:string; notes:string };
 
@@ -12,14 +13,17 @@ export default function ProductsPanel(){
   const can = useAdminAccess();
   const [items,setItems]=useState<Product[]>([]);
   const [form,setForm]=useState<any>(empty);
+  const [slugTouched,setSlugTouched]=useState(false);
   const [loading,setLoading]=useState(true);
-  async function load(){ setLoading(true); const res=await fetch("/api/admin/products",{cache:"no-store"}); const data=await res.json().catch(()=>null); setItems(data?.products||[]); setLoading(false); }
+  const [originals,setOriginals]=useState<Record<string,string>>({});
+  async function load(){ setLoading(true); const res=await fetch("/api/admin/products",{cache:"no-store"}); const data=await res.json().catch(()=>null); const list=data?.products||[]; setItems(list); setOriginals(Object.fromEntries(list.map((p:Product)=>[p.id,JSON.stringify(p)]))); setLoading(false); }
+  function isChanged(p:Product){ return originals[p.id] !== undefined && JSON.stringify(p) !== originals[p.id]; }
   useEffect(()=>{ void load(); },[]);
   async function create(e:React.FormEvent){ e.preventDefault();
     const res=await fetch("/api/admin/products",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({...form, priceCents:Number(form.priceCents), compareAtCents: form.compareAtCents===""? "": Number(form.compareAtCents)})});
     const data=await res.json().catch(()=>null);
     if(!res.ok){ notify.error(data?.error||"Não foi possível criar o produto."); return; }
-    notify.success("Produto criado como rascunho/registro."); setForm(empty); void load();
+    notify.success("Produto criado como rascunho/registro."); setForm(empty); setSlugTouched(false); void load();
   }
   async function save(p:Product){
     const res=await fetch("/api/admin/products/"+p.id,{method:"PATCH",headers:{"Content-Type":"application/json"},body:JSON.stringify(p)});
@@ -27,14 +31,14 @@ export default function ProductsPanel(){
     if(!res.ok){ notify.error(data?.error||"Não foi possível salvar."); return; }
     notify.success("Produto atualizado."); void load();
   }
-  function set(id:string, key:keyof Product, value:any){ setItems(curr=>curr.map(i=>i.id===id?{...i,[key]:value}:i)); }
+  function set(id:string, key:keyof Product, value:any){ setItems(curr=>curr.map(i=>{ if(i.id!==id) return i; const next={...i,[key]:value}; if(key==="name" && (!i.slug || i.slug===slugify(i.name))) next.slug=slugify(value); return next; })); }
   return <div className="space-y-4">
     {can("products.write") && <section className={panel + " space-y-3"}>
       <h2 className="font-heading text-xl font-bold">Novo produto/oferta (rascunho)</h2>
       <p className="text-sm text-[#533827]/80">Cadastre ofertas iniciais como rascunho. Não publique sem validar custo, embalagem, frete, impostos, taxas, Comissões e margem.</p>
       <form onSubmit={create} className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-        <label className="grid gap-1 text-sm font-semibold">Nome<input className={input} value={form.name} onChange={e=>setForm({...form,name:e.target.value})} required maxLength={120}/></label>
-        <label className="grid gap-1 text-sm font-semibold">Slug<input className={input} value={form.slug} onChange={e=>setForm({...form,slug:e.target.value})} required maxLength={120} placeholder="tag-inteligente"/></label>
+        <label className="grid gap-1 text-sm font-semibold">Nome<input className={input} value={form.name} onChange={e=>{ const name=e.target.value; setForm((current:any)=>({...current,name,slug: slugTouched ? current.slug : slugify(name)})); }} required maxLength={120}/></label>
+        <label className="grid gap-1 text-sm font-semibold">Slug<input className={input} value={form.slug} onChange={e=>{ setSlugTouched(true); setForm({...form,slug:e.target.value.toLowerCase().replace(/[^a-z0-9-]/g,"")}); }} required maxLength={120} placeholder="gerado a partir do nome"/></label>
         <label className="grid gap-1 text-sm font-semibold">Tipo<select className={input} value={form.kind} onChange={e=>setForm({...form,kind:e.target.value})}><option value="physical">Físico</option><option value="digital">Digital</option><option value="service">Serviço</option></select></label>
         <label className="grid gap-1 text-sm font-semibold">Status<select className={input} value={form.status} onChange={e=>setForm({...form,status:e.target.value})}><option value="draft">Rascunho</option><option value="active">Ativo</option><option value="archived">Arquivado</option></select></label>
         <label className="grid gap-1 text-sm font-semibold">Preço (centavos BRL)<input className={input} type="number" min={0} value={form.priceCents} onChange={e=>setForm({...form,priceCents:e.target.value})}/></label>
@@ -77,7 +81,8 @@ export default function ProductsPanel(){
                 <label className="grid gap-1 text-sm font-semibold">Descrição<textarea className={input + " min-h-[70px] py-2"} value={p.description} onChange={e=>set(p.id,"description",e.target.value)} disabled={!can("products.write")}/></label>
                 <label className="grid gap-1 text-sm font-semibold">Observações internas<textarea className={input + " min-h-[70px] py-2"} value={p.notes} onChange={e=>set(p.id,"notes",e.target.value)} disabled={!can("products.write")}/></label>
               </div>
-              {can("products.write") && <div className="mt-3"><button type="button" className="club-button club-button-secondary" onClick={()=>void save(p)}>Salvar</button></div>}
+              {isChanged(p) && <p role="status" className="mt-2 inline-block rounded-full bg-[#F8ECE3] px-2 py-0.5 text-[11px] font-bold text-[#934620]">Alterado</p>}
+              {can("products.write") && <div className="mt-3"><button type="button" className="club-button club-button-secondary" disabled={!isChanged(p)} onClick={()=>void save(p)}>Salvar</button></div>}
             </div>
           ))}
         </div>

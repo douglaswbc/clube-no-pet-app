@@ -28,8 +28,12 @@ export async function GET(request: NextRequest) {
   const { searchParams } = new URL(request.url);
   const q = (searchParams.get("q") || "").trim();
   const status = (searchParams.get("status") || "").trim();
+  const kind = (searchParams.get("kind") || "").trim();
+  const partnerId = (searchParams.get("partnerId") || "").trim();
   const where: Record<string, unknown> = {};
   if (status) where.status = status;
+  if (kind) where.kind = kind;
+  if (partnerId) where.partnerId = partnerId;
   if (q) {
     where.OR = [
       { name: { contains: q } },

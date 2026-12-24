@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import { confirmAction } from "@/components/ConfirmDialog";
 import {
   IdCard,
@@ -17,7 +17,11 @@ import {
   PawPrint,
   BookOpen,
   Gift,
+  MoreHorizontal,
+  Download,
 } from "lucide-react";
+import { buildAppRoute, parseAppRoute, type AppRouteState, type AppTabId } from "@/lib/app-route";
+import { useInstallPrompt } from "@/lib/use-install-prompt";
 import RgPetTab, { type Pet } from "@/components/tabs/RgPetTab";
 import SaudeTab from "@/components/tabs/SaudeTab";
 import PasseioTab from "@/components/tabs/PasseioTab";
@@ -37,13 +41,23 @@ export interface SessionUser {
   termsVersion?: string | null;
 }
 
-type TabId = "inicio" | "pets" | "saude" | "clube" | "conta" | "beneficios";
+type TabId = AppTabId;
+
+const tabLabels: Record<TabId, string> = {
+  inicio: "Início",
+  pets: "Meus pets",
+  saude: "Saúde",
+  clube: "Clube",
+  conta: "Conta",
+  beneficios: "Benefícios",
+};
 
 interface ClubeNoPetAppProps {
   initialUser: SessionUser | null;
   initialTab?: string;
   initialPetId?: string;
   initialRgSection?: string;
+  initialRoute?: AppRouteState;
   storeUrl: string;
   showPlans?: boolean;
 }
@@ -58,22 +72,32 @@ export default function ClubeNoPetApp({
   initialTab,
   initialPetId,
   initialRgSection,
+  initialRoute: initialRouteProp,
   storeUrl,
   showPlans,
 }: ClubeNoPetAppProps) {
-  const [user, setUser] = useState<SessionUser | null>(initialUser);
-  const [activeTab, setActiveTab] = useState<TabId>(() => {
-    if (initialUser?.membership?.allowed === false) return "conta";
-    if (initialTab === "saude" || initialTab === "conta") return initialTab;
-    if (initialTab === "rg" || initialTab === "pets") return "pets";
-    if (initialTab === "beneficios") return "beneficios";
-    if (initialTab === "passeio" || initialTab === "petiscos" || initialTab === "clube") return "clube";
-    if (initialTab === "inicio") return "inicio";
-    return "inicio";
+  const [initialRoute] = useState<AppRouteState>(() => {
+    if (initialRouteProp) return initialRouteProp;
+    const params = new URLSearchParams();
+    if (initialTab) params.set("tab", initialTab);
+    if (initialPetId) params.set("petId", initialPetId);
+    if (initialRgSection) params.set("section", initialRgSection);
+    return parseAppRoute(params);
   });
-  const [clubeSection, setClubeSection] = useState<"passeio" | "petiscos">(
-    initialTab === "petiscos" ? "petiscos" : "passeio"
+  const [user, setUser] = useState<SessionUser | null>(initialUser);
+  const [activeTab, setActiveTab] = useState<TabId>(() =>
+    initialUser?.membership?.allowed === false ? "conta" : initialRoute.tab,
   );
+  const [clubeSection, setClubeSection] = useState<"passeio" | "petiscos">(
+    initialRoute.clubeSection ?? "passeio",
+  );
+  const [petSection, setPetSection] = useState(initialRoute.petSection ?? "");
+  const [contaSection, setContaSection] = useState(initialRoute.contaSection ?? "geral");
+  const [moreOpen, setMoreOpen] = useState(false);
+  const [online, setOnline] = useState(() => (typeof navigator === "undefined" ? true : navigator.onLine));
+  const moreDialogRef = useRef<HTMLDialogElement>(null);
+  const mainRef = useRef<HTMLElement>(null);
+  const { canInstall, install } = useInstallPrompt();
 
   const [pets, setPets] = useState<Pet[]>([]);
   const [selectedPetId, setSelectedPetId] = useState<string>("");
@@ -173,7 +197,7 @@ export default function ClubeNoPetApp({
         const loadedPets: Pet[] = petsData.pets || [];
         setPets(loadedPets);
         setSelectedPetId((prev) => {
-          const preferred = prev || initialPetId || "";
+          const preferred = prev || initialPetId || initialRoute.petId || "";
           return loadedPets.some((p) => p.id === preferred) ? preferred : loadedPets[0]?.id || "";
         });
       }
@@ -312,25 +336,107 @@ export default function ClubeNoPetApp({
     window.location.href = "/";
   };
 
+  const syncUrl = useCallback((next: Partial<AppRouteState>, mode: "push" | "replace" = "replace") => {
+    if (typeof window === "undefined") return;
+    const merged: AppRouteState = {
+      tab: activeTab,
+      petId: selectedPetId || undefined,
+      petSection: petSection || undefined,
+      contaSection,
+      clubeSection,
+      ...next,
+    };
+    const url = `${window.location.pathname}?${buildAppRoute(merged)}`;
+    if (`${window.location.pathname}${window.location.search}` !== url) {
+      window.history[mode === "push" ? "pushState" : "replaceState"]({}, "", url);
+    }
+  }, [activeTab, selectedPetId, petSection, contaSection, clubeSection]);
+
+  const normalizedRef = useRef(false);
+  useEffect(() => {
+    if (normalizedRef.current) return;
+    normalizedRef.current = true;
+    syncUrl({}, "replace");
+  }, [syncUrl]);
+
+  useEffect(() => {
+    const onPop = () => {
+      const route = parseAppRoute(window.location.search);
+      setActiveTab(user?.membership?.allowed === false ? "conta" : route.tab);
+      if (route.petId) setSelectedPetId(route.petId);
+      setPetSection(route.petSection ?? "");
+      setContaSection(route.contaSection ?? "geral");
+      if (route.clubeSection) setClubeSection(route.clubeSection);
+    };
+    window.addEventListener("popstate", onPop);
+    return () => window.removeEventListener("popstate", onPop);
+  }, [user?.membership?.allowed]);
+
+  useEffect(() => {
+    const goOnline = () => setOnline(true);
+    const goOffline = () => setOnline(false);
+    window.addEventListener("online", goOnline);
+    window.addEventListener("offline", goOffline);
+    return () => {
+      window.removeEventListener("online", goOnline);
+      window.removeEventListener("offline", goOffline);
+    };
+  }, []);
+
+  useEffect(() => {
+    const dialog = moreDialogRef.current;
+    if (!dialog) return;
+    if (moreOpen && !dialog.open) dialog.showModal();
+    if (!moreOpen && dialog.open) dialog.close();
+  }, [moreOpen]);
+
   const openTab = (tab: TabId) => {
     setActiveTab(tab);
     setFormDirty(false);
+    syncUrl({ tab }, "push");
     window.scrollTo({ top: 0 });
+    requestAnimationFrame(() => mainRef.current?.focus({ preventScroll: true }));
   };
 
   const openClube = (section: "passeio" | "petiscos") => {
     setClubeSection(section);
-    openTab("clube");
+    setActiveTab("clube");
+    setFormDirty(false);
+    syncUrl({ tab: "clube", clubeSection: section }, "push");
+    window.scrollTo({ top: 0 });
+    requestAnimationFrame(() => mainRef.current?.focus({ preventScroll: true }));
   };
 
-  if (!user) return null;
+  if (!user) {
+    const next = typeof window !== "undefined" ? encodeURIComponent(`${window.location.pathname}${window.location.search}`) : "";
+    return (
+      <main className="mx-auto max-w-lg px-4 py-16">
+        <section className="rounded-3xl border border-[#533827]/10 bg-white p-6 text-center shadow-card" role="status">
+          <h1 className="font-heading text-xl font-bold text-[#533827]">Sua sessão expirou</h1>
+          <p className="mt-2 text-sm text-[#533827]/80">Entre novamente para continuar usando o Clube Nó Pet.</p>
+          <a className="club-button club-button-primary mt-4 inline-flex" href={`/login${next ? `?next=${next}` : ""}`}>Entrar novamente</a>
+        </section>
+      </main>
+    );
+  }
 
   const lostPets = pets.filter((pet) => pet.lostMode);
   const overdueReminders = summary?.reminders.overdue ?? 0;
   const dueReminders = overdueReminders + (summary?.reminders.today ?? 0);
 
+  async function goToTab(tab: TabId) {
+    if (tab === activeTab) return;
+    if (!(await confirmLeaveEditor())) return;
+    if (tab !== "pets") setHealthFilterPetId("");
+    openTab(tab);
+  }
+
   return (
     <div className="min-h-screen bg-[#FAF7F2] flex flex-col">
+      <a href="#app-content" className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-50 focus:rounded-xl focus:bg-white focus:px-4 focus:py-2 focus:font-semibold focus:text-[#533827] focus:shadow-card">
+        Pular para o conteúdo
+      </a>
+      <span className="sr-only" role="status" aria-live="polite">{tabLabels[activeTab]}</span>
       {/* Fixed Top Header */}
       <header className="fixed top-0 inset-x-0 z-30 bg-[#FAF7F2]/95 pt-[env(safe-area-inset-top)] backdrop-blur-md border-b border-[#533827]/10">
         <div className="mx-auto max-w-2xl px-4 h-16 flex items-center justify-between gap-3">
@@ -369,7 +475,12 @@ export default function ClubeNoPetApp({
       </header>
 
       {/* Main Scrollable Content (padding top for header, padding bottom for store banner + bottom nav) */}
-      <main className="flex-1 mx-auto w-full max-w-2xl px-4 pt-[calc(5rem+env(safe-area-inset-top))] pb-[calc(10rem+env(safe-area-inset-bottom))]">
+      <main ref={mainRef} id="app-content" tabIndex={-1} className="flex-1 mx-auto w-full max-w-2xl px-4 pt-[calc(5rem+env(safe-area-inset-top))] pb-[calc(10rem+env(safe-area-inset-bottom))] focus:outline-none">
+        {!online && (
+          <p role="status" className="mb-4 rounded-2xl border border-[#533827]/15 bg-white p-3 text-sm font-semibold text-[#533827]">
+            Sem conexão no momento. Suas informações podem estar desatualizadas até a conexão voltar.
+          </p>
+        )}
         {needsTermsAcceptance(user) && (
           <div role="region" aria-label="Aceite dos documentos legais" className="mb-4 rounded-2xl border border-[#8C9A76]/40 bg-[#F3F5EE] p-4 shadow-xs">
             <p className="font-heading text-sm font-bold text-[#3F4A32]">Revise nossos documentos</p>
@@ -424,11 +535,19 @@ export default function ClubeNoPetApp({
             onNameChange={(nome) => setUser((current) => (current ? { ...current, nome } : current))}
             onAccountDeleted={handleAccountDeleted}
             showPlans={showPlans}
+            initialSection={contaSection}
+            onSectionChange={(section) => { setContaSection(section); syncUrl({ contaSection: section }, "replace"); }}
           />
         ) : loadingData ? (
-          <div className="rounded-2xl bg-white p-8 text-center shadow-xs border border-[#533827]/10">
-            <div className="mx-auto h-10 w-10 rounded-full border-2 border-[#C86432] border-t-transparent animate-spin mb-3" />
-            <p className="font-heading text-sm font-bold text-[#533827]">Preparando seu Clube Nó Pet...</p>
+          <div className="space-y-3" role="status" aria-busy="true" aria-label="Carregando seu Clube Nó Pet">
+            <div className="h-32 animate-pulse rounded-3xl border border-[#533827]/10 bg-white" />
+            <div className="grid gap-3 sm:grid-cols-3">
+              <div className="h-24 animate-pulse rounded-2xl border border-[#533827]/10 bg-white" />
+              <div className="h-24 animate-pulse rounded-2xl border border-[#533827]/10 bg-white" />
+              <div className="h-24 animate-pulse rounded-2xl border border-[#533827]/10 bg-white" />
+            </div>
+            <div className="h-40 animate-pulse rounded-2xl border border-[#533827]/10 bg-white" />
+            <span className="sr-only">Carregando…</span>
           </div>
         ) : dataError ? (
           <div className="rounded-2xl border border-[#533827]/10 bg-white p-6 text-center">
@@ -505,7 +624,7 @@ export default function ClubeNoPetApp({
                 tutorEmail={user.email}
                 pets={pets}
                 selectedPetId={selectedPetId}
-                onSelectPet={setSelectedPetId}
+                onSelectPet={(id) => { setSelectedPetId(id); syncUrl({ petId: id || undefined }, "replace"); }}
                 onPetSaved={(pet) => {
                   setPets((current) => current.some(({ id }) => id === pet.id)
                     ? current.map((item) => item.id === pet.id ? { ...item, ...pet } : item)
@@ -524,7 +643,8 @@ export default function ClubeNoPetApp({
                   openTab("saude");
                 }}
                 onEditingChange={(editing, dirty) => setFormDirty(Boolean(editing && dirty))}
-                initialSection={initialRgSection}
+                initialSection={petSection || undefined}
+                onSectionChange={(section) => { setPetSection(section); syncUrl({ petSection: section || undefined }, "replace"); }}
               />
             )}
 
@@ -545,8 +665,8 @@ export default function ClubeNoPetApp({
               <div className="space-y-4">
                 <div className="rounded-2xl border border-[#533827]/10 bg-white p-2 shadow-xs">
                   <div className="grid grid-cols-2 gap-2">
-                    <button type="button" onClick={() => setClubeSection("passeio")} className={`min-h-11 rounded-xl px-3 text-sm font-semibold ${clubeSection === "passeio" ? "bg-[#F8ECE3] text-[#934620]" : "text-[#533827]/75 hover:bg-[#FAF7F2]"}`}>Passeio positivo</button>
-                    <button type="button" onClick={() => setClubeSection("petiscos")} className={`min-h-11 rounded-xl px-3 text-sm font-semibold ${clubeSection === "petiscos" ? "bg-[#F8ECE3] text-[#934620]" : "text-[#533827]/75 hover:bg-[#FAF7F2]"}`}>Petiscos naturais</button>
+                    <button type="button" aria-pressed={clubeSection === "passeio"} onClick={() => { setClubeSection("passeio"); syncUrl({ clubeSection: "passeio" }, "replace"); }} className={`min-h-11 rounded-xl px-3 text-sm font-semibold ${clubeSection === "passeio" ? "bg-[#F8ECE3] text-[#934620]" : "text-[#533827]/75 hover:bg-[#FAF7F2]"}`}>Passeio positivo</button>
+                    <button type="button" aria-pressed={clubeSection === "petiscos"} onClick={() => { setClubeSection("petiscos"); syncUrl({ clubeSection: "petiscos" }, "replace"); }} className={`min-h-11 rounded-xl px-3 text-sm font-semibold ${clubeSection === "petiscos" ? "bg-[#F8ECE3] text-[#934620]" : "text-[#533827]/75 hover:bg-[#FAF7F2]"}`}>Petiscos naturais</button>
                   </div>
                 </div>
                 {clubeSection === "passeio" ? (
@@ -590,17 +710,16 @@ export default function ClubeNoPetApp({
           aria-label="Navegação principal"
           className="bg-white border-t border-[#533827]/10 pb-[env(safe-area-inset-bottom)] shadow-[0_-4px_16px_rgba(83,56,39,0.06)]"
         >
-          <div className={`mx-auto max-w-2xl grid h-16 ${user.membership?.allowed === false ? "grid-cols-1" : "grid-cols-6"}`}>
+          <div className={`mx-auto max-w-2xl grid h-16 ${user.membership?.allowed === false ? "grid-cols-1" : "grid-cols-5"}`}>
             {(
               [
                 { id: "inicio", label: "Início", icon: Home },
-                { id: "pets", label: "Meus pets", icon: PawPrint },
+                { id: "pets", label: "Pets", icon: PawPrint },
                 { id: "saude", label: "Saúde", icon: HeartPulse },
                 { id: "clube", label: "Clube", icon: BookOpen },
-                { id: "beneficios", label: "Benefícios", icon: Gift },
-                { id: "conta", label: "Conta", icon: UserRound },
+                ...(user.membership?.allowed === false ? [{ id: "conta", label: "Conta", icon: UserRound }] as const : []),
               ] as const
-            ).filter((tab) => user.membership?.allowed !== false || tab.id === "conta").map((tab) => {
+            ).map((tab) => {
               const Icon = tab.icon;
               const isActive = activeTab === tab.id;
               const badge = tab.id === "pets" ? lostPets.length : tab.id === "saude" ? dueReminders : 0;
@@ -609,14 +728,9 @@ export default function ClubeNoPetApp({
                 <button
                   key={tab.id}
                   type="button"
-                  onClick={async () => {
-                    if (tab.id === activeTab) return;
-                    if (!(await confirmLeaveEditor())) return;
-                    if (tab.id !== "pets") setHealthFilterPetId("");
-                    openTab(tab.id);
-                  }}
+                  onClick={() => void goToTab(tab.id)}
                   aria-current={isActive ? "page" : undefined}
-                  className={`relative flex flex-col items-center justify-center gap-1 transition-colors ${
+                  className={`relative flex min-h-11 flex-col items-center justify-center gap-1 transition-colors ${
                     isActive
                       ? "bg-[#F8ECE3] text-[#934620]"
                       : "text-[#533827]/75 hover:text-[#533827]"
@@ -650,8 +764,60 @@ export default function ClubeNoPetApp({
                 </button>
               );
             })}
+            {user.membership?.allowed !== false && (
+              <button
+                type="button"
+                aria-haspopup="dialog"
+                aria-expanded={moreOpen}
+                onClick={async () => {
+                  if (activeTab === "beneficios" || activeTab === "conta") return;
+                  setMoreOpen(true);
+                }}
+                className={`relative flex min-h-11 flex-col items-center justify-center gap-1 transition-colors ${
+                  activeTab === "beneficios" || activeTab === "conta"
+                    ? "bg-[#F8ECE3] text-[#934620]"
+                    : "text-[#533827]/75 hover:text-[#533827]"
+                }`}
+              >
+                {(activeTab === "beneficios" || activeTab === "conta") && (
+                  <span className="absolute top-0 h-1 w-10 rounded-b-full bg-[#C86432]" />
+                )}
+                <MoreHorizontal aria-hidden="true" className="h-5 w-5" />
+                <span className="text-[11px] font-semibold font-heading">Mais</span>
+              </button>
+            )}
           </div>
         </nav>
+        <dialog
+          ref={moreDialogRef}
+          aria-label="Mais opções"
+          onCancel={() => setMoreOpen(false)}
+          className="m-auto w-[calc(100%-2rem)] max-w-sm rounded-2xl border border-[#533827]/10 bg-white p-4 shadow-xl backdrop:bg-black/45"
+        >
+          <div className="grid gap-2">
+            <button type="button" className="flex min-h-11 items-center gap-3 rounded-xl px-3 text-left font-semibold text-[#533827] hover:bg-[#FAF7F2]" autoFocus onClick={() => { setMoreOpen(false); void goToTab("beneficios"); }}>
+              <Gift aria-hidden="true" className="h-5 w-5 text-[#934620]" /> Benefícios
+            </button>
+            <button type="button" className="flex min-h-11 items-center gap-3 rounded-xl px-3 text-left font-semibold text-[#533827] hover:bg-[#FAF7F2]" onClick={() => { setMoreOpen(false); void goToTab("conta"); }}>
+              <UserRound aria-hidden="true" className="h-5 w-5 text-[#934620]" /> Conta
+            </button>
+            {canInstall && (
+              <button
+                type="button"
+                className="flex min-h-11 items-center gap-3 rounded-xl px-3 text-left font-semibold text-[#533827] hover:bg-[#FAF7F2]"
+                onClick={() => {
+                  setMoreOpen(false);
+                  void install().then((accepted) => { if (accepted) notify.success("Aplicativo instalado. Abra pelo ícone do Clube Nó Pet."); }).catch(() => notify.error("Não foi possível abrir a instalação do aplicativo."));
+                }}
+              >
+                <Download aria-hidden="true" className="h-5 w-5 text-[#934620]" /> Instalar aplicativo
+              </button>
+            )}
+            <button type="button" className="flex min-h-11 items-center gap-3 rounded-xl px-3 text-left font-semibold text-[#934620] hover:bg-[#F8ECE3]" onClick={() => { setMoreOpen(false); void handleLogout(); }}>
+              <LogOut aria-hidden="true" className="h-5 w-5" /> Sair da conta
+            </button>
+          </div>
+        </dialog>
       </div>
     </div>
   );

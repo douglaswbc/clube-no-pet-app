@@ -6,6 +6,8 @@ import { QueryStatus, useAdminQuery } from "./useAdminQuery";
 import { notify } from "@/lib/toast";
 import { useBrowserOrigin } from "@/lib/use-browser-origin";
 import SectionTabs from "@/components/SectionTabs";
+import { slugify } from "@/lib/slug";
+import { confirmAction } from "@/components/ConfirmDialog";
 
 type Partner = { id:string; slug:string; name:string; category:string; city:string; state:string; status:string; referralCode:string; ownerUserId?:string|null; owner?:{id:string;nome:string}|null; whatsapp:string; website:string; startedAt?:string|null; contactName:string; internalNotes:string; legalName:string; cnpj:string; logoUrl:string; description:string; address:string; phone:string; instagram:string; openingHours:string; _count?:{benefits:number;redemptions:number;tagBatches:number;commissions?:number;acquisitionLeads?:number} };
 type Page = { items: Partner[]; total:number };
@@ -28,6 +30,23 @@ export default function PartnersPanel(){
   const [report,setReport]=useState<PartnerReport|null>(null);
   const [reportBusy,setReportBusy]=useState<string|null>(null);
   const [activeTab,setActiveTab]=useState("lista");
+  const [slugTouched,setSlugTouched]=useState(false);
+  const [formSnapshot,setFormSnapshot]=useState(()=>JSON.stringify(empty));
+  const formDirty = JSON.stringify(form) !== formSnapshot;
+  async function requestTabChange(next: string) {
+    if (next === activeTab) return;
+    if (activeTab === "cadastro" && formDirty) {
+      const confirmed = await confirmAction({
+        title: "Descartar alterações?",
+        description: "O cadastro em edição tem alterações não salvas. Trocar de aba vai descartá-las.",
+        confirmLabel: "Descartar e continuar",
+        tone: "danger",
+      });
+      if (!confirmed) return;
+      reset();
+    }
+    setActiveTab(next);
+  }
   const [ownerQ,setOwnerQ]=useState("");
   const ownerUsers = useAdminQuery<{items:{id:string;nome:string;email:string}[]}>("/api/admin/affiliates/users?q="+encodeURIComponent(ownerQ));
   const query = useAdminQuery<Page>("/api/admin/partners?"+new URLSearchParams({q,status}));
@@ -55,8 +74,8 @@ export default function PartnersPanel(){
       notify.error("Não foi possível gerar o QR Code.");
     }
   }
-  function edit(p:Partner){ setEditingId(p.id); setForm({ ...empty, ...p, ownerUserId: p.ownerUserId || "", startedAt: p.startedAt ? String(p.startedAt).slice(0,10) : "" }); setActiveTab("cadastro"); }
-  function reset(){ setEditingId(null); setForm(empty); }
+  function edit(p:Partner){ setEditingId(p.id); setSlugTouched(Boolean(p.slug)); const nextForm = { ...empty, ...p, ownerUserId: p.ownerUserId || "", startedAt: p.startedAt ? String(p.startedAt).slice(0,10) : "" }; setForm(nextForm); setFormSnapshot(JSON.stringify(nextForm)); setActiveTab("cadastro"); }
+  function reset(){ setEditingId(null); setSlugTouched(false); setForm(empty); setFormSnapshot(JSON.stringify(empty)); }
   async function save(e:React.FormEvent){ e.preventDefault();
     const url = editingId ? "/api/admin/partners/"+editingId : "/api/admin/partners";
     const method = editingId ? "PATCH" : "POST";
@@ -69,13 +88,13 @@ export default function PartnersPanel(){
   const origin = useBrowserOrigin();
   return <div className="space-y-4">
     <QueryStatus {...query}/>
-    <SectionTabs idPrefix="parceiros-admin" ariaLabel="Seções de parceiros" tabs={[{id:"lista",label:"Parceiros"},{id:"cadastro",label:"Cadastro"},{id:"relatorio",label:"Relatório"}]} activeId={activeTab} onChange={setActiveTab} />
+    <SectionTabs idPrefix="parceiros-admin" ariaLabel="Seções de parceiros" tabs={[{id:"lista",label:"Parceiros"},{id:"cadastro",label:"Cadastro"},{id:"relatorio",label:"Relatório"}]} activeId={activeTab} onChange={(next)=>void requestTabChange(next)} />
     <div role="tabpanel" id="parceiros-admin-panel-cadastro" aria-labelledby="parceiros-admin-tab-cadastro" hidden={activeTab!=="cadastro"}>
     {can("partners.write") ? <section className={panel+" space-y-3"}>
       <h2 className="font-heading text-xl font-bold">{editingId?"Editar parceiro":"Novo parceiro"}</h2>
       <form onSubmit={save} className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-        <label className="grid gap-1 text-sm font-semibold">Nome comercial<input className={input} value={form.name} onChange={e=>setForm({...form,name:e.target.value})} required maxLength={120}/></label>
-        <label className="grid gap-1 text-sm font-semibold">Slug/URL<input className={input} value={form.slug} onChange={e=>setForm({...form,slug:e.target.value})} placeholder="pet-shop-exemplo"/></label>
+        <label className="grid gap-1 text-sm font-semibold">Nome comercial<input className={input} value={form.name} onChange={e=>{ const name=e.target.value; setForm((current:any)=>({...current,name,slug: slugTouched ? current.slug : slugify(name)})); }} required maxLength={120}/></label>
+        <label className="grid gap-1 text-sm font-semibold">Slug/URL<input className={input} value={form.slug} onChange={e=>{ setSlugTouched(true); setForm({...form,slug:e.target.value.toLowerCase().replace(/[^a-z0-9-]/g,"")}); }} placeholder="gerado a partir do nome"/></label>
         <label className="grid gap-1 text-sm font-semibold">Categoria<input className={input} value={form.category} onChange={e=>setForm({...form,category:e.target.value})} placeholder="Pet shop, clínica, banho e tosa..."/></label>
         <label className="grid gap-1 text-sm font-semibold">Status<select className={input} value={form.status} onChange={e=>setForm({...form,status:e.target.value})}>{Object.entries(statuses).map(([v,l])=><option key={v} value={v}>{l}</option>)}</select></label>
         <label className="grid gap-1 text-sm font-semibold">Cidade<input className={input} value={form.city} onChange={e=>setForm({...form,city:e.target.value})}/></label>
@@ -91,6 +110,12 @@ export default function PartnersPanel(){
             <option value="">Sem conta vinculada</option>
             {(ownerUsers.data?.items ?? []).map(u=><option key={u.id} value={u.id}>{u.nome || "Sem nome"} · {u.email}</option>)}
           </select>
+          {form.ownerUserId && (
+            <span className="inline-flex w-fit items-center gap-2 rounded-full bg-[#F8ECE3] px-2 py-1 text-xs font-semibold text-[#934620]">
+              {(ownerUsers.data?.items ?? []).find(u=>u.id===form.ownerUserId)?.nome || "Conta vinculada"}
+              <button type="button" aria-label="Desvincular responsável" onClick={()=>setForm({...form,ownerUserId:""})}>×</button>
+            </span>
+          )}
           <span className="text-xs font-normal text-[#533827]/65">Quem tem a conta vinculada acessa a área de afiliado em /afiliados.</span>
         </label>
         <label className="grid gap-1 text-sm font-semibold">Início da parceria<input className={input} type="date" value={form.startedAt} onChange={e=>setForm({...form,startedAt:e.target.value})}/></label>

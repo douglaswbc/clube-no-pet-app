@@ -15,12 +15,18 @@ export async function GET(request: NextRequest) {
   if (status) where.status = status;
   if (partnerId) where.partnerId = partnerId;
   if (q) where.OR = [{ title: { contains: q } }, { description: { contains: q } }, { promoCode: { contains: q } }, { partner: { name: { contains: q } } }];
-  const [items, total, partners] = await Promise.all([
-    prisma.benefit.findMany({ where, orderBy: [{ updatedAt: "desc" }], include: { partner: { select: { id: true, name: true, status: true, city: true, category: true } }, _count: { select: { redemptions: true } } } }),
+  const page = Math.max(1, Number(searchParams.get("page") || 1) || 1);
+  const pageSize = Math.min(50, Math.max(1, Number(searchParams.get("pageSize") || 20) || 20));
+  const [items, total, partners, plans] = await Promise.all([
+    prisma.benefit.findMany({ where, orderBy: [{ updatedAt: "desc" }], skip: (page - 1) * pageSize, take: pageSize, include: { partner: { select: { id: true, name: true, status: true, city: true, category: true } }, _count: { select: { redemptions: true } } } }),
     prisma.benefit.count({ where }),
     prisma.partner.findMany({ orderBy: { name: "asc" }, select: { id: true, name: true, status: true } }),
+    prisma.plan.findMany({ where: { status: "active" }, orderBy: { sortOrder: "asc" }, select: { id: true, slug: true, name: true } }),
   ]);
-  return NextResponse.json({ items, total, partners }, { headers: { "Cache-Control": "private, no-store" } });
+  return NextResponse.json(
+    { items, total, page, pageSize, totalPages: Math.max(1, Math.ceil(total / pageSize)), partners, plans },
+    { headers: { "Cache-Control": "private, no-store" } },
+  );
 }
 
 export async function POST(request: NextRequest) {

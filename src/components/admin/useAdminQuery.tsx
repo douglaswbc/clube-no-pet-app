@@ -2,12 +2,22 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { requestJson } from "./shared";
 
-export function useAdminQuery<T>(url: string) {
+/**
+ * Consulta administrativa com debounce de 200ms. Ao trocar a URL (busca/
+ * filtros), os dados anteriores são mantidos até a nova resposta chegar —
+ * sem flicker de tela vazia. Passe `null` para adiar a consulta (ex.: abas
+ * ainda não abertas).
+ */
+export function useAdminQuery<T>(url: string | null) {
   const [data, setData] = useState<T>();
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
   const controller = useRef<AbortController | null>(null);
   const refresh = useCallback(async () => {
+    if (!url) {
+      setLoading(false);
+      return;
+    }
     controller.current?.abort();
     const current = new AbortController();
     controller.current = current;
@@ -18,7 +28,6 @@ export function useAdminQuery<T>(url: string) {
       if (!current.signal.aborted) setData(result);
     } catch (failure) {
       if (!current.signal.aborted) {
-        setData(undefined);
         setError(failure instanceof Error ? failure.message : "Falha ao carregar os dados.");
       }
     } finally {
@@ -26,13 +35,16 @@ export function useAdminQuery<T>(url: string) {
     }
   }, [url]);
   useEffect(() => {
-    setData(undefined);
+    if (!url) {
+      setLoading(false);
+      return;
+    }
     const timer = setTimeout(() => void refresh(), 200);
     return () => {
       clearTimeout(timer);
       controller.current?.abort();
     };
-  }, [refresh]);
+  }, [refresh, url]);
   return { data, setData, loading, error, refresh };
 }
 export function QueryStatus({
@@ -45,7 +57,7 @@ export function QueryStatus({
   refresh: () => Promise<void>;
 }) {
   return (
-    <div className="mb-4 flex flex-wrap items-center gap-3">
+    <div className="mb-4 flex flex-wrap items-center gap-3" aria-busy={loading}>
       <button
         type="button"
         className="club-button club-button-secondary"
@@ -61,7 +73,10 @@ export function QueryStatus({
       )}
       {error && (
         <p role="alert" className="text-sm text-red-800">
-          {error}
+          {error}{" "}
+          <button type="button" className="underline" onClick={() => void refresh()}>
+            Tentar novamente
+          </button>
         </p>
       )}
     </div>

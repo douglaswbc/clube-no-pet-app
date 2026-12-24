@@ -3,13 +3,14 @@ import { getSessionUser } from "@/lib/auth";
 import { getLegalSettings } from "@/lib/legal";
 import { resolveStoreUrl } from "@/lib/site";
 import ClubeNoPetApp from "@/components/ClubeNoPetApp";
+import { parseAppRoute } from "@/lib/app-route";
 
 export const dynamic = "force-dynamic";
 
 export default async function AppPage({
   searchParams,
 }: {
-  searchParams: Promise<{ tab?: string; petId?: string; section?: string }>;
+  searchParams: Promise<{ tab?: string; petId?: string; section?: string; petSection?: string; contaSection?: string; clubeSection?: string; upgrade?: string }>;
 }) {
   const [user, params, settings] = await Promise.all([
     getSessionUser({ allowRestricted: true }),
@@ -34,6 +35,7 @@ export default async function AppPage({
       initialTab={params?.tab}
       initialPetId={params?.petId}
       initialRgSection={params?.section}
+      initialRoute={parseAppRoute(new URLSearchParams(Object.entries(params ?? {}).filter((entry): entry is [string, string] => typeof entry[1] === "string")))}
     />
   );
 }

@@ -26,7 +26,9 @@ const panel = "space-y-3 rounded-2xl border border-[#533827]/10 bg-white p-4 sha
 const field = "min-h-11 w-full rounded-xl border border-[#533827]/20 bg-[#FAF7F2]/60 px-3 text-sm";
 const label = "mb-1 block text-sm font-semibold";
 
-export default function ContaTab({ email, name, onNameChange, onAccountDeleted, pets = [], showPlans = false }: { email: string; name?: string; onNameChange?: (nome: string) => void; onAccountDeleted: () => void; pets?: {id:string;name:string}[]; showPlans?: boolean }) {
+const contaSections = ["geral", "planos", "indicacoes", "notificacoes", "seguranca"];
+
+export default function ContaTab({ email, name, onNameChange, onAccountDeleted, pets = [], showPlans = false, initialSection, onSectionChange }: { email: string; name?: string; onNameChange?: (nome: string) => void; onAccountDeleted: () => void; pets?: {id:string;name:string}[]; showPlans?: boolean; initialSection?: string; onSectionChange?: (section: string) => void }) {
   const [settings, setSettings] = useState<AccountSettings>();
   const [loadError, setLoadError] = useState("");
   const [loadAttempt, setLoadAttempt] = useState(0);
@@ -47,12 +49,26 @@ export default function ContaTab({ email, name, onNameChange, onAccountDeleted, 
   const [profileError, setProfileError] = useState("");
   const [savingProfile, setSavingProfile] = useState(false);
   const [activeSection, setActiveSection] = useState<string>(() => {
+    if (initialSection && contaSections.includes(initialSection)) return initialSection;
     if (typeof window === "undefined") return "geral";
     const params = new URLSearchParams(window.location.search);
     if (params.get("upgrade") === "1") return "planos";
-    const section = params.get("section");
-    return section && ["planos", "indicacoes", "notificacoes", "seguranca"].includes(section) ? section : "geral";
+    const section = params.get("contaSection") || params.get("section");
+    return section && contaSections.includes(section) ? section : "geral";
   });
+
+  useEffect(() => {
+    if (initialSection && contaSections.includes(initialSection) && initialSection !== activeSection) {
+      setActiveSection(initialSection);
+    }
+    // Sincroniza apenas quando a prop muda (deep link/voltar/avançar).
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [initialSection]);
+
+  function changeSection(section: string) {
+    setActiveSection(section);
+    onSectionChange?.(section);
+  }
 
   useEffect(() => {
     const controller = new AbortController();
@@ -237,7 +253,7 @@ export default function ContaTab({ email, name, onNameChange, onAccountDeleted, 
         ariaLabel="Seções da conta"
         tabs={sections}
         activeId={activeSection}
-        onChange={setActiveSection}
+        onChange={changeSection}
       />
 
       <div role="tabpanel" id="conta-panel-geral" aria-labelledby="conta-tab-geral" hidden={activeSection !== "geral"} className="space-y-4">

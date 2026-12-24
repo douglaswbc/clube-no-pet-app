@@ -7,7 +7,7 @@ import { legalPaths } from "@/lib/terms";
 
 const inputClass = "mt-1 block w-full rounded-xl border border-[#533827]/20 bg-white px-3 py-2.5 text-[#533827]";
 
-export default function SignupForm({ referralCode = "", utmSource = "", utmMedium = "", utmCampaign = "", utmContent = "", utmTerm = "" }: { referralCode?: string; utmSource?: string; utmMedium?: string; utmCampaign?: string; utmContent?: string; utmTerm?: string }) {
+export default function SignupForm({ referralCode = "", utmSource = "", utmMedium = "", utmCampaign = "", utmContent = "", utmTerm = "", next }: { referralCode?: string; utmSource?: string; utmMedium?: string; utmCampaign?: string; utmContent?: string; utmTerm?: string; next?: string }) {
   const router = useRouter();
   const [email, setEmail] = useState("");
   const [confirming, setConfirming] = useState(false);
@@ -46,7 +46,7 @@ export default function SignupForm({ referralCode = "", utmSource = "", utmMediu
         return;
       }
       if (confirming) {
-        router.replace("/app?tab=rg");
+        router.replace(next ?? "/app?tab=rg");
         return;
       }
       setEmail(result.email);
@@ -119,7 +119,7 @@ export default function SignupForm({ referralCode = "", utmSource = "", utmMediu
           )}
         </form>
         <p className="mt-6 text-sm">
-          Já tem conta? <Link href="/login" className="font-semibold text-[#934620] underline">Entrar</Link>
+          Já tem conta? <Link href={`/login${next ? `?next=${encodeURIComponent(next)}` : ""}`} className="font-semibold text-[#934620] underline">Entrar</Link>
         </p>
       </div>
     </main>

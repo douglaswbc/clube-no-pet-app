@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { AlertTriangle, MapPin, PawPrint, Phone, Syringe } from "lucide-react";
+import { AlertTriangle, HeartHandshake, MapPin, PawPrint, Phone, Syringe } from "lucide-react";
 import { prisma } from "@/lib/prisma";
 import { formatCep } from "@/lib/pet-address";
 import { formatPetId, recoveryDialNumber } from "@/lib/pet-recovery";
@@ -41,6 +41,7 @@ export default async function FoundPetPage({ params }: { params: Promise<{ token
       emergencyPhone: true,
       lostMode: true,
       lostSince: true,
+      updatedAt: true,
       lostMessage: true,
       lastSeenAt: true,
       lastSeenNote: true,
@@ -129,6 +130,24 @@ export default async function FoundPetPage({ params }: { params: Promise<{ token
         </section>
       )}
 
+      <section aria-labelledby="found-pet-help" className="mb-4 rounded-3xl border border-[#8C9A76]/40 bg-[#F3F5EE] p-5 shadow-card">
+        <h2 id="found-pet-help" className="flex items-center gap-2 font-heading text-lg font-bold text-[#3F4A32]">
+          <HeartHandshake aria-hidden="true" className="h-5 w-5" />
+          Como ajudar
+        </h2>
+        <ul className="mt-2 list-decimal space-y-1 pl-5 text-sm text-[#3F4A32]">
+          <li>Mantenha o pet em um local seguro e ofereça água, sem forçar aproximação.</li>
+          <li>Não persiga o animal; aproxime-se com calma e voz baixa.</li>
+          <li>Se não encontrar o tutor, leve-o a um veterinário para verificar o microchip.</li>
+        </ul>
+        {contacts.length === 0 && (
+          <p className="mt-2 text-sm text-[#3F4A32]">
+            O tutor não compartilhou contatos públicos nesta identificação. O veterinário também pode ajudar a
+            localizar a família pelo microchip.
+          </p>
+        )}
+      </section>
+
       <section className="rounded-3xl border border-[#533827]/15 bg-white p-6 shadow-card sm:p-8">
         <div className="mb-5 flex h-12 w-12 items-center justify-center rounded-2xl bg-[#F8ECE3] text-[#934620]">
           <PawPrint aria-hidden="true" className="h-6 w-6" />
@@ -138,6 +157,9 @@ export default async function FoundPetPage({ params }: { params: Promise<{ token
         <p className="mt-2 text-sm text-[#533827]/80">
           {pet.species}
           {pet.breed && ` · ${pet.breed}`} · RG Nº {formatPetId(pet.id)}
+        </p>
+        <p className="mt-1 text-xs text-[#533827]/65">
+          Identificação atualizada em {pet.updatedAt.toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" })}.
         </p>
 
         {contacts.length > 0 && (

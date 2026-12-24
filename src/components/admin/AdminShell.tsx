@@ -1,8 +1,8 @@
 "use client";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useRef, useState, type ReactNode } from "react";
-import { Menu, X, LogOut, PawPrint } from "lucide-react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { ChevronDown, Menu, Search, X, LogOut, PawPrint } from "lucide-react";
 import { notify } from "@/lib/toast";
 import { requestJson } from "./shared";
 import { canAdmin, type AdminRole, type AdminPermission } from "@/lib/admin-permissions";
@@ -22,6 +22,8 @@ const groups = [
     links: [
       ["/admin/usuarios", "Usuários"],
       ["/admin/pets", "Pets"],
+      ["/admin/tags", "Tags"],
+      ["/admin/produtos", "Produtos"],
       ["/admin/assinaturas", "Assinaturas"],
       ["/admin/planos", "Planos e permissões"],
       ["/admin/financeiro", "Financeiro"],
@@ -54,34 +56,107 @@ export default function AdminShell({ email, role, children }: { email: string; r
   const drawer = useRef<HTMLDialogElement>(null);
   const [busy, setBusy] = useState(false);
   const [open, setOpen] = useState(false);
-  const title = groups.flatMap((group) => group.links).find(([href]) => href === pathname)?.[1] || "Administração";
+  const [menuQuery, setMenuQuery] = useState("");
+  const [collapsed, setCollapsed] = useState<Record<string, boolean>>(() => {
+    if (typeof window === "undefined") return {};
+    try { return JSON.parse(window.localStorage.getItem("admin-menu-collapsed") || "{}") as Record<string, boolean>; } catch { return {}; }
+  });
+  const [badges, setBadges] = useState<{ commissionsPending: number; subscriptionsPastDue: number }>({ commissionsPending: 0, subscriptionsPastDue: 0 });
+
+  useEffect(() => {
+    let active = true;
+    fetch("/api/admin/nav-badges", { cache: "no-store" })
+      .then(async (response) => { if (response.ok && active) setBadges(await response.json()); })
+      .catch(() => undefined);
+    return () => { active = false; };
+  }, []);
+
+  const allLinks = groups.flatMap((group) => group.links);
+  const activeHref = [...allLinks]
+    .filter(([href]) => pathname === href || pathname.startsWith(href + "/"))
+    .sort((a, b) => b[0].length - a[0].length)[0]?.[0];
+  const title = allLinks.find(([href]) => href === activeHref)?.[1] || "Administração";
+  const badgeFor = (href: string) =>
+    href === "/admin/afiliados" ? badges.commissionsPending : href === "/admin/assinaturas" ? badges.subscriptionsPastDue : 0;
+
+  function toggleGroup(label: string) {
+    setCollapsed((current) => {
+      const next = { ...current, [label]: !current[label] };
+      try { window.localStorage.setItem("admin-menu-collapsed", JSON.stringify(next)); } catch { /* armazenamento indisponível */ }
+      return next;
+    });
+  }
   function closeMenu() {
     drawer.current?.close();
     setOpen(false);
   }
   function navigation() {
+    const query = menuQuery.trim().toLowerCase();
+    const visibleGroups = groups
+      .map((group) => ({
+        ...group,
+        links: group.links.filter(([href, label]) =>
+          (!routePermissions[href] || canAdmin(role, routePermissions[href])) &&
+          (!query || label.toLowerCase().includes(query)),
+        ),
+      }))
+      .filter((group) => group.links.length);
     return (
       <nav aria-label="Módulos administrativos" className="space-y-5">
-        {groups.map(group=>({...group,links:group.links.filter(([href])=>!routePermissions[href] || canAdmin(role,routePermissions[href]))})).filter(group=>group.links.length).map((group) => (
-          <div key={group.label}>
-            <p className="mb-1 px-3 text-xs font-bold uppercase tracking-wider text-[#533827]/65">{group.label}</p>
-            <ul className="space-y-1">
-              {group.links.map(([href, label]) => (
-                <li key={href}>
-                  <Link
-                    href={href}
-                    prefetch={false}
-                    aria-current={pathname === href ? "page" : undefined}
-                    onClick={closeMenu}
-                    className={`block rounded-xl px-3 py-3 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 ${pathname === href ? "bg-[#934620] text-white" : "hover:bg-[#F8ECE3]"}`}
-                  >
-                    {label}
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </div>
-        ))}
+        <div className="relative">
+          <Search aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#533827]/50" />
+          <input
+            type="search"
+            value={menuQuery}
+            onChange={(event) => setMenuQuery(event.target.value)}
+            placeholder="Buscar no menu…"
+            aria-label="Buscar no menu administrativo"
+            className="min-h-11 w-full rounded-xl border border-[#533827]/20 bg-[#FAF7F2]/60 py-2 pl-9 pr-3 text-sm"
+          />
+        </div>
+        {visibleGroups.map((group) => {
+          const isCollapsed = !query && Boolean(collapsed[group.label]);
+          return (
+            <div key={group.label}>
+              <button
+                type="button"
+                aria-expanded={!isCollapsed}
+                onClick={() => toggleGroup(group.label)}
+                className="mb-1 flex w-full items-center justify-between rounded-lg px-3 py-1 text-xs font-bold uppercase tracking-wider text-[#533827]/65 hover:bg-[#FAF7F2]"
+              >
+                {group.label}
+                <ChevronDown aria-hidden="true" className={`h-4 w-4 transition-transform ${isCollapsed ? "-rotate-90" : ""}`} />
+              </button>
+              {!isCollapsed && (
+                <ul className="space-y-1">
+                  {group.links.map(([href, label]) => {
+                    const badge = badgeFor(href);
+                    const isActive = href === activeHref;
+                    return (
+                      <li key={href}>
+                        <Link
+                          href={href}
+                          prefetch={false}
+                          aria-current={isActive ? "page" : undefined}
+                          onClick={closeMenu}
+                          className={`flex items-center justify-between gap-2 rounded-xl px-3 py-3 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 ${isActive ? "bg-[#934620] text-white" : "hover:bg-[#F8ECE3]"}`}
+                        >
+                          <span>{label}</span>
+                          {badge > 0 && (
+                            <span className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${isActive ? "bg-white/25 text-white" : "bg-[#F8ECE3] text-[#934620]"}`} aria-label={`${badge} pendente(s)`}>
+                              {badge > 99 ? "99+" : badge}
+                            </span>
+                          )}
+                        </Link>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+            </div>
+          );
+        })}
+        {visibleGroups.length === 0 && <p className="px-3 text-sm text-[#533827]/70">Nenhum item encontrado.</p>}
       </nav>
     );
   }
@@ -163,7 +238,10 @@ export default function AdminShell({ email, role, children }: { email: string; r
             </nav>
           </div>
           <div className="flex min-w-0 flex-wrap items-center gap-3">
-            <p className="max-w-64 break-all text-xs">{email}</p>
+            <div className="min-w-0">
+              <p className="max-w-64 break-all text-xs">{email}</p>
+              <p className="text-[11px] font-semibold uppercase tracking-wide text-[#533827]/60">{role}</p>
+            </div>
             <button
               type="button"
               disabled={busy}

@@ -41,6 +41,17 @@ export default async function TagPage({ params }: { params: Promise<{ token: str
     redirect("/encontrado/" + tag.pet.recoveryToken);
   }
 
+  if (tag.status === "linked") {
+    return (
+      <main className="mx-auto max-w-lg px-4 py-10">
+        <div className="club-card space-y-3">
+          <h1 className="font-heading text-2xl font-bold text-brand-brown">Identificação desativada</h1>
+          <p className="text-sm text-[#533827]/80">Esta tag está vinculada a um pet, mas o tutor desativou a identificação pública dela. Se você encontrou um pet, procure outro canal de contato na coleira, leve o animal a um local seguro e, se possível, a um veterinário para verificar o microchip.</p>
+        </div>
+      </main>
+    );
+  }
+
   // Not linked/activated yet: no personal data.
   return (
     <main className="mx-auto max-w-lg px-4 py-10">
