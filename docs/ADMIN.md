@@ -17,8 +17,9 @@ O painel usa rotas próprias e um layout comum em `src/app/admin/layout.tsx`. `A
 | `/admin/financeiro` | MRR/ARR/ARPU conhecido por contratos atuais (BRL), com limitações explícitas; sem Conciliação de caixa |
 | `/admin/tags` | Lotes, emissão, estados, transferência assistida, impressão e QR das tags |
 | `/admin/produtos` | Catálogo de produtos físicos, digitais e serviços |
-| `/admin/parceiros` | Cadastro, código de indicação, QR do link, vínculo com tags e relatório agregado sem PII |
+| `/admin/parceiros` | Abas Parceiros/Cadastro/Relatório: cadastro comercial, responsável (conta do parceiro), código de indicação, QR do link, vínculo com tags e relatório agregado sem PII |
 | `/admin/beneficios` | Catálogo de benefícios, elegibilidade, validade e acompanhamento de resgates |
+| `/admin/afiliados` | Programa de afiliados em abas: visão geral, afiliados (parceiros e responsáveis), comissões (repasse manual e CSV), atribuição agregada e correções auditadas de vínculo de indicação |
 | `/admin/campanhas` | Campanhas por UTM, vínculo opcional a parceiro e cadastros atribuídos |
 | `/admin/notificacoes` | Central de envios: filtros por canal/categoria/tipo/status/data, histórico, falhas, reprocessamento, execução de lembretes e retenção, e comunicação em massa segmentada com confirmação |
 | `/admin/emails` | Modelos de e-mail: visualização, edição, pré-visualização, teste, restauração do padrão e validação das variáveis permitidas |

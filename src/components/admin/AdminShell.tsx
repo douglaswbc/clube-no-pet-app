@@ -11,7 +11,7 @@ import { AdminRoleContext } from "./AdminAccess";
 const routePermissions: Record<string,AdminPermission> = {
   "/admin":"overview.read", "/admin/analytics":"metrics.read", "/admin/usuarios":"users.read", "/admin/pets":"pets.read", "/admin/assinaturas":"billing.read",
   "/admin/planos":"plans.read", "/admin/financeiro":"finance.read", "/admin/tags":"tags.read", "/admin/produtos":"products.read", "/admin/notificacoes":"communication.write", "/admin/emails":"communication.write",
-  "/admin/parceiros":"partners.read", "/admin/beneficios":"benefits.read", "/admin/campanhas":"affiliates.read",
+  "/admin/parceiros":"partners.read", "/admin/beneficios":"benefits.read", "/admin/afiliados":"affiliates.read", "/admin/campanhas":"affiliates.read",
   "/admin/documentos":"legal.read", "/admin/integracoes":"integrations.read", "/admin/monitoramento":"monitoring.read", "/admin/auditoria":"audit.read",
 };
 
@@ -27,7 +27,8 @@ const groups = [
       ["/admin/financeiro", "Financeiro"],
       ["/admin/parceiros", "Parceiros"],
       ["/admin/beneficios", "Benefícios"],
-      ["/admin/campanhas", "Campanhas e afiliados"],
+      ["/admin/afiliados", "Afiliados"],
+      ["/admin/campanhas", "Campanhas"],
     ],
   },
   {

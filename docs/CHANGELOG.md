@@ -17,6 +17,11 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). 
 
 ### Migração de cobrança e indicações (em andamento)
 - Assinaturas do Mercado Pago (`preapproval`) com webhook validado por HMAC e recurso reconsultado na API.
+- Checkout dinâmico ao escolher o plano: assinatura `pending` com `payer_email` da sessão, `init_point` gerado por contratação, reutilização da pendente por 24h, renovação para assinatura vencida e links fixos de checkout apenas como legado opcional.
+- Upgrade/downgrade na aba Conta: troca entre planos pagos na próxima renovação mantendo a periodicidade, retorno ao Essencial cancelando cobranças futuras sem apagar dados, e reorganização da conta em abas (Geral, Plano e cobrança, Indicações, Notificações, Segurança e dados).
+- Indicação por URL compartilhável (`/cadastro?ref=...`) com associação pendente já no cadastro, reaproveitada automaticamente no primeiro checkout; botão de assinar independente do código de indicação e diagnóstico do checkout com código de suporte.
+- Vínculo único e permanente de indicação (tutor ou parceiro): código preenchido e travado nos planos, vínculo manual concluído na hora, comissão do parceiro na primeira cobrança aprovada e correção somente pelo admin com auditoria.
+- `/afiliados` com área logada (link, QR e métricas) e admin reorganizado: **Afiliados** separado de **Campanhas**, com comissões e atribuição; Parceiros em abas com responsável vinculado.
 - Credenciais de integração (Mercado Pago, WhatsApp e Resend) editáveis no painel, cifradas com AES-256-GCM.
 - Programa de indicação entre tutores com código pessoal, recompensa de 30 dias para as duas partes e revogação em estorno.
 - Página de integrações reorganizada em abas por provedor.

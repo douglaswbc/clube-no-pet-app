@@ -5,6 +5,7 @@ import { accountEmailSchema } from "@/lib/account-form";
 import { prisma } from "@/lib/prisma";
 import { persistentRateLimit } from "@/lib/rate-limit";
 import { recordAcquisitionLead } from "@/lib/acquisition";
+import { linkReferralCode } from "@/lib/referral-link";
 
 const signupSchema = z.object({
   email: accountEmailSchema,
@@ -123,6 +124,11 @@ export async function POST(request: NextRequest) {
         });
       } catch {
         console.error("Falha ao registrar a origem de aquisição.");
+      }
+      try {
+        if (parsed.data.referralCode) await linkReferralCode({ userId, code: parsed.data.referralCode });
+      } catch {
+        console.error("Falha ao registrar a indicação pendente.");
       }
     }
 

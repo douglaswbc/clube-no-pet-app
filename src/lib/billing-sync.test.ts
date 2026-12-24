@@ -1,6 +1,6 @@
 ﻿import assert from "node:assert/strict";
 import test from "node:test";
-import { nextBillingState, type BillingSnapshot } from "./billing-sync";
+import { nextBillingState, pendingPlanApplies, type BillingSnapshot } from "./billing-sync";
 
 const start = Date.UTC(2026, 0, 10);
 const day = 86_400_000;
@@ -112,4 +112,25 @@ test("renovação posterior substitui o período pago", () => {
   );
   assert.equal(renewed.status, "active");
   assert.equal(renewed.paidUntil?.getTime(), start + 60 * day);
+});
+
+test("mudança agendada só vale na cobrança aprovada da data efetiva", () => {
+  const current = { pendingPlanId: "plan-familia", pendingEffectiveAt: new Date(start + 30 * day) };
+  assert.equal(
+    pendingPlanApplies(current, { status: "approved", periodAt: new Date(start + 30 * day) }),
+    true,
+  );
+  assert.equal(
+    pendingPlanApplies(current, { status: "approved", periodAt: new Date(start + 29 * day) }),
+    false,
+  );
+  assert.equal(
+    pendingPlanApplies(current, { status: "refunded", periodAt: new Date(start + 30 * day) }),
+    false,
+  );
+  assert.equal(pendingPlanApplies(null, { status: "approved", periodAt: new Date(start) }), false);
+  assert.equal(
+    pendingPlanApplies({ pendingPlanId: "plan-plus", pendingEffectiveAt: null }, { status: "approved", periodAt: new Date(start) }),
+    true,
+  );
 });

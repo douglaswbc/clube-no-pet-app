@@ -14,6 +14,7 @@ import {
   mercadopagoSubscriptionSnapshot,
 } from "@/lib/mercadopago";
 import { qualifyReferralForIntent, reverseReferralForPayment } from "@/lib/referral";
+import { qualifyPartnerCommissionForIntent, reversePartnerCommissionForPayment } from "@/lib/referral-link";
 import type { BillingSnapshot } from "@/lib/billing-sync";
 
 const maxBytes = 64 * 1024;
@@ -128,6 +129,9 @@ export async function POST(request: NextRequest) {
       await qualifyReferralForIntent(intent.id, snapshot.payment.id).catch((error) => {
         console.error("Falha ao recompensar indicação.", error instanceof Error ? error.message : undefined);
       });
+      await qualifyPartnerCommissionForIntent(intent.id, snapshot.payment.id, snapshot.offerAmountCents).catch((error) => {
+        console.error("Falha ao registrar comissão do parceiro.", error instanceof Error ? error.message : undefined);
+      });
       if (snapshot.email) {
         try {
           await deliverAccountCode(snapshot.email, "activation", "purchase");
@@ -139,6 +143,9 @@ export async function POST(request: NextRequest) {
     } else if (snapshot.payment.status === "refunded" || snapshot.payment.status === "charged_back") {
       await reverseReferralForPayment(snapshot.payment.id).catch((error) => {
         console.error("Falha ao reverter indicação.", error instanceof Error ? error.message : undefined);
+      });
+      await reversePartnerCommissionForPayment(snapshot.payment.id).catch((error) => {
+        console.error("Falha ao reverter comissão do parceiro.", error instanceof Error ? error.message : undefined);
       });
     }
   }

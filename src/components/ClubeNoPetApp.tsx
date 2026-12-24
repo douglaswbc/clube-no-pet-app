@@ -24,7 +24,7 @@ import PasseioTab from "@/components/tabs/PasseioTab";
 import PetiscosTab from "@/components/tabs/PetiscosTab";
 import BeneficiosTab from "@/components/tabs/BeneficiosTab";
 import ContaTab from "@/components/tabs/ContaTab";
-import AccountPlans from "@/components/AccountPlans";
+
 import { notify } from "@/lib/toast";
 import { needsTermsAcceptance } from "@/lib/terms";
 
@@ -418,15 +418,13 @@ export default function ClubeNoPetApp({
           </div>
         )}
         {activeTab === "conta" || user.membership?.allowed === false ? (
-          <div className="space-y-4">
-            {showPlans && <AccountPlans />}
-            <ContaTab
-              email={user.email}
-              name={user.nome}
-              onNameChange={(nome) => setUser((current) => (current ? { ...current, nome } : current))}
-              onAccountDeleted={handleAccountDeleted}
-            />
-          </div>
+          <ContaTab
+            email={user.email}
+            name={user.nome}
+            onNameChange={(nome) => setUser((current) => (current ? { ...current, nome } : current))}
+            onAccountDeleted={handleAccountDeleted}
+            showPlans={showPlans}
+          />
         ) : loadingData ? (
           <div className="rounded-2xl bg-white p-8 text-center shadow-xs border border-[#533827]/10">
             <div className="mx-auto h-10 w-10 rounded-full border-2 border-[#C86432] border-t-transparent animate-spin mb-3" />

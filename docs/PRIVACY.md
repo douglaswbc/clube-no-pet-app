@@ -14,7 +14,8 @@ Razão social, CNPJ, endereço e e-mail do encarregado (DPO) vêm de `LegalSetti
 | Pets e tutores | nome do pet, espécie, raça, nascimento, peso, foto, endereço opcional, contatos | Identificação e recuperação | `Pet`, `PetTutor`, `PetEmergencyInfo` |
 | Saúde | vacinas, pesos, lembretes, anexos | Histórico do tutor | `Vaccination`, `WeightEntry`, `HealthReminder`, disco privado |
 | Identificação pública | token de recuperação, blocos autorizados (contato, emergência, vacinas, observações, endereço) | Reencontro do pet | `Pet`, `PetSighting` |
-| Assinatura | e-mail da compra, status, período pago, IDs do provedor | Acesso e obrigação legal | `BillingSubscription`, `BillingEvent` |
+| Assinatura | e-mail da compra, status, período pago, plano contratado e plano agendado em troca futura, IDs do provedor | Acesso e obrigação legal | `BillingSubscription`, `BillingEvent` |
+| Indicação e comissão de parceiro | código vinculado (tutor ou parceiro), indicador/parceiro, intenção e pagamento de origem, valor/percentual da comissão | Execução do programa de indicação/afiliados | `Referral`, `AcquisitionLead`, `PartnerCommission` |
 | Notificações | preferências, avisos internos, logs com destinatário mascarado, endpoint push | Comunicação consentida | `Notification*`, `PushSubscription` |
 | Atribuição | UTMs, código de indicação, campanha/parceiro, caminho | Medir aquisição sem PII | `AcquisitionLead`, `TagEvent.metadata` |
 | Segurança | IP, agente do navegador, sessões, auditoria administrativa | Prevenção a fraude e abuso | `UserSession`, `AdminSession`, `AdminAuditLog`, `RateLimitBucket` (chave com hash) |

@@ -7,6 +7,7 @@ import { prisma } from "@/lib/prisma";
 import { persistentRateLimit } from "@/lib/rate-limit";
 import { setSessionCookie, signSessionToken, startUserSession } from "@/lib/auth";
 import { recordAcquisitionLead } from "@/lib/acquisition";
+import { linkReferralCode } from "@/lib/referral-link";
 import { hashPassword } from "@/lib/password";
 import { termsVersion } from "@/lib/terms";
 
@@ -92,6 +93,12 @@ export async function POST(request: NextRequest) {
     } catch {
       // Atribuição é complementar e nunca impede a confirmação da conta.
       console.error("Falha ao registrar a origem de aquisição.");
+    }
+
+    try {
+      if (parsed.data.referralCode) await linkReferralCode({ userId: user.id, code: parsed.data.referralCode });
+    } catch {
+      console.error("Falha ao registrar a indicação pendente.");
     }
 
     const membership = await getMembership(email, "automatic", false);

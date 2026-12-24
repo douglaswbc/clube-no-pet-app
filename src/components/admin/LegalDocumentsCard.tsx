@@ -83,11 +83,11 @@ export default function LegalDocumentsCard({
     { field: "jurisdiction", label: "Cidade/UF do foro", placeholder: "São Paulo/SP" },
   ];
 
+  // Links fixos de checkout são legados e opcionais: o checkout do Mercado
+  // Pago é gerado dinamicamente a partir do preço do plano ao assinar.
   const offerMissing = [
     data.settings.priceMonthlyCents <= 0 ? "preço do mensal" : null,
     data.settings.priceAnnualCents <= 0 ? "preço do anual" : null,
-    !data.settings.checkoutMonthlyUrl.trim() ? "link do mensal" : null,
-    !data.settings.checkoutAnnualUrl.trim() ? "link do anual" : null,
     !data.settings.affiliateUrl.trim() ? "link de afiliados" : null,
   ].filter((item): item is string => Boolean(item));
 
@@ -283,7 +283,7 @@ export default function LegalDocumentsCard({
           <div className="mt-3 grid gap-3">
             <div>
               <label htmlFor="offer-monthly-url" className="mb-1 block text-xs font-semibold text-[#533827]">
-                Link do plano mensal
+                Link do plano mensal (legado, opcional)
               </label>
               <input
                 id="offer-monthly-url"
@@ -296,7 +296,7 @@ export default function LegalDocumentsCard({
             </div>
             <div>
               <label htmlFor="offer-annual-url" className="mb-1 block text-xs font-semibold text-[#533827]">
-                Link do plano anual
+                Link do plano anual (legado, opcional)
               </label>
               <input
                 id="offer-annual-url"
@@ -307,7 +307,7 @@ export default function LegalDocumentsCard({
                 onChange={(event) => update("checkoutAnnualUrl", event.target.value)}
               />
               <p className="mt-1 text-[11px] text-[#533827]/65">
-                Vazio usa o link do mensal, para nenhum botão ficar sem destino.
+                Legado: usado só sem o catálogo dinâmico. Com planos ativos, o checkout do Mercado Pago é gerado ao clicar em assinar, a partir do preço cadastrado.
               </p>
             </div>
           </div>

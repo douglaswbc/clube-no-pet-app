@@ -107,9 +107,11 @@ Rotas que retornam dados sob `404` usam a mesma resposta para “não existe” 
 | `/api/account` | GET, DELETE | GET: `{ hasPassword, renewalUrl, membership, termsAcceptedAt, termsVersion }`. DELETE: `{ currentPassword }`; exige senha pessoal e remove a conta. |
 | `/api/account/password` | PATCH | `{ currentPassword, newPassword }` (com senha) ou `{ setupCode, newPassword }` (primeiro acesso). |
 | `/api/account/profile` | PATCH | `{ nome }` (1–120 caracteres). Atualiza o nome do titular. A troca de e-mail não é feita por aqui. |
-| `/api/account/plan` | GET | Plano atual, origem, validade, limites, catálogo público, assinatura e histórico resumido. `404` se o catálogo estiver desabilitado. |
-| `/api/billing/checkout` | POST | `{ planId, interval: "month"\|"year", referralCode? }`. Cria uma `BillingIntent` e uma assinatura no Mercado Pago; devolve `{ checkoutUrl, provider }`. Sem Mercado Pago configurado, responde `503`. |
-| `/api/referrals` | GET | Código pessoal de indicação (`NP-XXXXXX`) e contagens de indicações pendentes, recompensadas e revertidas. |
+| `/api/account/plan` | GET | Plano atual, origem, validade, limites, catálogo público, assinatura (com plano agendado, quando houver) e histórico resumido. `404` se o catálogo estiver desabilitado. |
+| `/api/billing/checkout` | POST | Sessão obrigatória (`allowRestricted`, inclusive assinatura vencida; conta suspensa retorna `403`). `{ planId, interval: "month"\|"year", referralCode? }`. Cria uma `BillingIntent` e uma assinatura `pending` (`payer_email` da sessão, `external_reference` = intenção) no Mercado Pago; devolve `{ checkoutUrl, provider }` com o `init_point` dinâmico. Intenção pendente equivalente reutilizada em até 24h; assinatura vigente retorna `409`. Sem `referralCode`, usa a indicação pendente do cadastro pela URL. Sem Mercado Pago configurado ou sem URL pública HTTPS válida em produção, responde `503`; sem `FREEMIUM_PREVIEW_ENABLED=true`, responde `404`. Falha do provedor responde `502` com código de suporte. |
+| `/api/account/plan-change` | POST | Sessão obrigatória (`allowRestricted`; conta suspensa `403`). `{ targetPlanId }` para quem já tem assinatura vigente. Entre pagos, mantém periodicidade, altera o valor no Mercado Pago e agenda o plano para a próxima renovação; para o plano padrão, cancela as cobranças futuras mantendo o acesso até `paidUntil`. Sem assinatura vigente, retorna `409` (usar o checkout). |
+| `/api/referrals` | GET | Código pessoal de indicação (`NP-XXXXXX`), contagens e `linked` (código de tutor ou parceiro já vinculado à conta, permanente). |
+| `/api/account/referral-link` | POST | `{ code }`. Conclui o vínculo permanente do código informado (tutor ou parceiro). Código divergente do já vinculado retorna `409`; autoindicação/código inválido retorna `400`. |
 | `/api/account/export` | GET | Exportação LGPD em JSON (cadastro, pets/tutores, saúde, assinatura, termos, WhatsApp, preferências, avisos, tags, benefícios, atribuição e sessões). Limite 3/h. |
 | `/api/account/sessions` | GET, DELETE | GET: sessões ativas com indicação da atual. DELETE: revoga todas e cria uma nova sessão. |
 | `/api/account/terms` | POST | Registra o aceite da versão atual dos termos para a conta autenticada. |
@@ -185,8 +187,12 @@ Toda rota administrativa exige sessão administrativa válida; a permissão indi
 | `/api/admin/partners/[id]/report` | GET | `partners.read` | Relatório agregado: leads, campanhas, resgates, benefícios e tags; sem PII. |
 | `/api/admin/benefits` | GET, POST | `benefits.read`, `benefits.write` | Lista/cria benefícios. |
 | `/api/admin/benefits/[id]` | PATCH | `benefits.write` | Edita o benefício. |
-| `/api/admin/campaigns` | GET, POST, PATCH | `affiliates.read`, `affiliates.write` | Lista/cria/edita campanhas de afiliados e parceiros. |
+| `/api/admin/campaigns` | GET, POST, PATCH | `affiliates.read`, `affiliates.write` | Lista/cria/edita campanhas UTM (com parceiro opcional). |
 | `/api/admin/attribution` | GET | `affiliates.read` | Contagens agregadas de aquisição, ativações, assinaturas, tags e resgates. |
+| `/api/admin/affiliates` | GET | `affiliates.read` | Visão do programa: parceiros (com responsável), atribuições e comissões recentes; totais agregados. |
+| `/api/admin/affiliates/users` | GET | `affiliates.read` | Busca curta de contas (`?q=`) para responsável do parceiro e correção de vínculo. |
+| `/api/admin/affiliates/commissions/[id]` | PATCH | `affiliates.write` | Atualiza o repasse da comissão (`pending`, `paid` ou `reversed`, com observação opcional) e registra auditoria. |
+| `/api/admin/affiliates/referral-link` | POST | `affiliates.write` | `{ userId, code, reason }`. Corrige o vínculo de indicação do tutor com auditoria; indicação já recompensada retorna `409`. |
 | `/api/admin/notifications` | GET, POST | `communication.read`, `communication.write` | Central com filtros e reprocessamento de falhas (auditado). |
 | `/api/admin/notifications/send` | POST | `communication.write` | Envio em massa para opt-in de marketing ou até 50 contas, com confirmação literal `ENVIAR`; sem WhatsApp em massa. |
 | `/api/admin/email-templates` | GET, PUT | `communication.read`, `communication.write` | Lista/edita/ativa/restaura modelos e valida variáveis. |

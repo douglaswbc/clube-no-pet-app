@@ -3,9 +3,11 @@
 import { notify } from "@/lib/toast";
 import { confirmAction } from "@/components/ConfirmDialog";
 import { useEffect, useState, type FormEvent } from "react";
-import { CreditCard, Download, ExternalLink, FileText, KeyRound, MonitorSmartphone, Trash2 } from "lucide-react";
+import { Bell, CreditCard, Download, ExternalLink, FileText, Gift, KeyRound, MonitorSmartphone, ShieldCheck, Trash2, User } from "lucide-react";
 import { changePasswordSchema, deleteAccountSchema, setupPasswordSchema } from "@/lib/account-form";
 import InstallAppCard from "@/components/InstallAppCard";
+import SectionTabs from "@/components/SectionTabs";
+import AccountPlans from "@/components/AccountPlans";
 import NotificationPreferencesCard from "@/components/tabs/NotificationPreferencesCard";
 import NotificationsInboxCard from "@/components/tabs/NotificationsInboxCard";
 import ReferralCard from "@/components/tabs/ReferralCard";
@@ -24,7 +26,7 @@ const panel = "space-y-3 rounded-2xl border border-[#533827]/10 bg-white p-4 sha
 const field = "min-h-11 w-full rounded-xl border border-[#533827]/20 bg-[#FAF7F2]/60 px-3 text-sm";
 const label = "mb-1 block text-sm font-semibold";
 
-export default function ContaTab({ email, name, onNameChange, onAccountDeleted, pets = [] }: { email: string; name?: string; onNameChange?: (nome: string) => void; onAccountDeleted: () => void; pets?: {id:string;name:string}[] }) {
+export default function ContaTab({ email, name, onNameChange, onAccountDeleted, pets = [], showPlans = false }: { email: string; name?: string; onNameChange?: (nome: string) => void; onAccountDeleted: () => void; pets?: {id:string;name:string}[]; showPlans?: boolean }) {
   const [settings, setSettings] = useState<AccountSettings>();
   const [loadError, setLoadError] = useState("");
   const [loadAttempt, setLoadAttempt] = useState(0);
@@ -44,6 +46,13 @@ export default function ContaTab({ email, name, onNameChange, onAccountDeleted, 
   const [profileName, setProfileName] = useState(name ?? "");
   const [profileError, setProfileError] = useState("");
   const [savingProfile, setSavingProfile] = useState(false);
+  const [activeSection, setActiveSection] = useState<string>(() => {
+    if (typeof window === "undefined") return "geral";
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("upgrade") === "1") return "planos";
+    const section = params.get("section");
+    return section && ["planos", "indicacoes", "notificacoes", "seguranca"].includes(section) ? section : "geral";
+  });
 
   useEffect(() => {
     const controller = new AbortController();
@@ -187,7 +196,6 @@ export default function ContaTab({ email, name, onNameChange, onAccountDeleted, 
       setDeleteError(parsed.error.issues[0].message);
       return;
     }
-
     setDeleting(true);
     try {
       const response = await fetch("/api/account", {
@@ -209,6 +217,14 @@ export default function ContaTab({ email, name, onNameChange, onAccountDeleted, 
     }
   }
 
+  const sections = [
+    { id: "geral", label: "Geral", icon: User },
+    { id: "planos", label: "Plano e cobrança", icon: CreditCard },
+    { id: "indicacoes", label: "Indicações", icon: Gift },
+    { id: "notificacoes", label: "Notificações", icon: Bell },
+    { id: "seguranca", label: "Segurança e dados", icon: ShieldCheck },
+  ];
+
   return (
     <div className="space-y-4">
       <header>
@@ -216,84 +232,79 @@ export default function ContaTab({ email, name, onNameChange, onAccountDeleted, 
         <p className="mt-1 break-words text-sm text-[#533827]/75">{email}</p>
       </header>
 
-      <InstallAppCard />
+      <SectionTabs
+        idPrefix="conta"
+        ariaLabel="Seções da conta"
+        tabs={sections}
+        activeId={activeSection}
+        onChange={setActiveSection}
+      />
 
-      <section className={panel} aria-labelledby="account-profile-heading">
-        <h3 id="account-profile-heading" className="flex items-center gap-2 font-heading text-lg font-bold">
-          <FileText aria-hidden="true" className="h-5 w-5 text-[#934620]" />
-          Seus dados
-        </h3>
-        <form className="space-y-3" onSubmit={saveProfile} noValidate>
-          <div>
-            <label htmlFor="account-name" className={label}>Nome</label>
-            <input id="account-name" type="text" autoComplete="name" required maxLength={120}
-              className={field} value={profileName} onChange={(event) => setProfileName(event.target.value)} />
-          </div>
-          <div>
-            <span className={label}>E-mail</span>
-            <p className="break-words text-sm text-[#533827]/80">{email}</p>
-            <p className="mt-1 text-xs text-[#533827]/70">A troca de e-mail exige verificação do novo endereço e será habilitada em uma próxima atualização.</p>
-          </div>
-          {profileError && <p role="alert" className="text-sm text-[#934620]">{profileError}</p>}
-          <button type="submit" className="club-button club-button-primary" disabled={savingProfile}>
-            {savingProfile ? "Salvando…" : "Salvar dados"}
-          </button>
-        </form>
-      </section>
+      <div role="tabpanel" id="conta-panel-geral" aria-labelledby="conta-tab-geral" hidden={activeSection !== "geral"} className="space-y-4">
+        <InstallAppCard />
 
-      {!settings && (
-        <section className={panel}>
-          {loadError ? (
-            <>
-              <p role="alert" className="text-sm text-[#934620]">{loadError}</p>
-              <button type="button" className="club-button club-button-secondary" onClick={() => setLoadAttempt((attempt) => attempt + 1)}>Tentar novamente</button>
-            </>
-          ) : <p role="status" className="text-sm">Carregando as opções da conta…</p>}
+        <section className={panel} aria-labelledby="account-profile-heading">
+          <h3 id="account-profile-heading" className="flex items-center gap-2 font-heading text-lg font-bold">
+            <FileText aria-hidden="true" className="h-5 w-5 text-[#934620]" />
+            Seus dados
+          </h3>
+          <form className="space-y-3" onSubmit={saveProfile} noValidate>
+            <div>
+              <label htmlFor="account-name" className={label}>Nome</label>
+              <input id="account-name" type="text" autoComplete="name" required maxLength={120}
+                className={field} value={profileName} onChange={(event) => setProfileName(event.target.value)} />
+            </div>
+            <div>
+              <span className={label}>E-mail</span>
+              <p className="break-words text-sm text-[#533827]/80">{email}</p>
+              <p className="mt-1 text-xs text-[#533827]/70">A troca de e-mail exige verificação do novo endereço e será habilitada em uma próxima atualização.</p>
+            </div>
+            {profileError && <p role="alert" className="text-sm text-[#934620]">{profileError}</p>}
+            <button type="submit" className="club-button club-button-primary" disabled={savingProfile}>
+              {savingProfile ? "Salvando…" : "Salvar dados"}
+            </button>
+          </form>
         </section>
-      )}
 
-      {settings && (
-        <>
-          <section className={panel} aria-labelledby="account-password-heading">
-            <h3 id="account-password-heading" className="flex items-center gap-2 font-heading text-lg font-bold">
-              <KeyRound aria-hidden="true" className="h-5 w-5 text-[#934620]" />
-              {settings.hasPassword ? "Alterar senha" : "Definir senha pessoal"}
-            </h3>
-            <form className="space-y-3" onSubmit={savePassword} noValidate>
-              {settings.hasPassword ? (
-                <div>
-                  <label htmlFor="account-current-password" className={label}>Senha atual</label>
-                  <input id="account-current-password" type="password" autoComplete="current-password" required maxLength={128}
-                    className={field} value={currentPassword} onChange={(event) => setCurrentPassword(event.target.value)} />
-                </div>
-              ) : (
-                <div>
-                  <label htmlFor="account-setup-code" className={label}>Código individual de migração</label>
-                  <input id="account-setup-code" type="password" autoComplete="one-time-code" required
-                    className={field} value={setupCode} onChange={(event) => setSetupCode(event.target.value)}
-                    aria-describedby="account-setup-hint" />
-                  <p id="account-setup-hint" className="mt-1 text-xs text-[#533827]/75">Solicite o código individual ao responsável pelo Clube Nó Pet.</p>
-                </div>
-              )}
-              <div>
-                <label htmlFor="account-new-password" className={label}>Nova senha</label>
-                <input id="account-new-password" type="password" autoComplete="new-password" required maxLength={128}
-                  className={field} value={newPassword} onChange={(event) => setNewPassword(event.target.value)}
-                  aria-describedby="account-password-hint" />
-                <p id="account-password-hint" className="mt-1 text-xs text-[#533827]/75">Use pelo menos 12 caracteres.</p>
-              </div>
-              <div>
-                <label htmlFor="account-confirm-password" className={label}>Confirmar nova senha</label>
-                <input id="account-confirm-password" type="password" autoComplete="new-password" required maxLength={128}
-                  className={field} value={confirmPassword} onChange={(event) => setConfirmPassword(event.target.value)} />
-              </div>
-              {passwordError && <p role="alert" className="text-sm text-[#934620]">{passwordError}</p>}
-              <button type="submit" className="club-button club-button-primary" disabled={saving}>
-                {saving ? "Salvando…" : "Salvar senha"}
-              </button>
-            </form>
-          </section>
+        <section className={panel} aria-labelledby="account-documents-heading">
+          <h3 id="account-documents-heading" className="flex items-center gap-2 font-heading text-lg font-bold">
+            <FileText aria-hidden="true" className="h-5 w-5 text-[#934620]" />
+            Documentos e assinatura
+          </h3>
+          <p className="text-sm text-[#533827]/80">
+            Consulte as regras do serviço, o tratamento dos seus dados e como cancelar ou pedir reembolso.
+          </p>
+          <ul className="space-y-1.5 text-sm">
+            <li>
+              <a href={legalPaths.terms} target="_blank" rel="noopener noreferrer" className="font-semibold text-[#934620] underline">
+                Termos de Uso
+              </a>
+            </li>
+            <li>
+              <a href={legalPaths.privacy} target="_blank" rel="noopener noreferrer" className="font-semibold text-[#934620] underline">
+                Política de Privacidade
+              </a>
+            </li>
+            <li>
+              <a href={legalPaths.refund} target="_blank" rel="noopener noreferrer" className="font-semibold text-[#934620] underline">
+                Cancelamento e reembolso
+              </a>
+            </li>
+          </ul>
+          {settings && (
+            <p className="text-xs text-[#533827]/70">
+              {settings.termsAcceptedAt
+                ? `Aceite registrado em ${new Date(settings.termsAcceptedAt).toLocaleDateString("pt-BR")} (versão ${settings.termsVersion}).`
+                : "Aceite pendente. Use o aviso no topo do aplicativo para registrar."}
+            </p>
+          )}
+        </section>
+      </div>
 
+      <div role="tabpanel" id="conta-panel-planos" aria-labelledby="conta-tab-planos" hidden={activeSection !== "planos"}>
+        {showPlans ? (
+          <AccountPlans />
+        ) : settings ? (
           <section className={panel} aria-labelledby="account-subscription-heading">
             <h3 id="account-subscription-heading" className="flex items-center gap-2 font-heading text-lg font-bold">
               <CreditCard aria-hidden="true" className="h-5 w-5 text-[#934620]" />
@@ -312,121 +323,148 @@ export default function ContaTab({ email, name, onNameChange, onAccountDeleted, 
               </button>
             )}
           </section>
+        ) : (
+          <p role="status" className="text-sm">Carregando sua assinatura…</p>
+        )}
+      </div>
 
-          <section className={panel} aria-labelledby="account-privacy-heading">
-            <h3 id="account-privacy-heading" className="flex items-center gap-2 font-heading text-lg font-bold">
-              <Download aria-hidden="true" className="h-5 w-5 text-[#934620]" />
-              Privacidade e dados
-            </h3>
-            <p className="text-sm text-[#533827]/80">
-              Baixe uma cópia dos seus dados pessoais: conta, pets, tutores, lembretes, vacinas, pesos, checklist e favoritos.
-            </p>
-            <a href="/api/account/export" className="club-button club-button-secondary" download>
-              <Download aria-hidden="true" className="h-4 w-4" />
-              Baixar meus dados (JSON)
-            </a>
-          </section>
+      <div role="tabpanel" id="conta-panel-indicacoes" aria-labelledby="conta-tab-indicacoes" hidden={activeSection !== "indicacoes"}>
+        <ReferralCard />
+      </div>
 
-          <NotificationsInboxCard />
+      <div role="tabpanel" id="conta-panel-notificacoes" aria-labelledby="conta-tab-notificacoes" hidden={activeSection !== "notificacoes"} className="space-y-4">
+        <NotificationsInboxCard />
+        <NotificationPreferencesCard />
+      </div>
 
-          <NotificationPreferencesCard />
-
-          <ReferralCard />
-
-          <section className={panel} aria-labelledby="account-documents-heading">
-            <h3 id="account-documents-heading" className="flex items-center gap-2 font-heading text-lg font-bold">
-              <FileText aria-hidden="true" className="h-5 w-5 text-[#934620]" />
-              Documentos e assinatura
-            </h3>
-            <p className="text-sm text-[#533827]/80">
-              Consulte as regras do serviço, o tratamento dos seus dados e como cancelar ou pedir reembolso.
-            </p>
-            <ul className="space-y-1.5 text-sm">
-              <li>
-                <a href={legalPaths.terms} target="_blank" rel="noopener noreferrer" className="font-semibold text-[#934620] underline">
-                  Termos de Uso
-                </a>
-              </li>
-              <li>
-                <a href={legalPaths.privacy} target="_blank" rel="noopener noreferrer" className="font-semibold text-[#934620] underline">
-                  Política de Privacidade
-                </a>
-              </li>
-              <li>
-                <a href={legalPaths.refund} target="_blank" rel="noopener noreferrer" className="font-semibold text-[#934620] underline">
-                  Cancelamento e reembolso
-                </a>
-              </li>
-            </ul>
-            <p className="text-xs text-[#533827]/70">
-              {settings.termsAcceptedAt
-                ? `Aceite registrado em ${new Date(settings.termsAcceptedAt).toLocaleDateString("pt-BR")} (versão ${settings.termsVersion}).`
-                : "Aceite pendente. Use o aviso no topo do aplicativo para registrar."}
-            </p>
-          </section>
-
-          <section className={panel} aria-labelledby="account-sessions-heading">            <h3 id="account-sessions-heading" className="flex items-center gap-2 font-heading text-lg font-bold">
-              <MonitorSmartphone aria-hidden="true" className="h-5 w-5 text-[#934620]" />
-              Sessões ativas
-            </h3>
-            {sessionsError && <p role="alert" className="text-sm text-[#934620]">{sessionsError}</p>}
-            {!sessions ? (
-              <p role="status" className="text-sm">Carregando sessões…</p>
-            ) : sessions.length === 0 ? (
-              <p className="text-sm text-[#533827]/80">Nenhuma sessão ativa encontrada.</p>
-            ) : (
-              <ul className="space-y-2">
-                {sessions.map((session) => (
-                  <li key={session.id} className="rounded-xl border border-[#533827]/10 p-3 text-sm">
-                    <p className="flex flex-wrap items-center gap-2 font-semibold">
-                      <span className="break-words">{session.userAgent || "Dispositivo desconhecido"}</span>
-                      {session.current && (
-                        <span className="rounded-full bg-[#8C9A76]/20 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide">
-                          Esta sessão
-                        </span>
-                      )}
-                    </p>
-                    <p className="mt-1 text-xs text-[#533827]/70">
-                      Iniciada em {new Date(session.createdAt).toLocaleString("pt-BR")}
-                    </p>
-                  </li>
-                ))}
-              </ul>
-            )}
-            <button type="button" className="club-button club-button-secondary" onClick={() => void endOtherSessions()} disabled={endingSessions}>
-              <MonitorSmartphone aria-hidden="true" className="h-4 w-4" />
-              {endingSessions ? "Encerrando…" : "Sair dos outros dispositivos"}
-            </button>
-          </section>
-
-          <details className={panel}>
-            <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 py-1 font-heading text-lg font-bold text-[#934620]">
-              <Trash2 aria-hidden="true" className="h-5 w-5" />
-              Excluir conta
-            </summary>
-            <p className="text-sm">Esta ação é permanente e remove sua conta, seus pets, lembretes, anexos de vacinas e páginas de identificação por QR Code.</p>
-            <p className="text-sm text-[#533827]/80">Para cancelar uma cobrança recorrente, use a plataforma da assinatura.</p>
-            {settings.hasPassword ? (
-              <form onSubmit={deleteAccount} className="space-y-3" noValidate>
+      <div role="tabpanel" id="conta-panel-seguranca" aria-labelledby="conta-tab-seguranca" hidden={activeSection !== "seguranca"} className="space-y-4">
+        {settings ? (
+          <>
+            <section className={panel} aria-labelledby="account-password-heading">
+              <h3 id="account-password-heading" className="flex items-center gap-2 font-heading text-lg font-bold">
+                <KeyRound aria-hidden="true" className="h-5 w-5 text-[#934620]" />
+                {settings.hasPassword ? "Alterar senha" : "Definir senha pessoal"}
+              </h3>
+              <form className="space-y-3" onSubmit={savePassword} noValidate>
+                {settings.hasPassword ? (
+                  <div>
+                    <label htmlFor="account-current-password" className={label}>Senha atual</label>
+                    <input id="account-current-password" type="password" autoComplete="current-password" required maxLength={128}
+                      className={field} value={currentPassword} onChange={(event) => setCurrentPassword(event.target.value)} />
+                  </div>
+                ) : (
+                  <div>
+                    <label htmlFor="account-setup-code" className={label}>Código individual de migração</label>
+                    <input id="account-setup-code" type="password" autoComplete="one-time-code" required
+                      className={field} value={setupCode} onChange={(event) => setSetupCode(event.target.value)}
+                      aria-describedby="account-setup-hint" />
+                    <p id="account-setup-hint" className="mt-1 text-xs text-[#533827]/75">Solicite o código individual ao responsável pelo Clube Nó Pet.</p>
+                  </div>
+                )}
                 <div>
-                  <label htmlFor="account-delete-password" className={label}>Senha atual</label>
-                  <input id="account-delete-password" type="password" autoComplete="current-password" required maxLength={128}
-                    className={field} value={deletePassword} onChange={(event) => setDeletePassword(event.target.value)} />
+                  <label htmlFor="account-new-password" className={label}>Nova senha</label>
+                  <input id="account-new-password" type="password" autoComplete="new-password" required maxLength={128}
+                    className={field} value={newPassword} onChange={(event) => setNewPassword(event.target.value)}
+                    aria-describedby="account-password-hint" />
+                  <p id="account-password-hint" className="mt-1 text-xs text-[#533827]/75">Use pelo menos 12 caracteres.</p>
                 </div>
                 <div>
-                  <label htmlFor="account-delete-confirmation" className={label}>Digite EXCLUIR para confirmar</label>
-                  <input id="account-delete-confirmation" type="text" autoComplete="off" required
-                    className={field} value={confirmation} onChange={(event) => setConfirmation(event.target.value)} />
+                  <label htmlFor="account-confirm-password" className={label}>Confirmar nova senha</label>
+                  <input id="account-confirm-password" type="password" autoComplete="new-password" required maxLength={128}
+                    className={field} value={confirmPassword} onChange={(event) => setConfirmPassword(event.target.value)} />
                 </div>
-                {deleteError && <p role="alert" className="text-sm text-[#934620]">{deleteError}</p>}
-                <button type="submit" className="club-button club-button-primary" disabled={deleting}>
-                  {deleting ? "Excluindo…" : "Excluir minha conta"}
+                {passwordError && <p role="alert" className="text-sm text-[#934620]">{passwordError}</p>}
+                <button type="submit" className="club-button club-button-primary" disabled={saving}>
+                  {saving ? "Salvando…" : "Salvar senha"}
                 </button>
               </form>
-            ) : <p className="text-sm font-semibold">Defina sua senha pessoal para confirmar a exclusão.</p>}
-          </details>
-        </>
-      )}
+            </section>
+
+            <section className={panel} aria-labelledby="account-privacy-heading">
+              <h3 id="account-privacy-heading" className="flex items-center gap-2 font-heading text-lg font-bold">
+                <Download aria-hidden="true" className="h-5 w-5 text-[#934620]" />
+                Privacidade e dados
+              </h3>
+              <p className="text-sm text-[#533827]/80">
+                Baixe uma cópia dos seus dados pessoais: conta, pets, tutores, lembretes, vacinas, pesos, checklist e favoritos.
+              </p>
+              <a href="/api/account/export" className="club-button club-button-secondary" download>
+                <Download aria-hidden="true" className="h-4 w-4" />
+                Baixar meus dados (JSON)
+              </a>
+            </section>
+
+            <section className={panel} aria-labelledby="account-sessions-heading">
+              <h3 id="account-sessions-heading" className="flex items-center gap-2 font-heading text-lg font-bold">
+                <MonitorSmartphone aria-hidden="true" className="h-5 w-5 text-[#934620]" />
+                Sessões ativas
+              </h3>
+              {sessionsError && <p role="alert" className="text-sm text-[#934620]">{sessionsError}</p>}
+              {!sessions ? (
+                <p role="status" className="text-sm">Carregando sessões…</p>
+              ) : sessions.length === 0 ? (
+                <p className="text-sm text-[#533827]/80">Nenhuma sessão ativa encontrada.</p>
+              ) : (
+                <ul className="space-y-2">
+                  {sessions.map((session) => (
+                    <li key={session.id} className="rounded-xl border border-[#533827]/10 p-3 text-sm">
+                      <p className="flex flex-wrap items-center gap-2 font-semibold">
+                        <span className="break-words">{session.userAgent || "Dispositivo desconhecido"}</span>
+                        {session.current && (
+                          <span className="rounded-full bg-[#8C9A76]/20 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide">
+                            Esta sessão
+                          </span>
+                        )}
+                      </p>
+                      <p className="mt-1 text-xs text-[#533827]/70">
+                        Iniciada em {new Date(session.createdAt).toLocaleString("pt-BR")}
+                      </p>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              <button type="button" className="club-button club-button-secondary" onClick={() => void endOtherSessions()} disabled={endingSessions}>
+                <MonitorSmartphone aria-hidden="true" className="h-4 w-4" />
+                {endingSessions ? "Encerrando…" : "Sair dos outros dispositivos"}
+              </button>
+            </section>
+
+            <details className={panel}>
+              <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 py-1 font-heading text-lg font-bold text-[#934620]">
+                <Trash2 aria-hidden="true" className="h-5 w-5" />
+                Excluir conta
+              </summary>
+              <p className="text-sm">Esta ação é permanente e remove sua conta, seus pets, lembretes, anexos de vacinas e páginas de identificação por QR Code.</p>
+              <p className="text-sm text-[#533827]/80">Para cancelar uma cobrança recorrente, use a plataforma da assinatura.</p>
+              {settings.hasPassword ? (
+                <form onSubmit={deleteAccount} className="space-y-3" noValidate>
+                  <div>
+                    <label htmlFor="account-delete-password" className={label}>Senha atual</label>
+                    <input id="account-delete-password" type="password" autoComplete="current-password" required maxLength={128}
+                      className={field} value={deletePassword} onChange={(event) => setDeletePassword(event.target.value)} />
+                  </div>
+                  <div>
+                    <label htmlFor="account-delete-confirmation" className={label}>Digite EXCLUIR para confirmar</label>
+                    <input id="account-delete-confirmation" type="text" autoComplete="off" required
+                      className={field} value={confirmation} onChange={(event) => setConfirmation(event.target.value)} />
+                  </div>
+                  {deleteError && <p role="alert" className="text-sm text-[#934620]">{deleteError}</p>}
+                  <button type="submit" className="club-button club-button-primary" disabled={deleting}>
+                    {deleting ? "Excluindo…" : "Excluir minha conta"}
+                  </button>
+                </form>
+              ) : <p className="text-sm font-semibold">Defina sua senha pessoal para confirmar a exclusão.</p>}
+            </details>
+          </>
+        ) : loadError ? (
+          <section className={panel}>
+            <p role="alert" className="text-sm text-[#934620]">{loadError}</p>
+            <button type="button" className="club-button club-button-secondary" onClick={() => setLoadAttempt((attempt) => attempt + 1)}>Tentar novamente</button>
+          </section>
+        ) : (
+          <p role="status" className="text-sm">Carregando as opções de segurança…</p>
+        )}
+      </div>
     </div>
   );
 }

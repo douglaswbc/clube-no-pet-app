@@ -109,6 +109,7 @@ export default function LandingPage({
                 prices: plan.prices.map((price) => ({ ...price, amountCents: effectivePriceCents(price) })),
               }))}
               signupUrl={loggedIn ? "/app?tab=conta" : "/cadastro"}
+              allowCheckout={loggedIn}
             />
           </section>
         ) : <LandingPricing loggedIn={loggedIn} offer={offer} />}

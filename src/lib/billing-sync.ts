@@ -85,6 +85,25 @@ export function nextBillingState(current: BillingCurrentState | null, snapshot: 
   };
 }
 
+export interface PendingPlanSignal {
+  pendingPlanId: string | null;
+  pendingEffectiveAt: Date | null;
+}
+
+/**
+ * A mudança agendada (upgrade/downgrade entre pagos) só é aplicada quando uma
+ * cobrança aprovada chega na data efetiva combinada com o provedor. A folga
+ * de um minuto absorve diferenças de arredondamento do horário da cobrança.
+ */
+export function pendingPlanApplies(
+  current: PendingPlanSignal | null,
+  payment: { status: string; periodAt: Date } | null,
+): boolean {
+  if (!current?.pendingPlanId || !payment || payment.status !== "approved") return false;
+  if (!current.pendingEffectiveAt) return true;
+  return payment.periodAt.getTime() >= current.pendingEffectiveAt.getTime() - 60_000;
+}
+
 /**
  * Plano conhecido pela intenção de checkout, usado quando o provedor não tem
  * catálogo de ofertas mapeado em `PlanPrice` (caso do Mercado Pago).
@@ -136,7 +155,21 @@ export async function syncBillingSubscription(
         && update.paymentStatus === "approved"
         && update.paymentId === snapshot.payment?.id
         && update.paymentUpdatedAt?.getTime() === snapshot.payment?.updatedAt.getTime();
-      const planUpdate = acceptedApproval && mapping ? {
+      const scheduled = acceptedApproval && mapping && pendingPlanApplies(current, snapshot.payment)
+        ? await tx.plan.findUnique({ where: { id: current!.pendingPlanId! }, select: { name: true } })
+        : null;
+      const planUpdate = acceptedApproval && mapping ? (scheduled && current?.pendingPlanId ? {
+        planId: current.pendingPlanId,
+        planSnapshotName: scheduled.name,
+        planSnapshotInterval: current.pendingPlanInterval || mapping.interval,
+        planSnapshotPriceCents: current.pendingPlanPriceCents > 0
+          ? current.pendingPlanPriceCents
+          : snapshot.offerAmountCents ?? planOverride?.priceCents ?? 0,
+        pendingPlanId: null,
+        pendingPlanInterval: "",
+        pendingPlanPriceCents: 0,
+        pendingEffectiveAt: null,
+      } : {
         planId: mapping.planId,
         planSnapshotName: mapping.plan.name,
         planSnapshotInterval: mapping.interval,
@@ -144,7 +177,7 @@ export async function syncBillingSubscription(
           current?.planId === mapping.planId && current.planSnapshotInterval === mapping.interval
             ? current.planSnapshotPriceCents : planOverride?.priceCents ?? 0
         ),
-      } : {};
+      }) : {};
       const data = { ...update, ...planUpdate, externalProductId: productId };
       await tx.billingSubscription.upsert({
         where: { id },

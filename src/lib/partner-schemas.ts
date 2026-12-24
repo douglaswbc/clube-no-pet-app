@@ -13,6 +13,7 @@ export const partnerSchema = z.object({
   startedAt: z.string().trim().optional().default(""),
   contactName: empty, internalNotes: z.string().trim().max(4000).optional().default(""),
   referralCode: z.string().trim().max(32).optional().default(""),
+  ownerUserId: z.string().trim().max(40).optional().default(""),
 });
 
 export const benefitSchema = z.object({

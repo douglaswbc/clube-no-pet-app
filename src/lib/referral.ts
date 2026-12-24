@@ -47,6 +47,7 @@ export async function getOrCreateReferralCode(userId: string) {
 
 export interface ReferralSummary {
   code: string;
+  sharePath: string;
   active: boolean;
   pending: number;
   rewarded: number;
@@ -63,11 +64,47 @@ export async function getReferralSummary(userId: string): Promise<ReferralSummar
   const count = (status: string) => grouped.find((row) => row.status === status)?._count._all ?? 0;
   return {
     code: referralCode.code,
+    sharePath: `/cadastro?ref=${encodeURIComponent(referralCode.code)}`,
     active: referralCode.active,
     pending: count("pending"),
     rewarded: count("rewarded"),
     reversed: count("reversed"),
   };
+}
+
+/**
+ * Registra a indicação pendente de quem se cadastrou pela URL compartilhada.
+ * First-touch: a primeira associação é mantida, autoindicação e código
+ * inativo são recusados, e nada é recompensado antes do pagamento aprovado.
+ */
+export async function recordPendingReferral(userId: string, rawCode: string | undefined | null) {
+  const code = rawCode ? normalizeReferralCode(rawCode) : "";
+  if (!code) return null;
+  try {
+    const existing = await prisma.referral.findUnique({
+      where: { referredUserId: userId },
+      select: { id: true },
+    });
+    if (existing) return existing;
+    const referralCode = await prisma.referralCode.findUnique({
+      where: { code },
+      select: { id: true, userId: true, active: true },
+    });
+    if (!referralCode?.active || referralCode.userId === userId) return null;
+    return await prisma.referral.create({
+      data: {
+        codeId: referralCode.id,
+        referrerId: referralCode.userId,
+        referredUserId: userId,
+        status: "pending",
+      },
+      select: { id: true },
+    });
+  } catch (error) {
+    const codeValue = typeof error === "object" && error !== null && "code" in error ? error.code : undefined;
+    if (codeValue === "P2002") return null;
+    throw error;
+  }
 }
 
 /**
@@ -84,21 +121,27 @@ export async function qualifyReferralForIntent(intentId: string, paymentId: stri
       if (!code) return null;
       const referralCode = await tx.referralCode.findUnique({ where: { code } });
       if (!referralCode?.active || referralCode.userId === intent.userId) return null;
-      const already = await tx.referral.findUnique({ where: { referredUserId: intent.userId }, select: { id: true } });
-      if (already) return null;
+      const existing = await tx.referral.findUnique({ where: { referredUserId: intent.userId } });
+      if (existing && existing.status !== "pending") return null;
+      if (existing && existing.codeId !== referralCode.id) return null;
 
       const now = new Date();
-      const referral = await tx.referral.create({
-        data: {
-          codeId: referralCode.id,
-          referrerId: referralCode.userId,
-          referredUserId: intent.userId,
-          intentId: intent.id,
-          paymentId,
-          status: "qualified",
-          qualifiedAt: now,
-        },
-      });
+      const referral = existing
+        ? await tx.referral.update({
+            where: { id: existing.id },
+            data: { intentId: intent.id, paymentId, status: "qualified", qualifiedAt: now },
+          })
+        : await tx.referral.create({
+            data: {
+              codeId: referralCode.id,
+              referrerId: referralCode.userId,
+              referredUserId: intent.userId,
+              intentId: intent.id,
+              paymentId,
+              status: "qualified",
+              qualifiedAt: now,
+            },
+          });
       const plan = await tx.plan.findUnique({ where: { id: intent.planId }, select: { id: true } });
       if (!plan) return referral;
 

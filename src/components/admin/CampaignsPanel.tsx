@@ -22,21 +22,6 @@ type Campaign = {
 };
 type Page = { items: Campaign[] };
 type PartnerOption = { id: string; name: string };
-type ChannelMetrics = {
-  source: string;
-  signups: number;
-  activations: number;
-  subscriptions: number;
-  tagSales: number;
-  redemptions: number;
-};
-type AttributionReport = {
-  totals: Omit<ChannelMetrics, "source">;
-  bySource: ChannelMetrics[];
-  byMedium: ChannelMetrics[];
-  byCampaign: ChannelMetrics[];
-  generatedAt: string;
-};
 
 const empty = { name: "", slug: "", kind: "campaign", source: "", medium: "", status: "draft", partnerId: "", notes: "" };
 const kinds: Record<string, string> = {
@@ -60,7 +45,6 @@ export default function CampaignsPanel() {
   const [editingId, setEditingId] = useState<string | null>(null);
   const query = useAdminQuery<Page>("/api/admin/campaigns?" + new URLSearchParams({ q, status }));
   const partners = useAdminQuery<{ items: PartnerOption[] }>("/api/admin/partners");
-  const attribution = useAdminQuery<AttributionReport>("/api/admin/attribution");
   const items = query.data?.items ?? [];
 
   function edit(campaign: Campaign) {
@@ -125,8 +109,8 @@ export default function CampaignsPanel() {
 
       <section className={panel + " space-y-3"}>
         <div>
-          <h2 className="font-heading text-xl font-bold">Campanhas e afiliados</h2>
-          <p className="text-sm text-[#533827]/75">Atribuição de origem por UTM e código de indicação. Os relatórios mostram apenas contagens agregadas.</p>
+          <h2 className="font-heading text-xl font-bold">Campanhas</h2>
+          <p className="text-sm text-[#533827]/75">Identificadores UTM e vínculo com parceiro. A atribuição agregada fica em <strong>Afiliados</strong>.</p>
         </div>
         <div className="grid gap-3 sm:grid-cols-2">
           <label className="grid gap-1 text-sm font-semibold">Busca<input className={input} value={q} onChange={(e) => setQ(e.target.value)} placeholder="Nome, identificador ou origem" /></label>
@@ -152,66 +136,6 @@ export default function CampaignsPanel() {
         </div>
       </section>
 
-      <section className={panel + " space-y-3"}>
-        <div className="flex flex-wrap items-start justify-between gap-2">
-          <div>
-            <h2 className="font-heading text-xl font-bold">Origem dos resultados</h2>
-            <p className="text-sm text-[#533827]/75">
-              Contagens agregadas por origem first-touch. Não há nomes, e-mails, telefones nem localizações.
-              Tags vendidas/ativadas consideram tags vinculadas a contas atribuídas.
-            </p>
-          </div>
-          <button type="button" className="club-button club-button-secondary" disabled={attribution.loading} onClick={() => void attribution.refresh()}>
-            Atualizar
-          </button>
-        </div>
-        {attribution.error && <p role="alert" className="text-sm text-[#934620]">{attribution.error}</p>}
-        {attribution.data && (
-          <>
-            <dl className="grid grid-cols-2 gap-3 text-sm sm:grid-cols-5">
-              <div><dt className="text-xs font-semibold text-[#533827]/70">Cadastros</dt><dd className="font-heading text-2xl font-bold">{attribution.data.totals.signups}</dd></div>
-              <div><dt className="text-xs font-semibold text-[#533827]/70">Ativações</dt><dd className="font-heading text-2xl font-bold">{attribution.data.totals.activations}</dd></div>
-              <div><dt className="text-xs font-semibold text-[#533827]/70">Assinaturas</dt><dd className="font-heading text-2xl font-bold">{attribution.data.totals.subscriptions}</dd></div>
-              <div><dt className="text-xs font-semibold text-[#533827]/70">Tags vendidas/ativadas</dt><dd className="font-heading text-2xl font-bold">{attribution.data.totals.tagSales + attribution.data.totals.activations}</dd></div>
-              <div><dt className="text-xs font-semibold text-[#533827]/70">Resgates</dt><dd className="font-heading text-2xl font-bold">{attribution.data.totals.redemptions}</dd></div>
-            </dl>
-            <div className="overflow-auto">
-              <table className="w-full min-w-[620px] text-left text-sm">
-                <thead><tr className="border-b border-[#533827]/10 text-xs uppercase tracking-wide text-[#533827]/65"><th className="py-2 pr-2">Origem</th><th className="py-2 pr-2">Cadastros</th><th className="py-2 pr-2">Ativações</th><th className="py-2 pr-2">Assinaturas</th><th className="py-2 pr-2">Tags vendidas</th><th className="py-2">Resgates</th></tr></thead>
-                <tbody>
-                  {attribution.data.bySource.map((row) => (
-                    <tr key={row.source} className="border-b border-[#533827]/8">
-                      <td className="py-2 pr-2 font-semibold">{row.source}</td>
-                      <td className="py-2 pr-2">{row.signups}</td>
-                      <td className="py-2 pr-2">{row.activations}</td>
-                      <td className="py-2 pr-2">{row.subscriptions}</td>
-                      <td className="py-2 pr-2">{row.tagSales}</td>
-                      <td className="py-2">{row.redemptions}</td>
-                    </tr>
-                  ))}
-                  {attribution.data.bySource.length === 0 && <tr><td colSpan={6} className="py-6 text-sm text-[#533827]/70">Sem dados de atribuição registrados.</td></tr>}
-                </tbody>
-              </table>
-            </div>
-            <div className="grid gap-3 sm:grid-cols-2">
-              <div>
-                <h3 className="font-semibold">Por mídia</h3>
-                <ul className="mt-1 space-y-1 text-sm">
-                  {attribution.data.byMedium.map((row) => <li key={row.source} className="flex justify-between gap-3"><span>{row.source}</span><strong>{row.signups}</strong></li>)}
-                  {attribution.data.byMedium.length === 0 && <li className="text-[#533827]/65">Sem dados.</li>}
-                </ul>
-              </div>
-              <div>
-                <h3 className="font-semibold">Por campanha</h3>
-                <ul className="mt-1 space-y-1 text-sm">
-                  {attribution.data.byCampaign.map((row) => <li key={row.source} className="flex justify-between gap-3"><span>{row.source}</span><strong>{row.signups}</strong></li>)}
-                  {attribution.data.byCampaign.length === 0 && <li className="text-[#533827]/65">Sem dados.</li>}
-                </ul>
-              </div>
-            </div>
-          </>
-        )}
-      </section>
     </div>
   );
 }

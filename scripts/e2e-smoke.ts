@@ -128,6 +128,57 @@ async function main() {
     assert.equal(emptyPets.status, 200);
     assert.deepEqual((await emptyPets.json()).pets, []);
 
+    // Checkout do Mercado Pago: exige sessão e responde 503 sem o provedor configurado.
+    const checkoutBody = JSON.stringify({ planId: "default-protecao-plus", interval: "month" });
+    const checkoutUnauthenticated = await fetch(base + "/api/billing/checkout", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Origin: base },
+      body: checkoutBody,
+    });
+    assert.equal(checkoutUnauthenticated.status, 401);
+    const checkoutWithoutProvider = await fetch(base + "/api/billing/checkout", {
+      method: "POST",
+      headers: { ...authenticated, "Content-Type": "application/json" },
+      body: checkoutBody,
+    });
+    assert.equal(checkoutWithoutProvider.status, 503);
+
+    const accountResponse = await fetch(base + "/api/account", { headers: authenticated });
+    assert.equal(accountResponse.status, 200);
+    const accountPlanResponse = await fetch(base + "/api/account/plan", { headers: authenticated });
+    assert.equal(accountPlanResponse.status, 200);
+    assert.equal((await accountPlanResponse.json()).plan.slug, "essencial");
+    assert.equal((await fetch(base + "/api/notification-preferences", { headers: authenticated })).status, 200);
+    assert.equal((await fetch(base + "/api/account/whatsapp", { headers: authenticated })).status, 200);
+
+    const referralsResponse = await fetch(base + "/api/referrals", { headers: authenticated });
+    assert.equal(referralsResponse.status, 200);
+    assert.equal((await referralsResponse.json()).linked, null);
+    const badLink = await fetch(base + "/api/account/referral-link", {
+      method: "POST",
+      headers: { ...authenticated, "Content-Type": "application/json" },
+      body: JSON.stringify({ code: "NP-INVALIDO" }),
+    });
+    assert.equal(badLink.status, 400);
+    const affiliatesPage = await fetch(base + "/afiliados", { headers: { Cookie: cookie } });
+    assert.equal(affiliatesPage.status, 200);
+    assert.match(await affiliatesPage.text(), /Seu link de indicação/);
+    assert.equal((await fetch(base + "/api/admin/affiliates", { headers: authenticated })).status, 403);
+
+    const planChangeBody = JSON.stringify({ targetPlanId: "default-protecao-plus" });
+    const planChangeUnauthenticated = await fetch(base + "/api/account/plan-change", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Origin: base },
+      body: planChangeBody,
+    });
+    assert.equal(planChangeUnauthenticated.status, 401);
+    const planChangeWithoutSubscription = await fetch(base + "/api/account/plan-change", {
+      method: "POST",
+      headers: { ...authenticated, "Content-Type": "application/json" },
+      body: planChangeBody,
+    });
+    assert.equal(planChangeWithoutSubscription.status, 409);
+
     const created = await fetch(base + "/api/pets", {
       method: "POST",
       headers: { ...authenticated, "Content-Type": "application/json" },
@@ -191,7 +242,7 @@ async function main() {
     assert.equal(logout.status, 200);
     assert.equal((await fetch(base + "/api/pets", { headers: { Cookie: cookie } })).status, 401);
 
-    console.log("E2E aprovado: login, pets, QR/NFC, CSRF, exportação, cron e logout.");
+    console.log("E2E aprovado: login, pets, QR/NFC, CSRF, exportação, checkout, cron e logout.");
   } finally {
     await new Promise<void>((resolve) => {
       if (process.platform === "win32" && server.pid) {

@@ -94,6 +94,8 @@ export interface MercadoPagoPreapproval {
   date_created?: string | null;
   last_modified?: string | null;
   next_payment_date?: string | null;
+  init_point?: string | null;
+  sandbox_init_point?: string | null;
   auto_recurring?: {
     transaction_amount?: number | null;
     currency_id?: string | null;
@@ -194,13 +196,50 @@ export function mercadopagoPreapprovalId(payment: MercadoPagoPayment): string {
   return candidate?.trim() ?? "";
 }
 
+/** Erro do provedor com metadados seguros para log (sem credenciais nem dados do comprador). */
+export class MercadoPagoApiError extends Error {
+  readonly status: number;
+  readonly code?: string;
+  readonly requestId?: string;
+
+  constructor(message: string, options: { status: number; code?: string; requestId?: string }) {
+    super(message);
+    this.name = "MercadoPagoApiError";
+    this.status = options.status;
+    this.code = options.code;
+    this.requestId = options.requestId;
+  }
+}
+
+function safeProviderCode(value: unknown): string | undefined {
+  if (typeof value !== "string") return undefined;
+  const code = value.trim().slice(0, 80);
+  return /^[A-Za-z0-9_\-:. ]+$/.test(code) ? code : undefined;
+}
+
+function providerError(status: number, body: unknown, response: Response): MercadoPagoApiError {
+  const record = (body && typeof body === "object" ? body : {}) as Record<string, unknown>;
+  const cause = Array.isArray(record.cause) ? (record.cause[0] as Record<string, unknown> | undefined) : undefined;
+  const message =
+    typeof record.message === "string" && record.message.trim()
+      ? `Mercado Pago: ${record.message.trim().slice(0, 200)}`
+      : `Mercado Pago respondeu ${status}.`;
+  return new MercadoPagoApiError(message, {
+    status,
+    code: safeProviderCode(record.code) ?? safeProviderCode(record.error) ?? safeProviderCode(cause?.code),
+    requestId: safeProviderCode(response.headers.get("x-request-id")),
+  });
+}
+
 async function mercadopagoRequest<T>(path: string, accessToken: string): Promise<T> {
   const response = await fetch(`${mercadopagoApiBase}${path}`, {
     headers: { Authorization: `Bearer ${accessToken}` },
     redirect: "error",
     signal: AbortSignal.timeout(10_000),
   });
-  if (!response.ok) throw new Error(`Mercado Pago respondeu ${response.status} em ${path.split("?")[0]}.`);
+  if (!response.ok) {
+    throw providerError(response.status, await response.json().catch(() => ({})), response);
+  }
   return (await response.json()) as T;
 }
 
@@ -222,6 +261,15 @@ export interface MercadoPagoCheckoutInput {
   interval: "month" | "year";
   externalReference: string;
   backUrl: string;
+  payerEmail: string;
+}
+
+/** URL pública do checkout da assinatura (produção ou sandbox), quando presente. */
+export function mercadopagoCheckoutUrl(resource: {
+  init_point?: string | null;
+  sandbox_init_point?: string | null;
+}): string {
+  return resource.init_point?.trim() || resource.sandbox_init_point?.trim() || "";
 }
 
 export async function mercadopagoCreateSubscription(
@@ -234,6 +282,8 @@ export async function mercadopagoCreateSubscription(
     body: JSON.stringify({
       reason: `Clube Nó Pet · ${input.planName}`,
       external_reference: input.externalReference,
+      payer_email: input.payerEmail,
+      status: "pending",
       back_url: input.backUrl,
       auto_recurring: {
         frequency: input.interval === "year" ? 12 : 1,
@@ -251,8 +301,50 @@ export async function mercadopagoCreateSubscription(
     sandbox_init_point?: string;
     message?: string;
   };
-  if (!response.ok || !body.id || !(body.init_point ?? body.sandbox_init_point)) {
-    throw new Error(body.message ? `Mercado Pago: ${body.message}` : `Mercado Pago respondeu ${response.status}.`);
+  const checkoutUrl = mercadopagoCheckoutUrl(body);
+  if (!response.ok || !body.id || !checkoutUrl) {
+    throw response.ok
+      ? new MercadoPagoApiError("Mercado Pago respondeu sem a URL de checkout.", {
+          status: response.status,
+          code: "incomplete_response",
+          requestId: safeProviderCode(response.headers.get("x-request-id")),
+        })
+      : providerError(response.status, body, response);
   }
-  return { id: body.id, checkoutUrl: (body.init_point ?? body.sandbox_init_point) as string };
+  return { id: body.id, checkoutUrl };
+}
+
+export interface MercadoPagoPreapprovalUpdate {
+  status?: "pending" | "authorized" | "paused" | "cancelled";
+  transactionAmountCents?: number;
+}
+
+/**
+ * Altera uma assinatura existente (valor para as próximas cobranças ou status).
+ * Usado em upgrade/downgrade entre planos pagos e no cancelamento das
+ * cobranças futuras ao mudar para o plano gratuito.
+ */
+export async function mercadopagoUpdatePreapproval(
+  id: string,
+  accessToken: string,
+  update: MercadoPagoPreapprovalUpdate,
+): Promise<MercadoPagoPreapproval> {
+  const body: Record<string, unknown> = {};
+  if (update.status) body.status = update.status;
+  if (typeof update.transactionAmountCents === "number") {
+    body.auto_recurring = {
+      transaction_amount: Number((update.transactionAmountCents / 100).toFixed(2)),
+      currency_id: "BRL",
+    };
+  }
+  const response = await fetch(`${mercadopagoApiBase}/preapproval/${encodeURIComponent(id)}`, {
+    method: "PUT",
+    headers: { Authorization: `Bearer ${accessToken}`, "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+    redirect: "error",
+    signal: AbortSignal.timeout(15_000),
+  });
+  const parsed = (await response.json().catch(() => ({}))) as MercadoPagoPreapproval;
+  if (!response.ok) throw providerError(response.status, parsed, response);
+  return parsed;
 }

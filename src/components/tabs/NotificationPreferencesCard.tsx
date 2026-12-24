@@ -21,6 +21,7 @@ export default function NotificationPreferencesCard() {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [whatsapp, setWhatsapp] = useState<WhatsAppConsent>({ phone: "", optedIn: false });
+  const [whatsappLoading, setWhatsappLoading] = useState(true);
   const [whatsappPhone, setWhatsappPhone] = useState("");
   const [whatsappConsent, setWhatsappConsent] = useState(false);
   const [whatsappBusy, setWhatsappBusy] = useState(false);
@@ -29,24 +30,30 @@ export default function NotificationPreferencesCard() {
     let active = true;
     (async () => {
       try {
-        const [response, consentResponse] = await Promise.all([
-          fetch("/api/notification-preferences", { cache: "no-store" }),
-          fetch("/api/account/whatsapp", { cache: "no-store" }),
-        ]);
+        const response = await fetch("/api/notification-preferences", { cache: "no-store" });
         const data = await response.json().catch(() => null);
         if (!response.ok) throw new Error(data?.error || "Não foi possível carregar as preferências.");
-        const consent = await consentResponse.json().catch(() => null);
         if (!active) return;
         setCategories(data.categories ?? []);
         setChannels(data.channels ?? []);
         setPreferences(data.preferences ?? {});
-        if (consentResponse.ok && consent) {
-          setWhatsapp({ phone: consent.phone ?? "", optedIn: Boolean(consent.optedIn) });
-        }
       } catch (loadError) {
         if (active) setError(loadError instanceof Error ? loadError.message : "Não foi possível carregar as preferências.");
       } finally {
         if (active) setLoading(false);
+      }
+    })();
+    (async () => {
+      try {
+        const consentResponse = await fetch("/api/account/whatsapp", { cache: "no-store" });
+        const consent = await consentResponse.json().catch(() => null);
+        if (active && consentResponse.ok && consent) {
+          setWhatsapp({ phone: consent.phone ?? "", optedIn: Boolean(consent.optedIn) });
+        }
+      } catch {
+        // O cartão de WhatsApp mostra o formulário de consentimento mesmo se a leitura falhar.
+      } finally {
+        if (active) setWhatsappLoading(false);
       }
     })();
     return () => { active = false; };
@@ -138,6 +145,7 @@ export default function NotificationPreferencesCard() {
   }
 
   return (
+    <>
     <section className={panel} aria-labelledby="account-notifications-heading">
       <h3 id="account-notifications-heading" className="flex items-center gap-2 font-heading text-lg font-bold">
         <Bell aria-hidden="true" className="h-5 w-5 text-[#934620]" />
@@ -193,69 +201,9 @@ export default function NotificationPreferencesCard() {
             </table>
           </div>
           <p className="mt-2 text-xs text-[#533827]/65">
-            WhatsApp depende de provedor oficial configurado e de consentimento registrado. Canais sem provedor ativo ficam salvos como preferência, mas não são enviados.
+            Os canais por assunto ficam salvos como preferência mesmo sem provedor ativo, mas só são enviados quando o provedor estiver configurado. O WhatsApp também exige o consentimento do cartão abaixo.
           </p>
 
-          <div className="mt-4 rounded-xl border border-[#533827]/10 bg-[#FAF7F2]/70 p-4">
-            <h4 className="flex items-center gap-2 font-semibold">
-              <MessageCircle aria-hidden="true" className="h-4 w-4 text-[#934620]" />
-              WhatsApp
-            </h4>
-            {whatsapp.optedIn ? (
-              <div className="mt-2 space-y-2 text-sm">
-                <p>
-                  Consentimento ativo para o telefone <strong>{whatsapp.phone}</strong>.
-                </p>
-                <p className="text-xs text-[#533827]/70">
-                  O envio real depende da integração oficial configurada. Você pode remover o consentimento a qualquer
-                  momento; o telefone será apagado.
-                </p>
-                <button
-                  type="button"
-                  className="club-button club-button-secondary"
-                  disabled={whatsappBusy}
-                  onClick={() => void revokeWhatsApp()}
-                >
-                  {whatsappBusy ? "Removendo…" : "Remover consentimento e telefone"}
-                </button>
-              </div>
-            ) : (
-              <form className="mt-2 space-y-3" onSubmit={(event) => void saveWhatsApp(event)}>
-                <p className="text-xs text-[#533827]/70">
-                  Informe seu telefone com DDD. O WhatsApp só será usado com seu consentimento e para os assuntos
-                  escolhidos acima. Não enviamos coordenadas nem dados desnecessários.
-                </p>
-                <label className="block text-sm font-semibold">
-                  Telefone com DDD
-                  <input
-                    className={field}
-                    type="tel"
-                    inputMode="tel"
-                    autoComplete="tel"
-                    required
-                    value={whatsappPhone}
-                    onChange={(event) => setWhatsappPhone(event.target.value)}
-                    placeholder="(11) 99999-0000"
-                  />
-                </label>
-                <label className="flex items-start gap-2 text-sm">
-                  <input
-                    type="checkbox"
-                    className="mt-1 h-4 w-4 accent-[#934620]"
-                    checked={whatsappConsent}
-                    onChange={(event) => setWhatsappConsent(event.target.checked)}
-                  />
-                  <span>
-                    Autorizo o Clube Nó Pet a enviar mensagens no WhatsApp sobre os assuntos que escolhi. Posso
-                    cancelar quando quiser.
-                  </span>
-                </label>
-                <button type="submit" className="club-button club-button-primary" disabled={whatsappBusy}>
-                  {whatsappBusy ? "Registrando…" : "Registrar consentimento"}
-                </button>
-              </form>
-            )}
-          </div>
           <div className="mt-4 flex items-center gap-3">
             <button type="button" className="club-button club-button-primary" disabled={!dirty || saving} onClick={() => void save()}>
               {saving ? "Salvando…" : "Salvar preferências"}
@@ -265,5 +213,73 @@ export default function NotificationPreferencesCard() {
         </>
       )}
     </section>
+
+    <section className={panel} aria-labelledby="account-whatsapp-heading">
+      <h3 id="account-whatsapp-heading" className="flex items-center gap-2 font-heading text-lg font-bold">
+        <MessageCircle aria-hidden="true" className="h-5 w-5 text-[#934620]" />
+        WhatsApp
+      </h3>
+      <p className="mt-1 text-sm text-[#533827]/80">
+        Canal opcional e separado das demais notificações. Só recebe mensagens quem registrar o consentimento aqui.
+      </p>
+
+      {whatsappLoading ? (
+        <p role="status" className="mt-3 text-sm">Carregando seu consentimento…</p>
+      ) : whatsapp.optedIn ? (
+        <div className="mt-3 space-y-2 text-sm">
+          <p>
+            Consentimento ativo para o telefone <strong>{whatsapp.phone}</strong>.
+          </p>
+          <p className="text-xs text-[#533827]/70">
+            O envio real depende da integração oficial configurada e dos assuntos marcados em Notificações. Você pode remover o consentimento a qualquer
+            momento; o telefone será apagado.
+          </p>
+          <button
+            type="button"
+            className="club-button club-button-secondary"
+            disabled={whatsappBusy}
+            onClick={() => void revokeWhatsApp()}
+          >
+            {whatsappBusy ? "Removendo…" : "Remover consentimento e telefone"}
+          </button>
+        </div>
+      ) : (
+        <form className="mt-3 space-y-3" onSubmit={(event) => void saveWhatsApp(event)}>
+          <p className="text-xs text-[#533827]/70">
+            Informe seu telefone com DDD. O WhatsApp só será usado com seu consentimento e para os assuntos
+            escolhidos em Notificações. Não enviamos coordenadas nem dados desnecessários.
+          </p>
+          <label className="block text-sm font-semibold">
+            Telefone com DDD
+            <input
+              className={field}
+              type="tel"
+              inputMode="tel"
+              autoComplete="tel"
+              required
+              value={whatsappPhone}
+              onChange={(event) => setWhatsappPhone(event.target.value)}
+              placeholder="(11) 99999-0000"
+            />
+          </label>
+          <label className="flex items-start gap-2 text-sm">
+            <input
+              type="checkbox"
+              className="mt-1 h-4 w-4 accent-[#934620]"
+              checked={whatsappConsent}
+              onChange={(event) => setWhatsappConsent(event.target.checked)}
+            />
+            <span>
+              Autorizo o Clube Nó Pet a enviar mensagens no WhatsApp sobre os assuntos que escolhi. Posso
+              cancelar quando quiser.
+            </span>
+          </label>
+          <button type="submit" className="club-button club-button-primary" disabled={whatsappBusy}>
+            {whatsappBusy ? "Registrando…" : "Registrar consentimento"}
+          </button>
+        </form>
+      )}
+    </section>
+    </>
   );
 }

@@ -16,6 +16,12 @@ import {
 import { getLegalSettings, legalValue } from "@/lib/legal";
 import { formatBRL } from "@/lib/money";
 import { buildOffer, isExternalUrl, resolveSiteUrl } from "@/lib/site";
+import { getSessionUser } from "@/lib/auth";
+import { prisma } from "@/lib/prisma";
+import { effectivePriceCents, getPublicPlans } from "@/lib/plans";
+import { getReferralSummary } from "@/lib/referral";
+import { getLinkedReferral } from "@/lib/referral-link";
+import AffiliateArea, { type AffiliateAreaData } from "@/components/AffiliateArea";
 
 export const dynamic = "force-dynamic";
 
@@ -26,7 +32,7 @@ export async function generateMetadata(): Promise<Metadata> {
   return {
     title: "Programa de afiliados — Clube Nó Pet",
     description:
-      "Indique o Clube Nó Pet para tutores de cães e gatos e receba comissão na primeira cobrança e em cada renovação. Materiais prontos, cookie eterno e aprovação em até 48 horas.",
+      "Indique o Clube Nó Pet para tutores de cães e gatos e receba comissão na primeira cobrança aprovada de cada indicado. Materiais prontos e aprovação em até 48 horas.",
     alternates: { canonical: `${siteUrl}/afiliados` },
     openGraph: {
       type: "website",
@@ -44,13 +50,13 @@ export async function generateMetadata(): Promise<Metadata> {
 const benefits = [
   {
     icon: Coins,
-    title: "Comissão que se repete",
-    text: "No plano mensal, você recebe na primeira cobrança e continua recebendo a cada renovação aprovada.",
+    title: "Comissão na primeira cobrança",
+    text: "Na primeira cobrança aprovada de cada indicado válido, a comissão entra como crédito do programa para repasse.",
   },
   {
     icon: Share2,
-    title: "Cookie eterno",
-    text: "Se o cliente clicar no seu link hoje e comprar meses depois, a venda continua sendo sua.",
+    title: "Link e QR próprios",
+    text: "Seu link de cadastro fica vinculado à sua conta: quem se cadastra por ele já fica atribuído a você.",
   },
   {
     icon: Megaphone,
@@ -78,15 +84,75 @@ export default async function AfiliadosPage() {
   const offer = buildOffer(settings);
   const supportEmail = legalValue(settings, "supportEmail");
 
-  const monthlyPrice = formatBRL(offer.monthlyCents, { decimals: 2 });
-  const annualPrice = formatBRL(offer.annualCents, { decimals: 2 });
-  const firstCommission = Math.round((offer.monthlyCents * offer.firstPercent) / 100);
-  const recurringCommission = Math.round((offer.monthlyCents * offer.recurringPercent) / 100);
-  const annualCommission = Math.round((offer.annualCents * offer.annualPercent) / 100);
+  const catalogPlans = process.env.FREEMIUM_PREVIEW_ENABLED === "true" ? await getPublicPlans() : [];
+  const plusPlan = catalogPlans.find((plan) => plan.slug === "protecao-plus");
+  const monthlyCents = plusPlan?.prices.find((price) => price.interval === "month")
+    ? effectivePriceCents(plusPlan.prices.find((price) => price.interval === "month")!)
+    : offer.monthlyCents;
+  const annualCents = plusPlan?.prices.find((price) => price.interval === "year")
+    ? effectivePriceCents(plusPlan.prices.find((price) => price.interval === "year")!)
+    : offer.annualCents;
+
+  const monthlyPrice = formatBRL(monthlyCents, { decimals: 2 });
+  const annualPrice = formatBRL(annualCents, { decimals: 2 });
+  const firstCommission = Math.round((monthlyCents * offer.firstPercent) / 100);
+  const annualCommission = Math.round((annualCents * offer.annualPercent) / 100);
 
   const tenSubscribersFirst = firstCommission * 10;
-  const tenSubscribersMonthly = recurringCommission * 10;
-  const tenSubscribersYear = firstCommission * 10 + recurringCommission * 10 * 11;
+
+  const user = await getSessionUser({ allowRestricted: true });
+  let affiliateArea: AffiliateAreaData | null = null;
+  if (user) {
+    const linked = await getLinkedReferral(user.id);
+    const partner = await prisma.partner.findUnique({
+      where: { ownerUserId: user.id },
+      select: { id: true, name: true, referralCode: true },
+    });
+    if (partner) {
+      const [leadRows, commissionRows] = await Promise.all([
+        prisma.acquisitionLead.findMany({ where: { partnerId: partner.id }, select: { userId: true } }),
+        prisma.partnerCommission.groupBy({ by: ["status"], where: { partnerId: partner.id }, _sum: { amountCents: true } }),
+      ]);
+      const leadUserIds = [...new Set(leadRows.map((row) => row.userId).filter((id): id is string => Boolean(id)))];
+      const leadUsers = leadUserIds.length
+        ? await prisma.user.findMany({ where: { id: { in: leadUserIds } }, select: { email: true } })
+        : [];
+      const subscriptions = leadUsers.length
+        ? await prisma.billingSubscription.count({
+            where: { email: { in: leadUsers.map((row) => row.email.toLowerCase()) }, status: "active", paidUntil: { gte: new Date() } },
+          })
+        : 0;
+      const pendingCents = commissionRows.find((row) => row.status === "pending")?._sum.amountCents ?? 0;
+      const paidCents = commissionRows.find((row) => row.status === "paid")?._sum.amountCents ?? 0;
+      affiliateArea = {
+        kind: "partner",
+        partnerName: partner.name,
+        code: partner.referralCode,
+        sharePath: `/cadastro?ref=${encodeURIComponent(partner.referralCode)}`,
+        linkedCode: linked?.code ?? partner.referralCode,
+        linkedKind: linked?.kind ?? "partner",
+        metrics: [
+          { label: "Cadastros atribuídos", value: String(leadRows.length) },
+          { label: "Assinaturas ativas", value: String(subscriptions) },
+          { label: "Comissões pendentes", value: formatBRL(pendingCents, { decimals: 2 }) },
+          { label: "Comissões pagas", value: formatBRL(paidCents, { decimals: 2 }) },
+        ],
+      };
+    } else {
+      const summary = await getReferralSummary(user.id);
+      affiliateArea = {
+        kind: "tutor",
+        code: summary.code,
+        sharePath: summary.sharePath,
+        linkedCode: linked?.code ?? null,
+        linkedKind: linked?.kind ?? null,
+        metrics: [
+          { label: "Indicações recompensadas", value: String(summary.rewarded) },
+          { label: "Aguardando pagamento", value: String(summary.pending) },
+        ],
+      };
+    }
+  }
 
   const applyHref = offer.affiliateUrl
     || (supportEmail
@@ -109,6 +175,8 @@ export default async function AfiliadosPage() {
       </header>
 
       <main>
+        {affiliateArea && <AffiliateArea data={affiliateArea} />}
+
         <section className="relative overflow-hidden">
           <div aria-hidden="true" className="pointer-events-none absolute -left-24 top-8 h-72 w-72 rounded-full bg-[#DF8A58]/15 blur-3xl" />
           <div aria-hidden="true" className="pointer-events-none absolute -right-24 bottom-0 h-80 w-80 rounded-full bg-[#8C9A76]/20 blur-3xl" />
@@ -179,30 +247,20 @@ export default async function AfiliadosPage() {
                 <p className="mt-1 text-sm text-[#533827]/70">{monthlyPrice} por mês, sem fidelidade</p>
 
                 <dl className="mt-5 space-y-3">
-                  <div className="flex items-baseline justify-between gap-3 border-b border-[#533827]/10 pb-3">
+                  <div className="flex items-baseline justify-between gap-3">
                     <dt className="text-sm text-[#533827]/80">
-                      1ª cobrança <span className="font-semibold text-[#4D6840]">({offer.firstPercent}%)</span>
+                      1ª cobrança aprovada <span className="font-semibold text-[#4D6840]">({offer.firstPercent}%)</span>
                     </dt>
                     <dd className="font-heading text-2xl font-bold text-[#533827]">
                       {formatBRL(firstCommission, { decimals: 2 })}
                     </dd>
                   </div>
-                  <div className="flex items-baseline justify-between gap-3">
-                    <dt className="text-sm text-[#533827]/80">
-                      Cada renovação <span className="font-semibold text-[#4D6840]">({offer.recurringPercent}%)</span>
-                    </dt>
-                    <dd className="font-heading text-2xl font-bold text-[#533827]">
-                      {formatBRL(recurringCommission, { decimals: 2 })}
-                    </dd>
-                  </div>
                 </dl>
 
                 <p className="mt-5 rounded-xl bg-white p-3 text-xs leading-relaxed text-[#533827]/75">
-                  Exemplo: 10 assinantes indicados em um mês geram{" "}
-                  <strong>{formatBRL(tenSubscribersFirst, { decimals: 2 })}</strong> na entrada e{" "}
-                  <strong>{formatBRL(tenSubscribersMonthly, { decimals: 2 })}</strong> por mês enquanto
-                  eles continuarem ativos. Se ficarem 12 meses, o total chega a{" "}
-                  <strong>{formatBRL(tenSubscribersYear, { decimals: 2 })}</strong>.
+                  Exemplo: 10 assinantes indicados geram{" "}
+                  <strong>{formatBRL(tenSubscribersFirst, { decimals: 2 })}</strong> em créditos de
+                  comissão na primeira cobrança aprovada de cada um, sujeitos à adimplência.
                 </p>
               </article>
 

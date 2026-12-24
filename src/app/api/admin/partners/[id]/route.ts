@@ -36,6 +36,7 @@ export async function PATCH(request: NextRequest, context: { params: Promise<{ i
         contactName: data.contactName || "",
         internalNotes: data.internalNotes || "",
         ...(data.referralCode ? { referralCode: normalizeReferralCode(data.referralCode) } : {}),
+        ownerUserId: data.ownerUserId || null,
       },
     });
     await recordAdminAction({ adminEmail: admin.email, action: "partner_updated", targetType: "partner", targetId: id, summary: "Parceiro atualizado: " + partner.name + " (" + partner.status + ")" });

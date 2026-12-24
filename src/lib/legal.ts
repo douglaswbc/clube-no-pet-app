@@ -186,13 +186,15 @@ export function missingLegalFields(settings: LegalSettings): LegalField[] {
   return legalFields.filter((field) => !settings[field].trim());
 }
 
-/** Campos da oferta que ainda usam o padrão do código ou não têm link configurado. */
+/**
+ * Campos da oferta que ainda usam o padrão do código. Os links fixos de
+ * checkout são legados e opcionais: com o catálogo ativo, o checkout do
+ * Mercado Pago é gerado dinamicamente a partir do preço cadastrado.
+ */
 export function missingOfferFields(settings: LegalSettings): string[] {
   const missing: string[] = [];
   if (settings.priceMonthlyCents <= 0) missing.push("preço do plano mensal");
   if (settings.priceAnnualCents <= 0) missing.push("preço do plano anual");
-  if (!settings.checkoutMonthlyUrl.trim()) missing.push("link do plano mensal");
-  if (!settings.checkoutAnnualUrl.trim()) missing.push("link do plano anual");
   if (!settings.affiliateUrl.trim()) missing.push("link do programa de afiliados");
   return missing;
 }

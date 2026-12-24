@@ -10,11 +10,17 @@ let prisma: any;
 let getOrCreateReferralCode: any;
 let getReferralSummary: any;
 let qualifyReferralForIntent: any;
+let recordPendingReferral: any;
 let reverseReferralForPayment: any;
+let linkReferralCode: any;
+let getLinkedReferral: any;
+let qualifyPartnerCommissionForIntent: any;
+let reversePartnerCommissionForPayment: any;
 
 before(async () => {
   prisma = (await import("./prisma")).prisma;
-  ({ getOrCreateReferralCode, getReferralSummary, qualifyReferralForIntent, reverseReferralForPayment } = await import("./referral"));
+  ({ getOrCreateReferralCode, getReferralSummary, qualifyReferralForIntent, recordPendingReferral, reverseReferralForPayment } = await import("./referral"));
+  ({ linkReferralCode, getLinkedReferral, qualifyPartnerCommissionForIntent, reversePartnerCommissionForPayment } = await import("./referral-link"));
 });
 
 after(async () => {
@@ -37,6 +43,13 @@ async function createUser() {
 
 async function createPlan() {
   return prisma.plan.create({ data: { slug: unique("plano"), name: "Proteção Plus" } });
+}
+
+async function createPartner() {
+  const suffix = unique("P").toUpperCase().replace(/[^A-Z0-9]/g, "");
+  return prisma.partner.create({
+    data: { slug: unique("parceiro"), name: "Parceiro de teste", referralCode: `CNP-${suffix}`, status: "active" },
+  });
 }
 
 async function createIntent(userId: string, planId: string, referralCode: string) {
@@ -89,6 +102,85 @@ test("recusa autoindicação e indicação sem código", async () => {
   const noCodeIntent = await createIntent(user.id, plan.id, "");
   assert.equal(await qualifyReferralForIntent(noCodeIntent.id, "pay-3"), null);
   assert.equal(await prisma.planGrant.count({ where: { planId: plan.id } }), 0);
+});
+
+test("cadastro pela URL compartilhada cria indicação pendente qualificada no pagamento", async () => {
+  const referrer = await createUser();
+  const referred = await createUser();
+  const plan = await createPlan();
+  const referralCode = await getOrCreateReferralCode(referrer.id);
+
+  const summary = await getReferralSummary(referrer.id);
+  assert.equal(summary.sharePath, `/cadastro?ref=${referralCode.code}`);
+
+  const pending = await recordPendingReferral(referred.id, referralCode.code.toLowerCase());
+  assert.ok(pending);
+  const again = await recordPendingReferral(referred.id, referralCode.code);
+  assert.equal(again.id, pending.id);
+  assert.equal(await recordPendingReferral(referrer.id, referralCode.code), null);
+
+  const pendingSummary = await getReferralSummary(referrer.id);
+  assert.equal(pendingSummary.pending, 1);
+
+  const intent = await createIntent(referred.id, plan.id, referralCode.code);
+  const referral = await qualifyReferralForIntent(intent.id, "pay-link-1");
+  assert.ok(referral);
+  assert.equal(referral.id, pending.id);
+  assert.equal(referral.status, "rewarded");
+  assert.equal(referral.intentId, intent.id);
+  assert.equal(await prisma.planGrant.count({ where: { planId: plan.id } }), 2);
+});
+
+test("código de parceiro vincula de forma permanente e gera comissão na primeira cobrança", async () => {
+  const partner = await createPartner();
+  const referred = await createUser();
+  const plan = await createPlan();
+
+  const linked = await linkReferralCode({ userId: referred.id, code: partner.referralCode.toLowerCase() });
+  assert.equal(linked.kind, "partner");
+  assert.equal(linked.code, partner.referralCode);
+  assert.equal(linked.locked, true);
+  assert.equal((await getLinkedReferral(referred.id))?.code, partner.referralCode);
+
+  await assert.rejects(
+    linkReferralCode({ userId: referred.id, code: "NP-XXXXXX" }),
+    (error: any) => error?.field === "already_linked",
+  );
+  // Mesmo código é idempotente.
+  assert.equal((await linkReferralCode({ userId: referred.id, code: partner.referralCode })).code, partner.referralCode);
+
+  const intent = await createIntent(referred.id, plan.id, partner.referralCode);
+  const commission = await qualifyPartnerCommissionForIntent(intent.id, "pay-partner-1", 10000);
+  assert.ok(commission);
+  const stored = await prisma.partnerCommission.findUnique({ where: { id: commission.id } });
+  assert.equal(stored.status, "pending");
+  assert.equal(stored.percent, 50);
+  assert.equal(stored.amountCents, 5000);
+  // Idempotente por pagamento.
+  assert.equal(await qualifyPartnerCommissionForIntent(intent.id, "pay-partner-1", 10000), null);
+
+  assert.equal(await reversePartnerCommissionForPayment("pay-partner-1"), true);
+  assert.equal((await prisma.partnerCommission.findUnique({ where: { id: commission.id } })).status, "reversed");
+});
+
+test("vínculo manual de tutor trava e impede troca posterior", async () => {
+  const referrer = await createUser();
+  const referred = await createUser();
+  const referralCode = await getOrCreateReferralCode(referrer.id);
+  const partner = await createPartner();
+
+  const linked = await linkReferralCode({ userId: referred.id, code: referralCode.code });
+  assert.equal(linked.kind, "tutor");
+  assert.equal(linked.status, "pending");
+
+  await assert.rejects(
+    linkReferralCode({ userId: referred.id, code: partner.referralCode }),
+    (error: any) => error?.field === "already_linked",
+  );
+  await assert.rejects(
+    linkReferralCode({ userId: referrer.id, code: referralCode.code }),
+    (error: any) => error?.field === "self_referral",
+  );
 });
 
 test("o código é único por usuário e reaproveitado", async () => {

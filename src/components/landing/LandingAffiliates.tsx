@@ -4,8 +4,8 @@ import type { Offer } from "@/lib/site";
 
 export default function LandingAffiliates({ offer }: { offer: Offer }) {
   const highlights = [
-    { icon: Coins, label: "Comissão recorrente" },
-    { icon: Share2, label: "Cookie eterno" },
+    { icon: Coins, label: "Comissão por indicação" },
+    { icon: Share2, label: "Link e QR próprios" },
     { icon: Megaphone, label: "Materiais prontos" },
     { icon: Handshake, label: "Aprovação em até 48h" },
   ];
@@ -20,10 +20,9 @@ export default function LandingAffiliates({ offer }: { offer: Offer }) {
               Indique o clube. Ganhe todo mês.
             </h2>
             <p className="mt-3 max-w-xl text-base leading-relaxed text-[#533827]/80">
-              Se você fala com tutores de cães e gatos, transforme essa audiência em receita recorrente. No
-              plano mensal, são <strong>{offer.firstPercent}% na primeira cobrança</strong> e{" "}
-              <strong>{offer.recurringPercent}% em cada renovação</strong>, enquanto o assinante continuar
-              ativo. No plano anual, <strong>{offer.annualPercent}% sobre a venda</strong>.
+              Se você fala com tutores de cães e gatos, transforme essa audiência em receita. Nos planos
+              mensal e anual, são <strong>{offer.firstPercent}% na primeira cobrança aprovada</strong> de
+              cada indicado válido, com link e QR próprios na sua área de afiliado.
             </p>
 
             <ul className="mt-6 grid gap-3 sm:grid-cols-2">

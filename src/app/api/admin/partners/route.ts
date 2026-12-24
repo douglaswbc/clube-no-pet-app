@@ -15,7 +15,7 @@ export async function GET(request: NextRequest) {
   if (status) where.status = status;
   if (q) where.OR = [{ name: { contains: q } }, { city: { contains: q } }, { category: { contains: q } }, { referralCode: { contains: q.toUpperCase() } }];
   const [items, total] = await Promise.all([
-    prisma.partner.findMany({ where, orderBy: [{ updatedAt: "desc" }], include: { _count: { select: { benefits: true, redemptions: true, tagBatches: true } } } }),
+    prisma.partner.findMany({ where, orderBy: [{ updatedAt: "desc" }], include: { owner: { select: { id: true, nome: true } }, _count: { select: { benefits: true, redemptions: true, tagBatches: true, commissions: true, acquisitionLeads: true } } } }),
     prisma.partner.count({ where }),
   ]);
   return NextResponse.json({ items, total }, { headers: { "Cache-Control": "private, no-store" } });
@@ -53,6 +53,7 @@ export async function POST(request: NextRequest) {
         contactName: data.contactName || "",
         internalNotes: data.internalNotes || "",
         referralCode,
+        ownerUserId: data.ownerUserId || null,
       },
     });
     await recordAdminAction({ adminEmail: admin.email, action: "partner_created", targetType: "partner", targetId: partner.id, summary: "Parceiro criado: " + partner.name });

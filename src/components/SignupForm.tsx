@@ -70,7 +70,7 @@ export default function SignupForm({ referralCode = "", utmSource = "", utmMediu
           {confirming ? `Código de confirmação para ${email}.` : "Crie sua conta para cadastrar o primeiro pet e ativar a identificação por QR Code."}
         </p>
         <form onSubmit={submit} className="mt-6 space-y-4">
-          {referralCode && !confirming && <p className="rounded-xl border border-[#8C9A76]/30 bg-[#F3F5EE] px-3 py-2 text-xs text-[#3F4A32]">Cadastro por indicação de parceiro. O código será registrado com transparência.</p>}
+          {referralCode && !confirming && <p className="rounded-xl border border-[#8C9A76]/30 bg-[#F3F5EE] px-3 py-2 text-xs text-[#3F4A32]">Você veio por um link de indicação/parceria. O código <strong>{referralCode}</strong> será vinculado à sua conta ao concluir o cadastro e não poderá ser removido.</p>}
           {confirming ? (
             <>
               <label className="block text-sm font-semibold">

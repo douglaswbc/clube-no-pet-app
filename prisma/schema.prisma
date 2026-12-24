@@ -47,6 +47,8 @@ model User {
   planGrants               PlanGrant[]
   billingIntents           BillingIntent[]
   referralCode             ReferralCode?
+  partnerProfile           Partner?        @relation("PartnerOwner")
+  partnerCommissions       PartnerCommission[]
   referralsMade            Referral[]      @relation("ReferralReferrer")
   referralsReceived        Referral[]      @relation("ReferralReferred")
   referralRewards          ReferralReward[]
@@ -220,6 +222,14 @@ model BillingSubscription {
   planSnapshotName       String    @default("")
   planSnapshotInterval   String    @default("")
   planSnapshotPriceCents Int       @default(0)
+  // Mudança de plano agendada para a próxima renovação (upgrade/downgrade
+  // entre pagos). Aplicada pelo webhook na cobrança correspondente e limpa
+  // em seguida; para o plano gratuito, o acesso cai após paidUntil.
+  pendingPlanId          String?
+  pendingPlan            Plan?     @relation("BillingSubscriptionPendingPlan", fields: [pendingPlanId], references: [id], onDelete: SetNull)
+  pendingPlanInterval    String    @default("")
+  pendingPlanPriceCents  Int       @default(0)
+  pendingEffectiveAt     DateTime?
   updatedAt              DateTime  @updatedAt
 
   @@index([email])
@@ -522,6 +532,7 @@ model Plan {
   prices        PlanPrice[]
   features      PlanFeature[]
   subscriptions BillingSubscription[]
+  pendingSubscriptions BillingSubscription[] @relation("BillingSubscriptionPendingPlan")
   grants        PlanGrant[]
   billingIntents BillingIntent[]
 
@@ -746,6 +757,10 @@ model Partner {
   contactName    String   @default("")
   internalNotes  String   @default("")
   referralCode   String   @unique
+  // Conta do tutor responsável pelo parceiro; é quem acessa a área de
+  // afiliado em /afiliados. Um usuário administra no máximo um parceiro.
+  ownerUserId    String?  @unique
+  owner          User?    @relation("PartnerOwner", fields: [ownerUserId], references: [id], onDelete: SetNull)
   createdAt      DateTime @default(now())
   updatedAt      DateTime @updatedAt
   benefits       Benefit[]
@@ -753,6 +768,7 @@ model Partner {
   redemptions    BenefitRedemption[]
   campaigns      Campaign[]
   acquisitionLeads AcquisitionLead[]
+  commissions    PartnerCommission[]
 
   @@index([status, city])
   @@index([category])
@@ -823,6 +839,30 @@ model Campaign {
   @@index([status, kind])
 }
 
+/// Comissão do parceiro pela primeira cobrança aprovada de um indicado.
+/// Crédito manual: nasce `pending`, o admin marca `paid` após o repasse e
+/// estorno/chargeback marca `reversed`. Valor e percentual são snapshot da
+/// configuração no momento do pagamento aprovado.
+model PartnerCommission {
+  id              String    @id @default(cuid())
+  partnerId       String
+  partner         Partner   @relation(fields: [partnerId], references: [id], onDelete: Cascade)
+  userId          String?
+  user            User?     @relation(fields: [userId], references: [id], onDelete: SetNull)
+  paymentId       String    @unique
+  billingIntentId String    @default("")
+  amountCents     Int
+  percent         Int
+  status          String    @default("pending") // pending|paid|reversed
+  notes           String    @default("")
+  createdAt       DateTime  @default(now())
+  paidAt          DateTime?
+  reversedAt      DateTime?
+
+  @@index([partnerId, status])
+  @@index([userId])
+}
+
 /// Contadores de limite de tentativas compartilhados entre processos e
 /// reinicializações. A chave é um hash SHA-256: nenhum e-mail, IP ou telefone
 /// é gravado em texto claro. Linhas expiradas são removidas no db:prune.
@@ -852,4 +892,5 @@ model AcquisitionLead {
   @@index([partnerId, signupAt])
   @@index([campaignId, signupAt])
   @@index([source, signupAt])
+  @@index([userId])
 }
