@@ -108,7 +108,6 @@ export default async function AdminPlansPage({
               <label>Preço promocional em centavos <input name="promotionalAmountCents" type="number" className={inputClass} defaultValue={price.promotionalAmountCents ?? ""} min={1} /></label>
               <label>Início da promoção <input name="starts" type="date" className={inputClass} defaultValue={price.promotionStartsAt ? dateFormat.format(price.promotionStartsAt) : ""} /></label>
               <label>Fim da promoção <input name="ends" type="date" className={inputClass} defaultValue={price.promotionEndsAt ? dateFormat.format(price.promotionEndsAt) : ""} /></label>
-              <label className="sm:col-span-2">Link de checkout legado (opcional; o checkout do Mercado Pago é gerado ao assinar) <input name="checkoutUrl" type="url" className={inputClass} defaultValue={price.checkoutUrl} placeholder="https://..." /></label>
               <button className="club-button club-button-secondary justify-self-start" type="submit">Salvar nova versão da oferta</button>
             </form>
             <form action={setOfferAvailability} className="mt-3 flex flex-wrap items-end gap-2 text-sm">

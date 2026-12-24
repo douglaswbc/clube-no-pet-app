@@ -31,8 +31,6 @@ function formFromLegalSettings(settings: LegalSettingsResponse): LegalFormValues
     jurisdiction: settings.jurisdiction,
     priceMonthly: centsToBrlInput(settings.priceMonthlyCents),
     priceAnnual: centsToBrlInput(settings.priceAnnualCents),
-    checkoutMonthlyUrl: settings.checkoutMonthlyUrl,
-    checkoutAnnualUrl: settings.checkoutAnnualUrl,
     affiliateUrl: settings.affiliateUrl,
     affiliateFirstPercent: String(settings.affiliateFirstPercent),
     affiliateRecurringPercent: String(settings.affiliateRecurringPercent),
@@ -83,8 +81,6 @@ export default function LegalDocumentsCard({
     { field: "jurisdiction", label: "Cidade/UF do foro", placeholder: "São Paulo/SP" },
   ];
 
-  // Links fixos de checkout são legados e opcionais: o checkout do Mercado
-  // Pago é gerado dinamicamente a partir do preço do plano ao assinar.
   const offerMissing = [
     data.settings.priceMonthlyCents <= 0 ? "preço do mensal" : null,
     data.settings.priceAnnualCents <= 0 ? "preço do anual" : null,
@@ -124,8 +120,6 @@ export default function LegalDocumentsCard({
           jurisdiction: values.jurisdiction,
           priceMonthlyCents: monthlyCents,
           priceAnnualCents: annualCents,
-          checkoutMonthlyUrl: values.checkoutMonthlyUrl.trim(),
-          checkoutAnnualUrl: values.checkoutAnnualUrl.trim(),
           affiliateUrl: values.affiliateUrl.trim(),
           affiliateFirstPercent: percentValue(values.affiliateFirstPercent),
           affiliateRecurringPercent: percentValue(values.affiliateRecurringPercent),
@@ -181,8 +175,7 @@ export default function LegalDocumentsCard({
         <p className="mt-3 flex items-start gap-2 rounded-xl border border-[#DF8A58]/40 bg-[#F8ECE3]/70 p-3 text-sm">
           <AlertTriangle aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0 text-[#934620]" />
           <span>
-            Oferta ainda não configurada: {offerMissing.join(", ")}. Enquanto isso, o site usa o preço padrão do código
-            e o link do mensal como fallback.
+            Oferta ainda não configurada: {offerMissing.join(", ")}. Enquanto isso, o site usa o preço padrão do código.
           </span>
         </p>
       )}
@@ -235,8 +228,8 @@ export default function LegalDocumentsCard({
         <div className="rounded-2xl border border-[#533827]/10 bg-[#FAF7F2] p-4">
           <h3 className="font-heading text-sm font-bold text-[#533827]">Oferta e links</h3>
           <p className="mt-0.5 text-xs leading-relaxed text-[#533827]/75">
-            Alterações aqui valem imediatamente na página de vendas, sem novo build. Os links precisam ser
-            <strong> https</strong> e apontar para o checkout de cada plano.
+            Alterações aqui valem imediatamente na página de vendas, sem novo build. O checkout do Mercado Pago é
+            gerado ao assinar, a partir do preço cadastrado.
           </p>
 
           <div className="mt-3 grid gap-3 sm:grid-cols-2">
@@ -276,38 +269,6 @@ export default function LegalDocumentsCard({
                 {annualCents > 0
                   ? `Equivale a ${formatBRL(monthlyFromAnnual(annualCents), { decimals: 2 })} por mês.`
                   : "Vazio usa o padrão do código: R$ 597."}
-              </p>
-            </div>
-          </div>
-
-          <div className="mt-3 grid gap-3">
-            <div>
-              <label htmlFor="offer-monthly-url" className="mb-1 block text-xs font-semibold text-[#533827]">
-                Link do plano mensal (legado, opcional)
-              </label>
-              <input
-                id="offer-monthly-url"
-                type="url"
-                className={`${input} w-full`}
-                value={values.checkoutMonthlyUrl}
-                placeholder="https://..."
-                onChange={(event) => update("checkoutMonthlyUrl", event.target.value)}
-              />
-            </div>
-            <div>
-              <label htmlFor="offer-annual-url" className="mb-1 block text-xs font-semibold text-[#533827]">
-                Link do plano anual (legado, opcional)
-              </label>
-              <input
-                id="offer-annual-url"
-                type="url"
-                className={`${input} w-full`}
-                value={values.checkoutAnnualUrl}
-                placeholder="https://..."
-                onChange={(event) => update("checkoutAnnualUrl", event.target.value)}
-              />
-              <p className="mt-1 text-[11px] text-[#533827]/65">
-                Legado: usado só sem o catálogo dinâmico. Com planos ativos, o checkout do Mercado Pago é gerado ao clicar em assinar, a partir do preço cadastrado.
               </p>
             </div>
           </div>

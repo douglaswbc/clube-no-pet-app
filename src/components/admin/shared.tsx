@@ -155,8 +155,6 @@ export type LegalField = "companyName" | "cnpj" | "address" | "supportEmail" | "
 export interface LegalSettingsResponse extends Record<LegalField, string> {
   priceMonthlyCents: number;
   priceAnnualCents: number;
-  checkoutMonthlyUrl: string;
-  checkoutAnnualUrl: string;
   affiliateUrl: string;
   affiliateFirstPercent: number;
   affiliateRecurringPercent: number;
@@ -176,8 +174,6 @@ export interface LegalSettingsResponse extends Record<LegalField, string> {
 export interface LegalFormValues extends Record<LegalField, string> {
   priceMonthly: string;
   priceAnnual: string;
-  checkoutMonthlyUrl: string;
-  checkoutAnnualUrl: string;
   affiliateUrl: string;
   affiliateFirstPercent: string;
   affiliateRecurringPercent: string;

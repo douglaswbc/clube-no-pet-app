@@ -66,7 +66,6 @@ const priceSchema = z.object({
   promotionalAmountCents: optionalCents,
   starts: optionalDate,
   ends: optionalDate,
-  checkoutUrl: z.string().max(500).url().startsWith("https://").or(z.literal("")),
 });
 
 export async function savePlanPrice(form: FormData) {

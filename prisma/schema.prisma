@@ -156,8 +156,6 @@ model LegalSettings {
   // Oferta e links editáveis pelo painel. Preços em centavos; zero usa o padrão do código.
   priceMonthlyCents         Int      @default(0)
   priceAnnualCents          Int      @default(0)
-  checkoutMonthlyUrl        String   @default("")
-  checkoutAnnualUrl         String   @default("")
   affiliateUrl              String   @default("")
   affiliateFirstPercent     Int      @default(50)
   affiliateRecurringPercent Int      @default(20)
@@ -548,7 +546,6 @@ model PlanPrice {
   promotionalAmountCents Int?
   promotionStartsAt      DateTime?
   promotionEndsAt        DateTime?
-  checkoutUrl            String    @default("")
   provider               String    @default("mercadopago")
   providerProductId      String    @default("")
   providerOfferCode      String    @default("")

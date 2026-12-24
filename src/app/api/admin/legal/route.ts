@@ -52,8 +52,6 @@ const legalSchema = z.object({
   jurisdiction: z.string("Informe a cidade/UF como texto.").trim().max(120, "Use até 120 caracteres."),
   priceMonthlyCents: cents,
   priceAnnualCents: cents,
-  checkoutMonthlyUrl: optionalHttps,
-  checkoutAnnualUrl: optionalHttps,
   affiliateUrl: optionalHttps,
   affiliateFirstPercent: percent,
   affiliateRecurringPercent: percent,
@@ -90,8 +88,6 @@ function describeOfferChanges(before: LegalSettings, after: LegalSettings): stri
       `preço anual de ${formatBRL(before.priceAnnualCents || 0, { decimals: 2 })} para ${formatBRL(after.priceAnnualCents, { decimals: 2 })}`
     );
   }
-  if (before.checkoutMonthlyUrl !== after.checkoutMonthlyUrl) changes.push("link do plano mensal");
-  if (before.checkoutAnnualUrl !== after.checkoutAnnualUrl) changes.push("link do plano anual");
   if (before.affiliateUrl !== after.affiliateUrl) changes.push("link do programa de afiliados");
   if (
     before.affiliateFirstPercent !== after.affiliateFirstPercent ||

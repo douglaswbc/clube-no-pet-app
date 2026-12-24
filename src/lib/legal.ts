@@ -65,8 +65,6 @@ export const emptyLegalSettings: LegalSettings = {
   jurisdiction: "",
   priceMonthlyCents: 0,
   priceAnnualCents: 0,
-  checkoutMonthlyUrl: "",
-  checkoutAnnualUrl: "",
   affiliateUrl: "",
   affiliateFirstPercent: 50,
   affiliateRecurringPercent: 20,
@@ -94,8 +92,6 @@ export function legalSettingsFromRow(row: {
   jurisdiction: string;
   priceMonthlyCents: number;
   priceAnnualCents: number;
-  checkoutMonthlyUrl: string;
-  checkoutAnnualUrl: string;
   affiliateUrl: string;
   affiliateFirstPercent: number;
   affiliateRecurringPercent: number;
@@ -122,8 +118,6 @@ export function legalSettingsFromRow(row: {
     jurisdiction: row.jurisdiction,
     priceMonthlyCents: row.priceMonthlyCents,
     priceAnnualCents: row.priceAnnualCents,
-    checkoutMonthlyUrl: row.checkoutMonthlyUrl,
-    checkoutAnnualUrl: row.checkoutAnnualUrl,
     affiliateUrl: row.affiliateUrl,
     affiliateFirstPercent: row.affiliateFirstPercent,
     affiliateRecurringPercent: row.affiliateRecurringPercent,
@@ -186,11 +180,7 @@ export function missingLegalFields(settings: LegalSettings): LegalField[] {
   return legalFields.filter((field) => !settings[field].trim());
 }
 
-/**
- * Campos da oferta que ainda usam o padrão do código. Os links fixos de
- * checkout são legados e opcionais: com o catálogo ativo, o checkout do
- * Mercado Pago é gerado dinamicamente a partir do preço cadastrado.
- */
+/** Campos da oferta que ainda usam o padrão do código. */
 export function missingOfferFields(settings: LegalSettings): string[] {
   const missing: string[] = [];
   if (settings.priceMonthlyCents <= 0) missing.push("preço do plano mensal");

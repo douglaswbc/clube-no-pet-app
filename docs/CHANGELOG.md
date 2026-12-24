@@ -17,7 +17,7 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). 
 
 ### Migração de cobrança e indicações (em andamento)
 - Assinaturas do Mercado Pago (`preapproval`) com webhook validado por HMAC e recurso reconsultado na API.
-- Checkout dinâmico ao escolher o plano: assinatura `pending` com `payer_email` da sessão, `init_point` gerado por contratação, reutilização da pendente por 24h, renovação para assinatura vencida e links fixos de checkout apenas como legado opcional.
+- Checkout dinâmico ao escolher o plano: assinatura `pending` com `payer_email` da sessão, `init_point` gerado por contratação, reutilização da pendente por 24h e renovação para assinatura vencida.
 - Upgrade/downgrade na aba Conta: troca entre planos pagos na próxima renovação mantendo a periodicidade, retorno ao Essencial cancelando cobranças futuras sem apagar dados, e reorganização da conta em abas (Geral, Plano e cobrança, Indicações, Notificações, Segurança e dados).
 - Indicação por URL compartilhável (`/cadastro?ref=...`) com associação pendente já no cadastro, reaproveitada automaticamente no primeiro checkout; botão de assinar independente do código de indicação e diagnóstico do checkout com código de suporte.
 - Vínculo único e permanente de indicação (tutor ou parceiro): código preenchido e travado nos planos, vínculo manual concluído na hora, comissão do parceiro na primeira cobrança aprovada e correção somente pelo admin com auditoria.
@@ -27,6 +27,7 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). 
 - Página de integrações reorganizada em abas por provedor.
 - Configuração de Web Push (chave pública e assunto VAPID) movida para **Admin → Integrações**; **Documentos legais e oferta** organizada em abas (documentos legais, oferta e configurações do sistema).
 - Hotmart removida do aplicativo e do webhook de cobrança; as assinaturas passam a ser lidas apenas do Mercado Pago.
+- Links fixos de checkout legados removidos de **Documentos legais e oferta**, **Planos e ofertas**, `LegalSettings`, `PlanPrice` e variáveis `NEXT_PUBLIC_CHECKOUT_*`; os botões da landing levam ao cadastro e o checkout do Mercado Pago é sempre gerado na contratação.
 
 ### Fase 3 — Painel administrativo
 - Shell modular responsivo, rotas e APIs por módulo.

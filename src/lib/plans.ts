@@ -17,7 +17,6 @@ export interface PlanPriceView {
   promotionalAmountCents: number | null;
   promotionStartsAt: string | null;
   promotionEndsAt: string | null;
-  checkoutUrl: string;
   provider: string;
   providerProductId: string;
   version: number;
@@ -91,7 +90,6 @@ export const defaultPlans: PlanView[] = [
         promotionalAmountCents: null,
         promotionStartsAt: null,
         promotionEndsAt: null,
-        checkoutUrl: "",
         provider: "none",
         providerProductId: "",
         version: 1,
@@ -138,7 +136,6 @@ export const defaultPlans: PlanView[] = [
         promotionalAmountCents: null,
         promotionStartsAt: null,
         promotionEndsAt: null,
-        checkoutUrl: "",
         provider: "mercadopago",
         providerProductId: "",
         version: 1,
@@ -150,7 +147,6 @@ export const defaultPlans: PlanView[] = [
         promotionalAmountCents: null,
         promotionStartsAt: null,
         promotionEndsAt: null,
-        checkoutUrl: "",
         provider: "mercadopago",
         providerProductId: "",
         version: 1,
@@ -198,7 +194,6 @@ export const defaultPlans: PlanView[] = [
         promotionalAmountCents: null,
         promotionStartsAt: null,
         promotionEndsAt: null,
-        checkoutUrl: "",
         provider: "mercadopago",
         providerProductId: "",
         version: 1,
@@ -210,7 +205,6 @@ export const defaultPlans: PlanView[] = [
         promotionalAmountCents: null,
         promotionStartsAt: null,
         promotionEndsAt: null,
-        checkoutUrl: "",
         provider: "mercadopago",
         providerProductId: "",
         version: 1,
@@ -249,7 +243,6 @@ interface PlanRow {
     promotionalAmountCents: number | null;
     promotionStartsAt: Date | null;
     promotionEndsAt: Date | null;
-    checkoutUrl: string;
     provider: string;
     providerProductId: string;
     providerOfferCode: string;
@@ -283,7 +276,6 @@ export function planFromRow(row: PlanRow, fallback?: PlanView): PlanView {
       promotionalAmountCents: price.promotionalAmountCents,
       promotionStartsAt: price.promotionStartsAt?.toISOString() ?? null,
       promotionEndsAt: price.promotionEndsAt?.toISOString() ?? null,
-      checkoutUrl: price.checkoutUrl,
       provider: price.provider,
       providerProductId: price.providerProductId,
       version: price.version,

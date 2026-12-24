@@ -10,11 +10,6 @@ import { featureKeys } from "../src/lib/features";
  * ainda não possuem plano definido.
  */
 async function main() {
-  const useLegacyCheckout = process.env.PLANS_SEED_LEGACY_CHECKOUT === "true";
-  const settings = useLegacyCheckout
-    ? await prisma.legalSettings.findUnique({ where: { id: "default" } })
-    : null;
-
   for (const definition of defaultPlans) {
     const existing = await prisma.plan.findUnique({ where: { slug: definition.slug } });
     const plan =
@@ -68,17 +63,12 @@ async function main() {
       });
       if (activePrice) continue;
 
-      const checkoutUrl =
-        interval === "month"
-          ? settings?.checkoutMonthlyUrl || ""
-          : settings?.checkoutAnnualUrl || "";
       await prisma.planPrice.create({
         data: {
           planId: plan.id,
           interval,
           amountCents: definitionPrice.amountCents,
           promotionalAmountCents: definitionPrice.promotionalAmountCents,
-          checkoutUrl,
           provider: definitionPrice.provider,
           providerProductId: "",
           active: true,

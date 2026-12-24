@@ -50,7 +50,7 @@ export default function LandingPage({
       {
         "@type": "Offer",
         name: "Plano mensal",
-        url: offer.monthlyUrl,
+        url: `${siteUrl}/cadastro`,
         priceCurrency: "BRL",
         price: (offer.monthlyCents / 100).toFixed(2),
         availability: "https://schema.org/InStock",
@@ -64,7 +64,7 @@ export default function LandingPage({
       {
         "@type": "Offer",
         name: "Plano anual",
-        url: offer.annualUrl,
+        url: `${siteUrl}/cadastro`,
         priceCurrency: "BRL",
         price: (offer.annualCents / 100).toFixed(2),
         availability: "https://schema.org/InStock",

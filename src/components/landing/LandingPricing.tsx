@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { ArrowRight, BadgeCheck, Check, CreditCard, ShieldCheck, Sparkles } from "lucide-react";
 import { formatBRL, monthlyFromAnnual } from "@/lib/money";
-import { isExternalUrl, type Offer } from "@/lib/site";
+import type { Offer } from "@/lib/site";
 
 const included = [
   "Identidade Digital Pet com QR Code, PNG e PDF",
@@ -64,8 +64,7 @@ export default function LandingPricing({
             <div className="mt-6 flex-1" />
 
             <PlanCta
-              href={loggedIn ? "/app" : offer.monthlyUrl}
-              external={!loggedIn && isExternalUrl(offer.monthlyUrl)}
+              href={loggedIn ? "/app" : "/cadastro"}
               primary={false}
               label={loggedIn ? "Abrir meu clube" : "Assinar o mensal"}
             />
@@ -107,8 +106,7 @@ export default function LandingPricing({
             <div className="relative mt-6 flex-1" />
 
             <PlanCta
-              href={loggedIn ? "/app" : offer.annualUrl}
-              external={!loggedIn && isExternalUrl(offer.annualUrl)}
+              href={loggedIn ? "/app" : "/cadastro"}
               primary
               label={loggedIn ? "Abrir meu clube" : "Assinar o anual"}
             />
@@ -155,27 +153,16 @@ export default function LandingPricing({
 
 function PlanCta({
   href,
-  external,
   primary,
   label,
 }: {
   href: string;
-  external: boolean;
   primary: boolean;
   label: string;
 }) {
   const className = `${
     primary ? "club-button club-button-primary" : "club-button club-button-secondary"
   } mt-6 min-h-13 w-full text-base`;
-
-  if (external) {
-    return (
-      <a href={href} target="_blank" rel="noopener noreferrer" className={className}>
-        {label}
-        <ArrowRight aria-hidden="true" className="h-5 w-5" />
-      </a>
-    );
-  }
 
   return (
     <Link href={href} className={className}>

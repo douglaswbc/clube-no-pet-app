@@ -36,11 +36,8 @@ Edite o `.env` antes de iniciar. Para gerar um segredo, execute `node -p "requir
 | `REQUIRE_PAID_SUBSCRIPTION` | Use `true` para exigir assinatura vigente também dos cadastros sem vínculo de cobrança. O painel administrativo tem prioridade. |
 | `NEXT_PUBLIC_STORE_URL` | Fallback do endereço da loja exibido no rodapé. O painel administrativo tem prioridade. |
 | `NEXT_PUBLIC_SITE_URL` | Fallback do endereço público do site, usado em metadados, `robots.txt` e `sitemap.xml`. O painel administrativo tem prioridade e a alteração vale sem novo build. |
-| `NEXT_PUBLIC_CHECKOUT_URL` | Link genérico de checkout, usado como fallback dos botões de compra. Vazio usa `SUBSCRIPTION_RENEWAL_URL` e, por último, `NEXT_PUBLIC_STORE_URL`. |
-| `NEXT_PUBLIC_CHECKOUT_MONTHLY_URL` | Checkout do plano mensal. O painel administrativo tem prioridade sobre esta variável. |
-| `NEXT_PUBLIC_CHECKOUT_ANNUAL_URL` | Checkout do plano anual. O painel administrativo tem prioridade; vazio usa o link do mensal. |
 | `NEXT_PUBLIC_AFFILIATE_URL` | Link do programa de afiliados. O painel administrativo tem prioridade; vazio esconde a chamada de afiliados. |
-| `SUBSCRIPTION_RENEWAL_URL` | URL HTTPS do checkout ou portal de renovação que abre na aba Conta. Vazio usa `NEXT_PUBLIC_CHECKOUT_MONTHLY_URL` e `NEXT_PUBLIC_CHECKOUT_URL`. |
+| `SUBSCRIPTION_RENEWAL_URL` | URL HTTPS do portal de renovação aberto na aba Conta. Vazio oculta o botão de renovação. |
 | `NEXT_PUBLIC_VAPID_PUBLIC_KEY` | Fallback da chave pública para ativar notificações no navegador. O painel administrativo tem prioridade. |
 | `VAPID_PRIVATE_KEY` | Chave privada para envio de notificações pelo servidor. Permanece exclusivamente no servidor. |
 | `VAPID_SUBJECT` | Fallback do contato do remetente, por exemplo `mailto:contato@atelienopet.com.br`. O painel administrativo tem prioridade. |
@@ -93,7 +90,7 @@ Para conceder acesso sem cobrança, use **Usuários → Cadastrar sem assinatura
 
 1. Em **Admin → Integrações → Mercado Pago**, informe o **Access Token**, a **Public Key**, o **Secret de Webhooks** e habilite a integração. Os valores ficam cifrados no banco.
 2. Cadastre a URL `https://seu-dominio/api/webhooks/mercadopago` no painel do Mercado Pago para os tópicos de Assinaturas e Pagamentos (`subscription_preapproval`, `subscription_authorized_payment`, `payment`).
-3. Cadastre os links de checkout de cada plano em **Admin → Documentos legais e oferta** ou em **Admin → Planos e permissões**. Deixe `SUBSCRIPTION_RENEWAL_URL` com o link do portal de renovação usado na aba **Conta**.
+3. Confirme os preços mensal e anual em **Admin → Documentos legais e oferta** e o catálogo ativo em **Admin → Planos e permissões**. O checkout é gerado dinamicamente ao assinar. Deixe `SUBSCRIPTION_RENEWAL_URL` com o link do portal de renovação usado na aba **Conta**.
 
 A compra aprovada e cada renovação atualizam o período de acesso até a data da próxima cobrança do `preapproval`. `paused` equivale a atraso, `cancelled` mantém o período já pago e reembolso ou chargeback revoga o período. O e-mail da compra vincula a assinatura à conta no Clube. Se os endereços forem diferentes, ajuste o vínculo em **Assinaturas** no painel.
 
