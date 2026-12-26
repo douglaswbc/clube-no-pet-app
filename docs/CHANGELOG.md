@@ -15,6 +15,11 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). 
 - Webhook Hotmart com assinatura válida, idempotência e preservação de assinaturas existentes.
 - Retorno ao plano Essencial sem apagar dados.
 
+### Ajustes comerciais e operacionais (26/12)
+- Landing de preços alinhada aos três planos: Essencial gratuito com identidade/QR/modo perdido/conteúdo, e recursos de saúde, lembretes e notificações nos planos pagos; anual destacado como melhor valor e chamada ao combo Anual + Tag QR.
+- `PlanPrice.provider` migrado de `hotmart` para `mercadopago` via `20261226_mercadopago_provider`.
+- `AGENTS.md` documenta o fluxo de deploy, migração, backup e agendamentos na VPS.
+
 ### Migração de cobrança e indicações (em andamento)
 - Assinaturas do Mercado Pago (`preapproval`) com webhook validado por HMAC e recurso reconsultado na API.
 - Checkout dinâmico ao escolher o plano: assinatura `pending` com `payer_email` da sessão, `init_point` gerado por contratação, reutilização da pendente por 24h e renovação para assinatura vencida.

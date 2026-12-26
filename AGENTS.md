@@ -2,7 +2,7 @@
 
 ## Estrutura
 
-- `src/app/page.tsx` é a entrada da aplicação e renderiza `src/components/ClubeNoPetApp.tsx`.
+- `src/app/page.tsx` renderiza `src/components/landing/LandingPage.tsx`; a área logada fica em `/app` (`ClubeNoPetApp.tsx`) e o painel em `/admin`.
 - `src/app/api/` contém as rotas de sessão, pets, lembretes, checklist, favoritos, Web Push, cron, localizações/avistamentos do QR Code e administração.
 - `src/components/tabs/` contém as telas de RG Pet, Saúde, Passeio, Petiscos e a aba **Localizações**. Os tipos compartilhados ficam em `src/types/app.ts` e os conteúdos estáticos em `src/data/`.
 - `src/components/ConfirmDialog.tsx` é o diálogo padrão de confirmação. Use `confirmAction({...})` em vez de `window.confirm`/`alert`; `src/components/AppToasts.tsx` é montado no layout raiz e exibe os avisos de `src/lib/toast.ts`.
@@ -32,6 +32,15 @@
 - Rode `npx tsc --noEmit` para verificar os tipos, `npm test` para os testes unitários e de integração e `npm run build` para validar a compilação de produção quando a alteração afetar o aplicativo. Depois do build, `npm run test:e2e` exercita os fluxos críticos por HTTP em banco temporário. Para mudanças em fluxos da interface ou nas APIs, exercite o fluxo afetado com `npm run dev`.
 - Ao criar um teste, inclua o arquivo explicitamente no script `npm test` (o Node não expande glob no Windows).
 - Ao alterar as configurações do banco, confirme o fallback das variáveis e teste a leitura em uma página pública (metadados, sitemap e push) sem rebuild.
+
+## Deploy, migração e operação na VPS
+
+- **Nunca edite código, `.env` nem o banco diretamente em `/srv/clube-no-pet/app` em produção.** Trabalhe em clone da branch `feature/clube-no-pet-v2`, rode `npm ci`, `npm run db:generate`, `npx tsc --noEmit`, `npm test` e `npm run build`, faça commit/push e só então promova o commit pinado.
+- **Sequência de deploy:** staging isolado em `/srv/clube-no-pet/staging-<curto>` com `.env` próprio (valores `NEXT_PUBLIC_*` de produção, banco sintético ou cópia isolada) → teste + build + smoke em porta loopback livre → script host-local com `flock`, backup consistente do SQLite (`sqlite3.Connection.backup()` + `PRAGMA integrity_check`/`foreign_key_check`), tar de `uploads`, contagens de todas as tabelas antes/depois, `trap` de rollback e checagem de que o upstream não avançou antes da promoção. Mantenha o release anterior em `/srv/clube-no-pet/releases/<sha>` e os backups em `/var/backups/clube-no-pet/`.
+- **Migrações:** aplique primeiro os arquivos versionados com `npm run db:migrate -- <id>` (idempotente, registra em `SchemaMigration`), respeitando dependências entre migrações — `20261212_tags_products` antes de `20261212_phase6_partners_benefits`. Use `npx prisma db push --accept-data-loss` somente quando o release remove colunas deliberadamente e após conferir quais dados serão descartados; `db:push` **não cria nem preserva** índices customizados declarados só em SQL de migração (ex.: `BillingSubscription_pendingPlanId_idx` de `20261224_plan_changes` — recriá-lo depois do `db:push`).
+- **Serviço em produção:** `clube-no-pet.service` roda como usuário `clube` em `127.0.0.1:3105` atrás do Caddy (`clubenopet.douglascuimar.com.br`), com `ReadWritePaths=/var/lib/clube-no-pet /srv/clube-no-pet/app/.next`. Banco persistente em `/var/lib/clube-no-pet/clube.db`, anexos em `/var/lib/clube-no-pet/uploads`, segredos em `/srv/clube-no-pet/app/.env` (`root:clube`, `0640`, nunca versionar). Node em `/opt/nodejs/current`.
+- **Agendamentos (systemd timers no VPS):** `clube-no-pet-backup.timer` executa `npm run db:backup` diariamente (usa `BACKUP_DIR`, `BACKUP_RETENTION_DAYS` e `BACKUP_INCLUDE_UPLOADS`); `clube-no-pet-reminders.timer` chama `GET /api/cron/check-reminders` com `Authorization: Bearer $CRON_SECRET`. Se `reminders.stale` aparecer verdadeiro em `/api/health`, o agendador de lembretes não está rodando.
+- **Comercial e catálogo:** o provedor de `PlanPrice` para planos pagos é `mercadopago` (nunca `hotmart`). Os três planos (`essencial`, `protecao-plus`, `familia-pet`) e suas permissões em `PlanFeature` são a fonte de verdade do que é gratuito ou pago; a landing e os textos de oferta precisam refletir exatamente esse catálogo e `src/lib/features.ts` — não anuncie recurso inexistente nem como gratuito algo que é gate pago. O plano anual é o destaque recomendado; a venda da tag QR física é operada fora deste banco.
 
 <!-- BEGIN:nextjs-agent-rules -->
 

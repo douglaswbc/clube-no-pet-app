@@ -3,17 +3,24 @@ import { ArrowRight, BadgeCheck, Check, CreditCard, ShieldCheck, Sparkles } from
 import { formatBRL, monthlyFromAnnual } from "@/lib/money";
 import type { Offer } from "@/lib/site";
 
+/** Recursos disponíveis já no Essencial (gratuito) e, portanto, em todos os planos. */
 const included = [
   "Identidade Digital Pet com QR Code, PNG e PDF",
   "Modo pet perdido com página pública de contato",
-  "Lembretes ilimitados por e-mail e notificação",
-  "Histórico de vacinas com anexos e controle de peso",
-  "6 verificações mensais de saúde",
   "Guia de passeio positivo em 4 etapas",
   "8 receitas naturais para cães e gatos",
   "Favoritos e checklist sincronizados",
   "Aplicativo instalável na tela inicial",
   "Exportação e exclusão dos seus dados",
+];
+
+/** Recursos liberados nos planos pagos (Proteção Plus e Família Pet). */
+const paidIncluded = [
+  "Histórico avançado de avistamentos e localizações",
+  "Carteira de vacinação com anexos e controle de peso",
+  "Lembretes recorrentes por e-mail e notificação",
+  "Notificações push e preferências de aviso",
+  "Exportação avançada da conta",
 ];
 
 export default function LandingPricing({
@@ -34,11 +41,12 @@ export default function LandingPricing({
         <div className="mx-auto max-w-2xl text-center">
           <p className="text-xs font-bold uppercase tracking-[0.18em] text-[#934620]">Planos e preço</p>
           <h2 className="mt-2 font-heading text-3xl font-bold tracking-tight text-[#533827] sm:text-4xl">
-            Dois planos. O mesmo cuidado.
+            Comece grátis. Evolua quando precisar.
           </h2>
           <p className="mt-3 text-base leading-relaxed text-[#533827]/80">
-            Comece no mensal, sem compromisso. No anual, você paga 9 meses e leva 12 — o cuidado do ano
-            inteiro resolvido de uma vez.
+            O <strong>Essencial</strong> já entrega identidade, QR Code e modo perdido sem cartão. Nos
+            planos pagos, você soma histórico completo, saúde e lembretes — e no anual paga 9 meses e
+            leva 12.
           </p>
         </div>
 
@@ -80,7 +88,7 @@ export default function LandingPricing({
               <div>
                 <span className="inline-flex items-center gap-1.5 rounded-full bg-[#533827] px-3 py-1 text-[11px] font-bold uppercase tracking-wide text-[#FAF7F2]">
                   <Sparkles aria-hidden="true" className="h-3 w-3 text-[#DF8A58]" />
-                  Melhor valor
+                  Melhor valor · recomendado
                 </span>
                 <h3 className="mt-3 font-heading text-2xl font-bold text-[#533827]">Pague 9, leve 12</h3>
               </div>
@@ -102,6 +110,10 @@ export default function LandingPricing({
             <p className="relative mt-1 text-xs text-[#533827]/70">
               Em até 12x no cartão · sem fidelidade
             </p>
+            <p className="relative mt-3 rounded-2xl border border-[#C86432]/25 bg-white/70 px-3 py-2 text-xs leading-relaxed text-[#533827]/85">
+              <strong className="font-bold">Combo Anual + Tag QR:</strong> pergunte ao Ateliê Nó Pet
+              pela tag física com QR Code para o seu plano anual.
+            </p>
 
             <div className="relative mt-6 flex-1" />
 
@@ -117,16 +129,31 @@ export default function LandingPricing({
           </article>
         </div>
 
-        <div className="mt-6 rounded-3xl border border-[#533827]/10 bg-[#FAF7F2] p-6">
-          <h3 className="font-heading text-base font-bold text-[#533827]">Nos dois planos</h3>
-          <ul className="mt-3 grid gap-2.5 sm:grid-cols-2">
-            {included.map((item) => (
-              <li key={item} className="flex items-start gap-2 text-sm text-[#533827]/85">
-                <Check aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0 text-[#4D6840]" />
-                <span>{item}</span>
-              </li>
-            ))}
-          </ul>
+        <div className="mt-6 grid gap-4 md:grid-cols-2">
+          <div className="rounded-3xl border border-[#533827]/10 bg-[#FAF7F2] p-6">
+            <h3 className="font-heading text-base font-bold text-[#533827]">Incluído em todos os planos</h3>
+            <p className="mt-1 text-xs text-[#533827]/70">Essencial (grátis), Proteção Plus e Família Pet</p>
+            <ul className="mt-3 grid gap-2.5">
+              {included.map((item) => (
+                <li key={item} className="flex items-start gap-2 text-sm text-[#533827]/85">
+                  <Check aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0 text-[#4D6840]" />
+                  <span>{item}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+          <div className="rounded-3xl border border-[#C86432]/25 bg-[#FAF7F2] p-6">
+            <h3 className="font-heading text-base font-bold text-[#533827]">A mais nos planos pagos</h3>
+            <p className="mt-1 text-xs text-[#533827]/70">Proteção Plus (1 pet) e Família Pet (até 5 pets)</p>
+            <ul className="mt-3 grid gap-2.5">
+              {paidIncluded.map((item) => (
+                <li key={item} className="flex items-start gap-2 text-sm text-[#533827]/85">
+                  <Check aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0 text-[#934620]" />
+                  <span>{item}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
         </div>
 
         <div className="mx-auto mt-6 max-w-3xl space-y-3">
